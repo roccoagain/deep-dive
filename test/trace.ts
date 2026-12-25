@@ -1,5 +1,5 @@
 // Drives a seeded run and hashes everything the simulation does. The fixture in golden.json was
-// recorded before Volt and Riveter were cut, so a match means the other five still play as they did then.
+// recorded from an earlier build, so a match means the game still plays as it did then.
 
 /** The modules a run needs. Loosely typed on purpose: the original JavaScript is passed in here too. */
 export interface Game {

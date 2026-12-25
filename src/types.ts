@@ -94,7 +94,7 @@ export type ShotKind =
   | 'bolt'
   | 'ember'
   | 'frost';
-export type HitKind = ShotKind | 'cut' | 'gas' | 'rust' | 'arc';
+export type HitKind = ShotKind | 'cut' | 'back' | 'gas' | 'rust' | 'arc';
 /** The four skills as inputs. Skill index 1 to 4, in this order. */
 export type SkillInput = 'alt' | 'util' | 'spec' | 'aux';
 

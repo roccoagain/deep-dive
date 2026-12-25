@@ -172,14 +172,20 @@ export const prey = (e: Enemy) => (e.elite || e.boss) && !e.owner && e.hp <= e.m
 export const CULL_REACH = 9.5;
 const CULL_R = 3.4,
   reachOf = (t: number) => 5 + 7.5 * Math.min(1, Math.max(0, t - 0.22) / 0.7);
+/** The knife and the stab hit this much harder from behind: when you strike the way the enemy is facing, give or take 60 degrees. */
+const BACK = 1.4;
+const behind = (S: Sim, p: Player, e: Enemy) => Math.abs(angDiff(S.dirTo(p, e), e.rot)) < 1.05;
+const STAB_LONG = 5.8,
+  STAB_WIDE = 1.35;
 function stab(S: Sim, p: Player) {
   const a = { x: p.x, z: p.z },
-    b = { x: p.x + Math.sin(p.aim) * 4.4, z: p.z + Math.cos(p.aim) * 4.4 };
+    b = { x: p.x + Math.sin(p.aim) * STAB_LONG, z: p.z + Math.cos(p.aim) * STAB_LONG };
   p.pose[0] = 1.6;
   S.emit('gaff', { x: p.x, z: p.z, a, b });
-  onLine(S, a, b, 0.75, e => {
+  onLine(S, a, b, STAB_WIDE, e => {
+    const back = behind(S, p, e);
     e.chill = Math.max(e.chill, 2);
-    S.hit(e, p.s.dmg * 2.8, { proc: 1, dir: p.aim, kb: 2 });
+    S.hit(e, p.s.dmg * 2.8 * (back ? BACK : 1), { proc: 1, dir: p.aim, kb: 2, kind: back ? 'back' : undefined });
   });
 }
 function stepHook(S: Sim, p: Player, dt: number) {
@@ -467,14 +473,20 @@ export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
         return;
       }
       if (I.fire && p.swingT <= 0 && !p.dash) {
-        p.swingT = 0.3;
+        p.swingT = 0.22;
         p.side = !p.side;
         p.pose[1] = 1;
         p.pose[2] = p.side ? 1 : -1;
-        const L = cone(S, p, 2.6, 2);
+        const L = cone(S, p, 2.8, 0.9);
         for (const e of L) {
-          const soft = e.stun > 0 || e.chill > 0 || e.root > 0 || e.frozen > 0;
-          S.hit(e, s.dmg * (soft ? 1.8 : 1.2), { proc: 0.75, dir: S.dirTo(p, e), kb: 2, kind: soft ? 'rust' : 'cut' });
+          const soft = e.stun > 0 || e.chill > 0 || e.root > 0 || e.frozen > 0,
+            back = behind(S, p, e);
+          S.hit(e, s.dmg * (soft ? 1.5 : 1) * (back ? BACK : 1), {
+            proc: 0.55,
+            dir: S.dirTo(p, e),
+            kb: 1.4,
+            kind: back ? 'back' : soft ? 'rust' : 'cut',
+          });
           S.heal(p.maxHp * 0.01 + 1, true);
         }
         S.emit('gut', { x: p.x, z: p.z, a: p.aim, dir: p.side ? 1 : -1, n: L.length });

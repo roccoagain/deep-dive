@@ -278,7 +278,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'A red X means Cull will kill it. Teammates leave marked elites to you for 3 s, so line up two.',
       'If something else kills an elite first, a gold X stays for 2 s. Cull that spot and it still counts.',
       'Backwash past them, so your echo has to come through. Every one it stuns takes 1 s off Gaff.',
-      'Hook, Gut, Cull: hooked and slowed enemies take 180% from your knife instead of 120%.',
+      'Slowed and hooked enemies take 150% from your knife instead of 100%. Stab the pile, then get to work.',
+      'Enemies turn to face you. Stun them with your echo, or let the crew hold their eye, and cut from behind.',
       'Big enemies do not move for the hook. You do, and nothing can touch you on the way.',
     ],
     name: 'Mako',
@@ -292,15 +293,16 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: [
       [
         'Gut',
-        'Knife whatever is in front of you for 120%, or 180% if it is stunned, slowed or frozen. Each hit restores a little health.',
+        'Quick, narrow cuts for 100%, or 150% if the enemy is stunned, slowed or frozen. 40% more from behind. Each hit restores a little health.',
         [
-          ['Cut', 1.2],
-          ['Helpless', 1.8],
+          ['Cut', 1],
+          ['Helpless', 1.5],
+          ['Helpless, from behind', 2.1],
         ],
       ],
       [
         'Gaff',
-        'Tap to stab a line for 280% and slow it. Hold to charge, then throw: it hooks the first enemy for 240% and drags it to you. Big ones drag you to them.',
+        'Tap for a long, wide stab that hits everything in its way for 280%, 40% more from behind, and slows it. Hold to charge, then throw: it hooks the first enemy for 240% and drags it to you. Big ones drag you to them.',
         [
           ['Stab', 2.8],
           ['Hook', 2.4],

@@ -464,9 +464,11 @@ export class View {
                 ? C.lime
                 : e.kind === 'rust'
                   ? C.fire
-                  : e.crit
-                    ? C.gold
-                    : C.white;
+                  : e.kind === 'back' && !e.crit
+                    ? C.pink
+                    : e.crit
+                      ? C.gold
+                      : C.white;
           if (!e.al) this.num(e.x, (e.y || 1) + 0.7, e.z, e.v, col, e.crit && e.v > 20);
           if (!e.dot) {
             this.burst(e.x, e.y, e.z, e.crit ? 7 : 3, {
@@ -606,17 +608,44 @@ export class View {
           this.quake(e.x, e.z, 1 + e.r * 1.2);
           break;
         case 'gut':
-          this.g(4, e.x, e.z, 6.6, C.pink, 0.15, { rot: e.a, y: 1, dir: e.dir });
-          if (e.n) this.shake(1.2);
+          {
+            // a short, thin swipe from one side to the other
+            const X = Math.sin(e.a),
+              Z = Math.cos(e.a),
+              at = (f: number, s: number): Vec3 => [e.x + X * f + Z * s * e.dir, 1, e.z + Z * f - X * s * e.dir],
+              seg: [Vec3, Vec3][] = [
+                [at(1, 0.75), at(2.2, 0.4)],
+                [at(2.2, 0.4), at(2.8, -0.35)],
+              ];
+            this.arcs.push({ seg, c: C.pink, life: 0.12, t: 0, w: 4 }, { seg, c: C.white, life: 0.08, t: 0, w: 2 });
+          }
+          if (e.n) this.shake(0.8);
           break;
         case 'gaff': {
           const A: Vec3 = [e.a.x, 1, e.a.z],
             B2: Vec3 = [e.b.x, 1, e.b.z];
           this.arcs.push(
-            { seg: [[A, B2]], c: C.white, life: 0.16, t: 0, w: 5 },
-            { seg: [[A, B2]], c: C.red, life: 0.24, t: 0, w: 2 },
+            { seg: [[A, B2]], c: C.white, life: 0.18, t: 0, w: 8 },
+            { seg: [[A, B2]], c: C.red, life: 0.26, t: 0, w: 3 },
           );
-          this.burst(e.b.x, 1, e.b.z, 7, { v: 6, u: 3, life: 0.25, cs: [C.white, C.red], add: 1, s: 3 });
+          // both edges of what it reaches
+          const l = Math.hypot(B2[0] - A[0], B2[2] - A[2]) || 1,
+            X = (B2[0] - A[0]) / l,
+            Z = (B2[2] - A[2]) / l;
+          for (const s of [-1.35, 1.35])
+            this.arcs.push({
+              seg: [
+                [
+                  [A[0] + X + Z * s * 0.6, 1, A[2] + Z - X * s * 0.6],
+                  [B2[0] - X * 0.6 + Z * s, 1, B2[2] - Z * 0.6 - X * s],
+                ],
+              ],
+              c: C.red,
+              life: 0.2,
+              t: 0,
+              w: 3,
+            });
+          this.burst(e.b.x, 1, e.b.z, 14, { v: 6, u: 3, life: 0.25, cs: [C.white, C.red], add: 1, s: 3 });
           this.shake(2);
           break;
         }

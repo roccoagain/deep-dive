@@ -444,7 +444,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
           I.alt = true;
           B.grip = 0.4 + td * 0.06;
           I.altHold = true;
-        } else if (td < 4 && can(0.04)) I.alt = true;
+        } else if (td < 5 && can(0.04)) I.alt = true;
       }
       if (
         ((inc && hurt) || near > 3 || S.team.some(q => !q.dead && q !== p && q.hp < q.maxHp * 0.4 && dist(q, p) < 8)) &&
