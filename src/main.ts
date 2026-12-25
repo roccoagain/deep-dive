@@ -378,7 +378,7 @@ function toMenu(to: 'title' | 'select' = 'title') {
   $('hud').hidden = $('pause').hidden = $('end').hidden = true;
   document.body.classList.remove('playing');
   if (fresh) {
-    V.setStage(menuS);
+    V.setStage(menuS, CHAPEL);
     fade = 0;
   }
   since = 0;
@@ -638,7 +638,7 @@ function hud(dt: number) {
     $('prompt').hidden = !v;
     $('prompt').innerHTML = v;
   });
-  if (t && t.cost) put('af', p.gold >= t.cost, v => ($('prompt').style.borderColor = v ? '#ffcf52' : '#1f4a66'));
+  if (t && t.cost) put('af', p.gold >= t.cost, v => ($('prompt').style.borderColor = v ? '#d8ab58' : '#4a3a3c'));
   else put('af', null, () => ($('prompt').style.borderColor = ''));
   // pointer to the beacon or the way out
   const g = B.state === 'done' ? S.things.find(q => q.kind === 'gate') : S.things[0];
@@ -733,9 +733,9 @@ function drawMap() {
       continue;
     }
     const w = M.solid[k];
-    d[j] = w ? 14 : 58;
-    d[j + 1] = w ? 40 : 108;
-    d[j + 2] = w ? 62 : 128;
+    d[j] = w ? 38 : 104;
+    d[j + 1] = w ? 29 : 92;
+    d[j + 2] = w ? 38 : 88;
     d[j + 3] = 255;
   }
   mc.putImageData(mi, 0, 0);
@@ -747,7 +747,7 @@ function drawMap() {
   for (const t of S.things)
     if (t.seen && !t.used) {
       if (t.kind === 'beacon' || t.kind === 'gate') {
-        dot(t.x, t.z, '#04101d', 8);
+        dot(t.x, t.z, '#07050a', 8);
         dot(t.x, t.z, DOT[t.kind], 6);
       } else dot(t.x, t.z, DOT[t.kind], t.kind === 'barrel' ? 2 : 4);
     }
@@ -755,10 +755,10 @@ function drawMap() {
   for (const e of S.enemies) if (e.boss && !e.hidden) dot(e.x, e.z, '#ff3b52', 6);
   for (const q of S.team)
     if (q !== S.me && (!q.dead || q.down)) {
-      dot(q.x, q.z, '#04101d', 5);
+      dot(q.x, q.z, '#07050a', 5);
       dot(q.x, q.z, q.down ? (Math.floor(S.time * 4) % 2 ? '#ff3b52' : '#ffffff') : q.c.look[0], 3);
     }
-  dot(S.p.x, S.p.z, '#04101d', 6);
+  dot(S.p.x, S.p.z, '#07050a', 6);
   dot(S.p.x, S.p.z, '#ffcf52', 4);
 }
 
@@ -1156,6 +1156,22 @@ function tick(dt: number) {
     !globalThis.__auto ? { ax: at.x, az: at.z, show: I.show } : I,
   );
 }
+/** The ruined chapel behind the divers on the menu, in metres from where they stand. */
+const CHAPEL = (
+  [
+    ['lancet', 0.2, -2.4, 1.1, 0],
+    ['lancet', -2.1, -2.3, 0.95, 0.2],
+    ['lancet', 2.5, -2.3, 0.95, -0.2],
+    ['steeple', 6.2, -4.6, 1.1, -0.4],
+    ['candles', -1.6, -1.5, 0.8, 0],
+    ['candles', 2.9, -0.9, 0.8, 2],
+    ['candles', -4, 0.3, 0.7, 4],
+    ['railing', -5.2, -1.6, 1, 0.35],
+    ['railing', 5, -1.5, 1, -0.35],
+    ['grave', -4.4, -0.8, 0.9, 0.3],
+    ['grave', 4.1, 0.1, 0.9, -0.3],
+  ] as const
+).map(([k, x, z, s, rot], i) => ({ k, x: 4.6 + x, y: 0, z: -17 + z, s, rot, seed: i / 11 }));
 // Nothing to see: only keeps props off a spot on the menu's stage.
 const clear = (x: number, z: number): Thing => ({ id: 0, kind: 'barrel', x, z, r: 0, rot: 0, used: true, seen: false });
 async function boot() {

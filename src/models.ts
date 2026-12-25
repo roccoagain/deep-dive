@@ -39,46 +39,52 @@ const RAMP_DEF = {
   hostile: '#e23ad0',
   gold: '#ffc82e',
   glass: '#a5e8e0',
-  g1a: '#a9b8ac',
-  g1b: '#8aa5a4',
-  g1c: '#4f9484',
-  r1a: '#6d7f94',
-  r1b: '#8d9a86',
-  g2a: '#7f8b87',
-  g2b: '#6b7378',
-  g2c: '#8c6a50',
-  r2a: '#5a6672',
-  r2b: '#7c8a8c',
-  g3a: '#6e5a56',
-  g3b: '#574a50',
-  g3c: '#b06a3a',
-  r3a: '#4e4552',
-  r3b: '#85604e',
-  g4a: '#a9a8a6',
-  g4b: '#8d8f98',
-  g4c: '#c3bba6',
-  r4a: '#5f6680',
-  r4b: '#9a9fac',
-  g5a: '#4b4468',
-  g5b: '#3b3a5c',
-  g5c: '#6a4a86',
-  r5a: '#39365a',
-  r5b: '#5b4c86',
-  g6a: '#7f9a62',
-  g6b: '#5f8a5e',
-  g6c: '#8f8450',
-  r6a: '#4a6650',
-  r6b: '#7a8a4e',
-  g7a: '#c4c2ac',
-  g7b: '#a9b3a8',
-  g7c: '#6fa09a',
-  r7a: '#8c9a9a',
-  r7b: '#c0bca4',
-  g8a: '#8a9cb8',
-  g8b: '#6f82a8',
-  g8c: '#7cc0d0',
-  r8a: '#46598a',
-  r8b: '#7fa6cc',
+  g1a: '#6f7d80',
+  g1b: '#5a6c72',
+  g1c: '#33585a',
+  r1a: '#3f4a5c',
+  r1b: '#57605c',
+  g2a: '#5c6365',
+  g2b: '#4c5257',
+  g2c: '#6b4a3a',
+  r2a: '#3f4852',
+  r2b: '#5a6062',
+  g3a: '#564446',
+  g3b: '#43383f',
+  g3c: '#8a3f2a',
+  r3a: '#3a3038',
+  r3b: '#633f38',
+  g4a: '#85807e',
+  g4b: '#6c6a74',
+  g4c: '#a39a84',
+  r4a: '#454a60',
+  r4b: '#777a86',
+  g5a: '#3c3252',
+  g5b: '#2e2a46',
+  g5c: '#5a2c56',
+  r5a: '#2c2746',
+  r5b: '#4a3468',
+  g6a: '#596648',
+  g6b: '#46583f',
+  g6c: '#6a5f38',
+  r6a: '#33433a',
+  r6b: '#525c38',
+  g7a: '#8a8577',
+  g7b: '#74756f',
+  g7c: '#4f625f',
+  r7a: '#5f6468',
+  r7b: '#8b8474',
+  g8a: '#5c6380',
+  g8b: '#4a5074',
+  g8c: '#5f7a98',
+  r8a: '#30385c',
+  r8b: '#5a6690',
+  moss: '#465236',
+  weed: '#6a6c38',
+  rot: '#7c2a44',
+  mauve: '#5e4a72',
+  wax: '#d6c49a',
+  slate: '#565d6c',
   accent: '#ffffff',
 };
 export type RampId = keyof typeof RAMP_DEF;
@@ -2099,9 +2105,9 @@ export const PROPS: Record<string, Model> = {
         z = Math.cos(a) * 0.28,
         h = 3 + k * 0.7;
       return [
-        P(cyl(0.05, 0.09, h, 5), 'olive', { at: [x, h / 2, z], sway: 1 }),
+        P(cyl(0.05, 0.09, h, 5), 'weed', { at: [x, h / 2, z], sway: 1 }),
         ...Array.from({ length: 5 + k }, (_, i) =>
-          P(box(0.46, 0.05, 0.22), i % 2 ? 'green' : 'olive', {
+          P(box(0.46, 0.05, 0.22), i % 2 ? 'moss' : 'weed', {
             at: [x + (i % 2 ? 0.24 : -0.24), 0.5 + i * 0.52, z],
             rot: [0.3, i, i % 2 ? 0.5 : -0.5],
             sway: 1,
@@ -2110,9 +2116,9 @@ export const PROPS: Record<string, Model> = {
       ];
     }).flat(),
   fan: () => [
-    P(cyl(0.07, 0.1, 0.5, 5), 'magenta', { at: [0, 0.25, 0] }),
+    P(cyl(0.07, 0.1, 0.5, 5), 'rot', { at: [0, 0.25, 0] }),
     ...[-0.7, -0.35, 0, 0.35, 0.7].map((a, i) =>
-      P(box(0.12, 0.95 - Math.abs(a) * 0.3, 0.08), i % 2 ? 'pink' : 'magenta', {
+      P(box(0.12, 0.95 - Math.abs(a) * 0.3, 0.08), i % 2 ? 'crimson' : 'rot', {
         at: [Math.sin(a) * 0.55, 0.45 + Math.cos(a) * 0.42, 0],
         rot: [0, 0, -a],
         sway: 0.2,
@@ -2126,13 +2132,13 @@ export const PROPS: Record<string, Model> = {
       [-0.28, 0.16, 0.8],
       [0.06, 0.34, 0.5],
     ].flatMap(([x, z, h]) => [
-      P(cyl(0.17, 0.14, h, 8), 'violet', { at: [x, h / 2, z] }),
+      P(cyl(0.17, 0.14, h, 8), 'mauve', { at: [x, h / 2, z] }),
       P(cyl(0.11, 0.11, 0.05, 8), 'yellow', { at: [x, h, z], em: 0.7 }),
     ]),
   brain: () => [
-    P(dome(0.7, 10, 5, 0.5), 'copper', { at: [0, 0, 0], scl: [1, 0.8, 1] }),
-    P(tor(0.44, 0.07, 12), 'orange', { at: [0, 0.38, 0], rot: [PI / 2, 0, 0] }),
-    P(tor(0.2, 0.06, 10), 'orange', { at: [0, 0.54, 0], rot: [PI / 2, 0, 0] }),
+    P(dome(0.7, 10, 5, 0.5), 'rot', { at: [0, 0, 0], scl: [1, 0.8, 1] }),
+    P(tor(0.44, 0.07, 12), 'brown', { at: [0, 0.38, 0], rot: [PI / 2, 0, 0] }),
+    P(tor(0.2, 0.06, 10), 'brown', { at: [0, 0.54, 0], rot: [PI / 2, 0, 0] }),
   ],
   staghorn: () =>
     [
@@ -2142,8 +2148,8 @@ export const PROPS: Record<string, Model> = {
       [0.1, 0.4, 0.2],
       [-0.1, -0.4, -0.3],
     ].flatMap(([x, z, a]) => [
-      P(cyl(0.06, 0.11, 1.0, 5), 'orange', { at: [x * 0.5, 0.5, z * 0.5], rot: [z, 0, -a] }),
-      P(sph(0.1, 5, 4), 'cream', { at: [x * 0.5 + a * 0.5, 0.98, z * 1.0], em: 0.15 }),
+      P(cyl(0.06, 0.11, 1.0, 5), 'bone', { at: [x * 0.5, 0.5, z * 0.5], rot: [z, 0, -a] }),
+      P(sph(0.1, 5, 4), 'wax', { at: [x * 0.5 + a * 0.5, 0.98, z * 1.0], em: 0.15 }),
     ]),
   rock: () => [
     P(ico(0.6, 1), 'r1a', { at: [0, 0.18, 0], scl: [1.2, 0.7, 1], flat: 1 }),
@@ -2152,7 +2158,7 @@ export const PROPS: Record<string, Model> = {
   urchin: () => [
     P(sph(0.2, 7, 5), 'black', { at: [0, 0.16, 0] }),
     ...Array.from({ length: 9 }, (_, i) =>
-      P(cone(0.03, 0.4, 3), 'violet', {
+      P(cone(0.03, 0.4, 3), 'mauve', {
         at: [Math.sin(i * 2.4) * 0.22, 0.2 + (i % 3) * 0.1, Math.cos(i * 2.4) * 0.22],
         rot: [1.1 * Math.cos(i * 2.4), 0, -1.1 * Math.sin(i * 2.4)],
       }),
@@ -2160,7 +2166,7 @@ export const PROPS: Record<string, Model> = {
   ],
   star: () =>
     Array.from({ length: 5 }, (_, i) =>
-      P(cone(0.12, 0.42, 4), 'orange', {
+      P(cone(0.12, 0.42, 4), 'crimson', {
         at: [Math.sin(i * 1.257) * 0.2, 0.05, Math.cos(i * 1.257) * 0.2],
         rot: [(PI / 2) * Math.cos(i * 1.257), 0, (-PI / 2) * Math.sin(i * 1.257)],
         scl: [1, 1, 1],
@@ -2259,7 +2265,7 @@ export const PROPS: Record<string, Model> = {
           [-0.16, h * 0.55],
         ],
         0.05,
-        i % 2 ? 'green' : 'olive',
+        i % 2 ? 'moss' : 'weed',
         { at: [Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12], rot: [0.55, a, 0], sway: 0.12 },
       );
     }),
@@ -2269,14 +2275,14 @@ export const PROPS: Record<string, Model> = {
       [0.36, 0.12, 0.8],
       [-0.26, 0.22, 1.0],
     ].flatMap(([x, z, h], i) => [
-      P(cyl(0.035, 0.06, h, 5), 'olive', { at: [x, h / 2, z], sway: 0.06 }),
+      P(cyl(0.035, 0.06, h, 5), 'weed', { at: [x, h / 2, z], sway: 0.06 }),
       P(sph(0.19 - i * 0.02, 9, 7), 'lime', { at: [x, h + 0.08, z], em: 0.85, sway: 0.06 }),
-      P(cone(0.1, 0.2, 5), 'green', { at: [x, h - 0.1, z], sway: 0.06 }),
+      P(cone(0.1, 0.2, 5), 'moss', { at: [x, h - 0.1, z], sway: 0.06 }),
     ]),
   block: () => [
     P(box(1.1, 0.6, 0.8), 'r7a', { at: [0, 0.26, 0], rot: [0.06, 0.4, 0.05], flat: 1 }),
     P(box(0.6, 0.5, 0.6), 'r7b', { at: [0.62, 0.2, 0.5], rot: [0, 1, 0.12], flat: 1 }),
-    P(box(0.9, 0.08, 0.1), 'teal', { at: [-0.05, 0.58, 0.3], rot: [0.06, 0.4, 0.05] }),
+    P(box(0.9, 0.08, 0.1), 'moss', { at: [-0.05, 0.58, 0.3], rot: [0.06, 0.4, 0.05] }),
   ],
   column: () => [
     P(box(0.86, 0.2, 0.86), 'r7b', { at: [0, 0.1, 0] }),
@@ -2285,10 +2291,10 @@ export const PROPS: Record<string, Model> = {
     P(cyl(0.3, 0.3, 1.1, 10), 'r7b', { at: [0.95, 0.28, 0.35], rot: [PI / 2, 0, 0.9], flat: 1 }),
   ],
   urn: () => [
-    P(sph(0.36, 11, 8), 'copper', { at: [0, 0.4, 0], scl: [1, 1.1, 1] }),
-    P(cyl(0.17, 0.2, 0.22, 9), 'copper', { at: [0, 0.82, 0] }),
+    P(sph(0.36, 11, 8), 'slate', { at: [0, 0.4, 0], scl: [1, 1.1, 1] }),
+    P(cyl(0.17, 0.2, 0.22, 9), 'slate', { at: [0, 0.82, 0] }),
     P(tor(0.2, 0.05, 11), 'brass', { at: [0, 0.93, 0], rot: [PI / 2, 0, 0] }),
-    P(tor(0.36, 0.035, 13), 'teal', { at: [0, 0.46, 0], rot: [PI / 2, 0, 0] }),
+    P(tor(0.36, 0.035, 13), 'rot', { at: [0, 0.46, 0], rot: [PI / 2, 0, 0] }),
   ],
   brazier: () => [
     P(cyl(0.1, 0.24, 0.9, 7), 'r7a', { at: [0, 0.45, 0], flat: 1 }),
@@ -2324,20 +2330,104 @@ export const PROPS: Record<string, Model> = {
       ),
     ),
   ],
+  // ----- what is left of the drowned churches -----
+  lancet: () => [
+    ...mir(s => [
+      P(
+        tube(
+          [
+            [0.78 * s, -0.1, 0, 0.17],
+            [0.76 * s, 1.5, 0, 0.14],
+            [0.62 * s, 2.05, 0, 0.13],
+            [0.34 * s, 2.55, 0, 0.12],
+            [0, 2.95, 0, 0.12],
+          ],
+          5,
+        ),
+        'slate',
+        { flat: 1 },
+      ),
+      P(box(0.46, 0.34, 0.5), 'slate', { at: [0.78 * s, 0.14, 0], flat: 1 }),
+    ]),
+    P(cyl(0.05, 0.06, 2.3, 5), 'slate', { at: [0, 1.15, 0], flat: 1 }),
+    P(box(1.4, 0.09, 0.12), 'slate', { at: [0, 1.5, 0] }),
+    P(cone(0.12, 0.5, 4), 'brass', { at: [0, 3.2, 0] }),
+    ...(
+      [
+        [-0.36, 0.3, 1.1, 'crimson'],
+        [0.36, 0.72, 0.7, 'violet'],
+      ] as const
+    ).map(([x, y, h, c]) => P(box(0.58, h, 0.05), c, { at: [x, y + h / 2, 0], em: 0.42 })),
+    F(
+      [
+        [-0.6, 0],
+        [-0.06, 0],
+        [-0.06, 1.15],
+        [-0.34, 0.85],
+      ],
+      0.05,
+      'brass',
+      { at: [0, 1.56, 0], rot: FWD, em: 0.5 },
+    ),
+    F(
+      [
+        [0.06, 0],
+        [0.6, 0],
+        [0.34, 0.85],
+        [0.06, 1.15],
+      ],
+      0.05,
+      'crimson',
+      { at: [0, 1.56, 0], rot: FWD, em: 0.45 },
+    ),
+  ],
+  grave: () => [
+    P(box(0.9, 0.2, 0.55), 'slate', { at: [0, 0.08, 0], rot: [0, 0, 0.05], flat: 1 }),
+    P(cyl(0.08, 0.1, 1.3, 6), 'iron', { at: [0, 0.8, 0], rot: [0.05, 0, 0.09] }),
+    P(box(0.74, 0.12, 0.12), 'iron', { at: [-0.04, 1.2, 0.02], rot: [0, 0, 0.09] }),
+    P(tor(0.15, 0.045, 10), 'iron', { at: [-0.07, 1.58, 0.03] }),
+    P(tor(0.44, 0.08, 10, PI), 'iron', { at: [0.02, 0.72, 0.02], rot: [0, 0, PI + 0.09] }),
+    ...mir(s => [P(cone(0.13, 0.3, 4), 'iron', { at: [0.02 + 0.44 * s, 0.8, 0.02], rot: [0, 0, 0.09] })]),
+  ],
+  candles: () => [
+    P(cyl(0.5, 0.58, 0.1, 9), 'slate', { at: [0, 0.04, 0], flat: 1 }),
+    ...[
+      [0, 0, 1.1, 0.11],
+      [0.3, 0.1, 0.7, 0.09],
+      [-0.3, 0.14, 0.85, 0.1],
+      [0.08, 0.36, 0.4, 0.09],
+      [-0.14, -0.3, 0.6, 0.09],
+    ].flatMap(([x, z, h, r]) => [
+      P(cyl(r, r * 1.2, h, 7), 'wax', { at: [x, h / 2, z] }),
+      P(cone(r * 0.55, 0.24, 5), 'orange', { at: [x, h + 0.12, z], em: 0.75, sway: 0.1 }),
+    ]),
+  ],
+  railing: () => [
+    ...[-0.9, -0.54, -0.18, 0.18, 0.54, 0.9].flatMap((x, i) => {
+      const h = [1.5, 1.25, 1.3, 0.8, 1.3, 1.5][i],
+        r = [0, 0, 0.05, -0.12, 0, 0][i];
+      return [
+        P(cyl(0.045, 0.05, h, 5), 'iron', { at: [x, h / 2, 0], rot: [0, 0, r] }),
+        P(cone(0.1, 0.32, 4), 'iron', { at: [x - r * h * 0.5, h + 0.12, 0], rot: [0, 0, r] }),
+      ];
+    }),
+    P(box(2, 0.08, 0.08), 'iron', { at: [0, 0.35, 0] }),
+    P(box(2, 0.08, 0.08), 'iron', { at: [0, 1.02, 0], rot: [0, 0, 0.03] }),
+  ],
   // large pieces that stand on pillars
   bigcoral: () => [
     P(ico(1.4, 1), 'r1a', { at: [0, 0.5, 0], scl: [1, 0.8, 1], flat: 1 }),
     ...(
       [
-        [0, 1.7, 0, 1.0, 'magenta'],
-        [0.8, 1.3, 0.5, 0.7, 'orange'],
-        [-0.8, 1.2, 0.3, 0.8, 'violet'],
-        [0.1, 1.2, -0.9, 0.7, 'pink'],
+        [0, 1.7, 0, 1.0, 'rot'],
+        [0.8, 1.3, 0.5, 0.7, 'mauve'],
+        [-0.8, 1.2, 0.3, 0.8, 'slate'],
+        [0.1, 1.2, -0.9, 0.7, 'crimson'],
       ] as const
     ).flatMap(([x, y, z, r, c]) => [
       P(cyl(0.1, 0.22, 1.0, 6), c, { at: [x, y - 0.4, z] }),
       P(cyl(r, 0.24, 0.24, 10), c, { at: [x, y + 0.2, z] }),
-      P(cyl(r * 0.8, r * 0.8, 0.06, 10), 'cream', { at: [x, y + 0.34, z] }),
+      P(cyl(r * 0.8, r * 0.8, 0.06, 10), 'wax', { at: [x, y + 0.34, z] }),
     ]),
   ],
   hull: () => [
@@ -2380,7 +2470,7 @@ export const PROPS: Record<string, Model> = {
   ],
   stump: () => [
     P(cyl(0.7, 1.15, 1.9, 9), 'r6a', { at: [0, 0.85, 0], flat: 1 }),
-    P(cyl(0.6, 0.66, 0.1, 11), 'olive', { at: [0, 1.82, 0] }),
+    P(cyl(0.6, 0.66, 0.1, 11), 'weed', { at: [0, 1.82, 0] }),
     ...[0, 1.3, 2.5, 3.8, 5.1].map((a, i) =>
       P(cone(0.3, 1.3, 5), 'r6a', {
         at: [Math.sin(a) * 1.05, 0.22, Math.cos(a) * 1.05],
@@ -2405,7 +2495,7 @@ export const PROPS: Record<string, Model> = {
           [-0.06, -0.7],
         ],
         0.05,
-        'green',
+        'moss',
         { at: [Math.sin(a) * 0.85, 1.75, Math.cos(a) * 0.85], rot: [0, a, 0], sway: 0.04 },
       ),
     ),
@@ -2429,6 +2519,34 @@ export const PROPS: Record<string, Model> = {
         [-0.2, -0.7, 2.0, 0.36, 0.06, -0.35, 'blue'],
       ] as const
     ).map(([x, z, h, w, a, b, c]) => P(cone(w, h, 6), c, { at: [x, h * 0.42, z], rot: [b, 0, a], flat: 1, em: 0.3 })),
+  steeple: () => [
+    P(box(1.9, 0.5, 1.9), 'r1a', { at: [0, 0.2, 0], flat: 1 }),
+    P(box(1.35, 2.3, 1.35), 'slate', { at: [0, 1.5, 0], flat: 1 }),
+    P(box(1.6, 0.18, 1.6), 'r1b', { at: [0, 2.7, 0], flat: 1 }),
+    P(cone(0.95, 2.7, 4), 'r1a', { at: [0, 4.1, 0], rot: [0, PI / 4, 0], flat: 1 }),
+    P(cyl(0.04, 0.05, 0.7, 5), 'brass', { at: [0, 5.6, 0] }),
+    P(box(0.4, 0.08, 0.08), 'brass', { at: [0, 5.7, 0] }),
+    ...mir(s => [
+      ...mir(t => [
+        P(box(0.3, 2.5, 0.3), 'r1b', { at: [0.72 * s, 1.5, 0.72 * t], flat: 1 }),
+        P(cone(0.24, 0.9, 4), 'r1a', { at: [0.72 * s, 3.2, 0.72 * t], rot: [0, PI / 4, 0], flat: 1 }),
+      ]),
+    ]),
+    F(
+      [
+        [-0.26, 0],
+        [0.26, 0],
+        [0.26, 0.85],
+        [0, 1.35],
+        [-0.26, 0.85],
+      ],
+      0.06,
+      'orange',
+      { at: [0, 1.0, 0.7], rot: FWD, em: 0.75 },
+    ),
+    P(cyl(0.03, 0.03, 1.3, 4), 'black', { at: [0, 1.65, 0.75] }),
+    P(box(0.52, 0.05, 0.05), 'black', { at: [0, 1.6, 0.75] }),
+  ],
   // ----- landmarks, in metres around their centre; collision for them is in map.js -----
   lm_arch: () => {
     const A: Knot[] = [
@@ -2445,20 +2563,20 @@ export const PROPS: Record<string, Model> = {
       disc = (x: number, y: number, z: number, r: number, c: RampId) => [
         P(cyl(0.1, 0.2, 0.7, 7), c, { at: [x, y + 0.1, z] }),
         P(cyl(r, 0.22, 0.2, 13), c, { at: [x, y + 0.5, z] }),
-        P(cyl(r * 0.8, r * 0.8, 0.06, 13), 'cream', { at: [x, y + 0.62, z] }),
+        P(cyl(r * 0.8, r * 0.8, 0.06, 13), 'wax', { at: [x, y + 0.62, z] }),
       ];
     return [
       P(tube(A, 9), 'r1a', { flat: 1 }),
       ...(
         [
-          [-4.4, 3.6, 0.4, 1.0, 'magenta'],
-          [-2.4, 5.4, 0.1, 1.25, 'orange'],
-          [0.2, 5.8, -0.2, 0.95, 'violet'],
-          [2.2, 5.3, 0.2, 1.15, 'pink'],
-          [4.4, 3.8, 0.3, 0.9, 'magenta'],
-          [-6.3, 0.9, 1.0, 1.0, 'pink'],
-          [6.2, 0.8, 0.9, 1.1, 'orange'],
-          [-1.0, 5.7, -0.9, 0.7, 'yellow'],
+          [-4.4, 3.6, 0.4, 1.0, 'rot'],
+          [-2.4, 5.4, 0.1, 1.25, 'mauve'],
+          [0.2, 5.8, -0.2, 0.95, 'slate'],
+          [2.2, 5.3, 0.2, 1.15, 'crimson'],
+          [4.4, 3.8, 0.3, 0.9, 'rot'],
+          [-6.3, 0.9, 1.0, 1.0, 'crimson'],
+          [6.2, 0.8, 0.9, 1.1, 'mauve'],
+          [-1.0, 5.7, -0.9, 0.7, 'wax'],
         ] as const
       ).flatMap(([x, y, z, r, c]) => disc(x, y, z, r, c)),
       ...[-3.3, -2.2, -0.9, 0.4, 1.5, 2.9, 3.6].map((x, i) =>
@@ -2470,7 +2588,7 @@ export const PROPS: Record<string, Model> = {
             [-0.13, -0.6],
           ],
           0.05,
-          i % 2 ? 'green' : 'olive',
+          i % 2 ? 'moss' : 'weed',
           {
             at: [x, 4.2 - Math.abs(x) * 0.28, 0.2 - (i % 2) * 0.7],
             rot: [0, i, 0],
@@ -2487,7 +2605,7 @@ export const PROPS: Record<string, Model> = {
         [4.6, 0.2, 1.1],
       ].flatMap(([x, y, z], i) =>
         [0, 1, 2].map(j =>
-          P(cyl(0.14, 0.17, 0.9 + j * 0.3, 8), 'yellow', { at: [x + j * 0.26 - 0.26, y + 0.4, z + (j % 2) * 0.24] }),
+          P(cyl(0.14, 0.17, 0.9 + j * 0.3, 8), 'wax', { at: [x + j * 0.26 - 0.26, y + 0.4, z + (j % 2) * 0.24] }),
         ),
       ),
       ...[
@@ -2497,7 +2615,7 @@ export const PROPS: Record<string, Model> = {
         [4.6, 1.1],
       ].flatMap(([x, z]) =>
         [0, 1, 2].map(j =>
-          P(cyl(0.09, 0.09, 0.04, 8), 'cream', {
+          P(cyl(0.09, 0.09, 0.04, 8), 'orange', {
             at: [x + j * 0.26 - 0.26, 1.16 + j * 0.15, z + (j % 2) * 0.24],
             em: 1,
           }),
@@ -2517,7 +2635,7 @@ export const PROPS: Record<string, Model> = {
           w = 1.35 - u * 0.55;
         q.push([Math.sin(a) * w, u * 8.4 - 0.2, Math.cos(a) * w, 1.12 - u * 0.62]);
       }
-      L.push(P(tube(q, 9), a0 ? 'olive' : 'green', { flat: 1 }));
+      L.push(P(tube(q, 9), a0 ? 'weed' : 'moss', { flat: 1 }));
     }
     for (const a of roots)
       L.push(
@@ -2550,7 +2668,7 @@ export const PROPS: Record<string, Model> = {
             [-0.44, l * 0.35],
           ],
           0.07,
-          i % 3 ? 'green' : 'lime',
+          i % 3 ? 'moss' : 'weed',
           {
             at: [Math.sin(a) * 0.8, y, Math.cos(a) * 0.8],
             rot: [1.75 + (i % 3) * 0.12, a, 0],
@@ -2566,7 +2684,7 @@ export const PROPS: Record<string, Model> = {
         y = 1.6 + i * 0.56,
         d = 1.75 - i * 0.06;
       L.push(
-        P(cyl(0.03, 0.05, 0.5, 5), 'olive', {
+        P(cyl(0.03, 0.05, 0.5, 5), 'weed', {
           at: [Math.sin(a) * d * 0.85, y + 0.12, Math.cos(a) * d * 0.85],
           rot: [Math.cos(a), 0, -Math.sin(a)],
         }),
@@ -2592,6 +2710,41 @@ export const PROPS: Record<string, Model> = {
       P(box(5.4, 0.7, 1.5), 'r7b', { at: [6, 5.25, -5] }),
       P(box(5.6, 0.16, 1.7), 'cream', { at: [-6, 5.68, -5] }),
       P(box(5.6, 0.16, 1.7), 'cream', { at: [6, 5.68, -5] }),
+      // the chancel arch and its rose window, high enough to walk under
+      ...mir(k => [
+        P(
+          tube(
+            [
+              [4.5 * k, 4.7, -5, 0.42],
+              [4.1 * k, 6.5, -5, 0.38],
+              [2.7 * k, 8.3, -5, 0.34],
+              [0, 9.8, -5, 0.34],
+            ],
+            6,
+          ),
+          'r7b',
+          { flat: 1 },
+        ),
+        ...[4.5, 7.5].map(x => P(cone(0.6, 2, 4), 'r7a', { at: [x * k, 6.7, -5], rot: [0, PI / 4, 0], flat: 1 })),
+      ]),
+      P(cone(0.3, 1.3, 4), 'brass', { at: [0, 10.5, -5] }),
+      P(tor(1.75, 0.2, 18), 'r7a', { at: [0, 7.3, -5] }),
+      P(tor(0.55, 0.12, 12), 'r7a', { at: [0, 7.3, -4.95] }),
+      P(cyl(0.48, 0.48, 0.08, 10), 'yellow', { at: [0, 7.3, -5], rot: [PI / 2, 0, 0], em: 0.8 }),
+      ...Array.from({ length: 8 }, (_, i) => {
+        const a = (i * PI) / 4;
+        return [
+          P(box(0.1, 1.2, 0.14), 'r7a', {
+            at: [Math.sin(a + 0.39) * 1.1, 7.3 + Math.cos(a + 0.39) * 1.1, -4.95],
+            rot: [0, 0, -a - 0.39],
+          }),
+          P(sph(0.36, 8, 5), i % 2 ? 'violet' : 'crimson', {
+            at: [Math.sin(a) * 1.15, 7.3 + Math.cos(a) * 1.15, -5],
+            scl: [1, 1, 0.2],
+            em: 0.6,
+          }),
+        ];
+      }).flat(),
       P(box(4.4, 0.7, 1.4), 'r7b', { at: [-0.6, 0.5, -6.2], rot: [0.1, 0.24, 0.1] }),
       ...[-7.6, -6.4, -5.2, 5.2, 6.4, 7.6].map(x => P(box(0.4, 0.4, 0.06), 'teal', { at: [x, 5.25, -4.22], em: 0.4 })),
       P(box(3.1, 0.7, 3.1), 'r7a', { at: [0, 0.35, -0.6], flat: 1 }),
@@ -3201,20 +3354,20 @@ export const PROPS: Record<string, Model> = {
 // lights that landmarks carry: x, y, z, radius, color, strength
 export const LM_LIGHT: Record<string, [x: number, y: number, z: number, r: number, color: string, i: number][]> = {
   lm_arch: [
-    [-4.6, 1.3, 1.8, 4, '#ffd84a', 0.7],
-    [5, 1.3, 1.4, 4, '#ffd84a', 0.7],
+    [-4.6, 1.3, 1.8, 5, '#ff9a4a', 0.9],
+    [5, 1.3, 1.4, 5, '#ff9a4a', 0.9],
   ],
   lm_kelp: [
-    [0, 3.2, 2.8, 9, '#c8ff6a', 1.1],
-    [-3, 1.2, 1.6, 6, '#c8ff6a', 0.7],
-    [3, 1.2, 1.6, 6, '#c8ff6a', 0.7],
+    [0, 3.2, 2.8, 9, '#a4c24a', 1.1],
+    [-3, 1.2, 1.6, 6, '#a4c24a', 0.7],
+    [3, 1.2, 1.6, 6, '#a4c24a', 0.7],
   ],
   lm_temple: [
-    [-2.7, 1.8, 2.8, 7, '#ffb04a', 1.15],
-    [2.7, 1.8, 2.8, 7, '#ffb04a', 1.15],
-    [0, 5, 1.8, 7, '#5fe8d8', 0.7],
-    [-6, 2, -3, 6, '#5fe8d8', 0.5],
-    [6, 2, -3, 6, '#5fe8d8', 0.5],
+    [-2.7, 1.8, 2.8, 5.5, '#ff8a3a', 0.7],
+    [2.7, 1.8, 2.8, 5.5, '#ff8a3a', 0.7],
+    [0, 5.4, 0, 9, '#c23a6a', 0.9],
+    [-6, 2, -3, 6, '#7a5ac8', 0.6],
+    [6, 2, -3, 6, '#7a5ac8', 0.6],
   ],
   lm_geode: [
     [0, 2, 0.6, 10, '#7fd8ff', 1.15],
@@ -3259,28 +3412,35 @@ export const DRESS: Record<BiomeId, Dress> = {
     g: ['g1a', 'g1b', 'g1c'],
     r: ['r1a', 'r1b'],
     small: [
+      ['grave', 9],
+      ['candles', 6],
+      ['railing', 6],
+      ['lancet', 4],
       ['kelp', 26],
-      ['fan', 14],
+      ['fan', 9],
       ['tubes', 10],
-      ['brain', 9],
-      ['staghorn', 13],
+      ['brain', 6],
+      ['staghorn', 9],
       ['rock', 12],
       ['urchin', 7],
-      ['star', 9],
+      ['star', 5],
     ],
-    big: ['bigcoral'],
+    big: ['bigcoral', 'steeple'],
     n: 330,
   },
   kelp: {
     g: ['g6a', 'g6b', 'g6c'],
     r: ['r6a', 'r6b'],
     small: [
+      ['grave', 6],
+      ['candles', 4],
+      ['railing', 4],
       ['kelp', 36],
       ['frond', 22],
       ['bulb', 16],
       ['fan', 8],
       ['rock', 12],
-      ['star', 6],
+      ['star', 3],
       ['urchin', 5],
     ],
     big: ['stump'],
@@ -3290,22 +3450,28 @@ export const DRESS: Record<BiomeId, Dress> = {
     g: ['g7a', 'g7b', 'g7c'],
     r: ['r7a', 'r7b'],
     small: [
-      ['block', 18],
+      ['lancet', 12],
+      ['candles', 10],
+      ['railing', 9],
+      ['grave', 8],
+      ['block', 13],
       ['column', 14],
       ['urn', 10],
       ['brazier', 7],
-      ['fan', 8],
-      ['kelp', 9],
-      ['staghorn', 8],
-      ['star', 6],
+      ['fan', 4],
+      ['kelp', 5],
+      ['staghorn', 3],
+      ['star', 2],
     ],
-    big: ['obelisk'],
+    big: ['obelisk', 'steeple'],
     n: 270,
   },
   glass: {
     g: ['g8a', 'g8b', 'g8c'],
     r: ['r8a', 'r8b'],
     small: [
+      ['lancet', 7],
+      ['candles', 4],
       ['quartz', 30],
       ['geode', 12],
       ['glowcap', 8],
@@ -3319,6 +3485,9 @@ export const DRESS: Record<BiomeId, Dress> = {
     g: ['g2a', 'g2b', 'g2c'],
     r: ['r2a', 'r2b'],
     small: [
+      ['grave', 9],
+      ['candles', 4],
+      ['railing', 4],
       ['plank', 14],
       ['drum', 12],
       ['pipe', 9],
@@ -3326,7 +3495,7 @@ export const DRESS: Record<BiomeId, Dress> = {
       ['lampost', 6],
       ['rock', 14],
       ['kelp', 8],
-      ['star', 6],
+      ['star', 3],
     ],
     big: ['hull'],
     n: 260,
@@ -3335,6 +3504,8 @@ export const DRESS: Record<BiomeId, Dress> = {
     g: ['g3a', 'g3b', 'g3c'],
     r: ['r3a', 'r3b'],
     small: [
+      ['railing', 5],
+      ['candles', 4],
       ['tubeworm', 28],
       ['ember', 14],
       ['rock', 14],
@@ -3348,6 +3519,8 @@ export const DRESS: Record<BiomeId, Dress> = {
     g: ['g4a', 'g4b', 'g4c'],
     r: ['r4a', 'r4b'],
     small: [
+      ['grave', 7],
+      ['candles', 6],
       ['bigbone', 14],
       ['vert', 12],
       ['fluff', 20],
@@ -3362,6 +3535,9 @@ export const DRESS: Record<BiomeId, Dress> = {
     g: ['g5a', 'g5b', 'g5c'],
     r: ['r5a', 'r5b'],
     small: [
+      ['lancet', 7],
+      ['candles', 5],
+      ['railing', 5],
       ['shard', 16],
       ['anem', 24],
       ['glowcap', 17],
@@ -3372,7 +3548,7 @@ export const DRESS: Record<BiomeId, Dress> = {
   },
 };
 export const PROP_LIGHT: Partial<Record<string, [color: string, r: number, i: number]>> = {
-  tubes: ['#ffd84a', 2.4, 0.5],
+  tubes: ['#d8a040', 2.4, 0.5],
   lampost: ['#ffcf6a', 6.5, 1.1],
   ember: ['#ff7a2a', 3.6, 0.8],
   glowcap: ['#4fe0e0', 4.2, 0.8],
@@ -3382,10 +3558,13 @@ export const PROP_LIGHT: Partial<Record<string, [color: string, r: number, i: nu
   hull: ['#4fe0e0', 5, 0.6],
   skull: ['#4fe0e0', 5, 0.6],
   spire: ['#d050ff', 7, 0.9],
-  bulb: ['#c8ff6a', 3.8, 0.75],
-  stump: ['#c8ff6a', 5, 0.6],
+  bulb: ['#a4c24a', 3.8, 0.75],
+  stump: ['#a4c24a', 5, 0.6],
   brazier: ['#ffb04a', 6, 1.05],
-  obelisk: ['#5fe8d8', 6, 0.8],
+  obelisk: ['#5fe8d8', 6, 0.7],
+  lancet: ['#c23a5a', 4, 0.75],
+  candles: ['#ff8a3a', 4.4, 0.6],
+  steeple: ['#ff8a3a', 6, 0.9],
   quartz: ['#7fd8ff', 3.2, 0.55],
   geode: ['#ff7ad8', 3, 0.6],
   prism: ['#7fd8ff', 7, 0.95],

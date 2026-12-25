@@ -15,7 +15,7 @@ import type {
   Vec3,
 } from './types';
 import { H } from './map';
-import { MODELS, ITEM_MODELS, EN_RAMP, RI, build, type ModelId, type RampId } from './models';
+import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
 import { rgb, glyph, PPU, setView, type Batch, type CopyOpts, type Renderer } from './render';
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
@@ -295,7 +295,8 @@ export class View {
     const model = () => (k.startsWith('it_') ? ITEM_MODELS[k.slice(3) as ItemId] : MODELS[k as ModelId]);
     return this.b[k] || (this.b[k] = this.r.batch(build(model()()), max, k === 'chunk'));
   }
-  setStage(S: Sim) {
+  /** dress: props placed by hand, for the menus. They take the place of the steeples. */
+  setStage(S: Sim, dress?: Prop[]) {
     const r = this.r;
     r.setLook(S.biome);
     const land = (this.land = makeLand(S.map));
@@ -308,6 +309,14 @@ export class View {
       ...S.things.flatMap(t => (t.kind === 'trio' ? [t, ...TRIO.map(([x, z]) => ({ x: t.x + x, z: t.z + z }))] : [t])),
       ...(S.map.door ? [S.map.door] : []),
     ]);
+    if (dress) {
+      sc.props = [...sc.props.filter(p => p.k !== 'steeple'), ...dress];
+      sc.lights = [];
+      for (const p of dress) {
+        const l = PROP_LIGHT[p.k];
+        if (l) sc.lights.push({ x: p.x, y: 1.1 * p.s, z: p.z + 0.5, r: l[1], c: rgb(l[0]), i: l[2] });
+      }
+    }
     for (const k in this.pb) r.drop(this.pb[k]);
     this.pb = {};
     const cnt: Record<string, number> = {};
@@ -1343,7 +1352,7 @@ export class View {
         y = 5 - ((this.t * (0.25 + a * 0.4) + b * 7) % 5.2);
       const x = ((((a * W * 7 + this.t * 0.3 + Math.sin(this.t * 0.7 + i) * 0.3 - cx) % W) + W) % W) - W / 2 + cx,
         z = ((((b * Hh * 5 - cz) % Hh) + Hh) % Hh) - Hh / 2 + cz;
-      r.parts.put(x, y, z, i % 7 === 0 ? 2 : 1, 0, 0, 0, 0, 0.62, 0.74, 0.8, 0.28 + a * 0.4);
+      r.parts.put(x, y, z, i % 7 === 0 ? 2 : 1, 0, 0, 0, 0, 0.68, 0.66, 0.66, 0.24 + a * 0.4);
     }
     if (['vents', 'shelf', 'kelp', 'ruins'].includes(S.biome))
       if (R() < dt * 9) {
@@ -2356,7 +2365,7 @@ export class View {
       p.dead && !p.down ? 0 : r.look.lamp * dk * (1 - press * 0.22),
     ];
     L.uAim.value = [Math.sin(p.aim), Math.cos(p.aim), 1, 0];
-    L.uPress.value = 0.5 + press * 0.9;
+    L.uPress.value = 0.85 + press * 0.75;
     if (!p.dead && aim.show) {
       r.parts.put(aim.ax, 0.8, aim.az, 9, 0, 6, 0, 1, 0.03, 0.05, 0.1, 1);
       r.parts.put(aim.ax, 0.8, aim.az, 7, 0, 6, 0, 1, 1, 1, 0.8, 1);
@@ -2394,9 +2403,9 @@ export class View {
       });
       {
         const q = title ? 0.5 : 1;
-        r.light(x - 1.9, 1.7, z + 1.5, title ? 3 : 4.6, rgb(A[0]), 1.5 * q);
-        r.light(x + 1.8, 0.7, z + 0.7, title ? 2.8 : 4.2, rgb(A[1]), 1.5 * q);
-        r.light(x, 3.4, z + 1.8, title ? 3.6 : 5, [1, 0.97, 0.88], 0.55 * q);
+        r.light(x - 1.9, 1.7, z + 1.5, title ? 3 : 4.6, rgb(A[0]), 1.2 * q);
+        r.light(x + 1.8, 0.7, z + 0.7, title ? 2.8 : 4.2, rgb(A[1]), 1.2 * q);
+        r.light(x, 3.4, z + 1.8, title ? 3.6 : 5, [1, 0.9, 0.74], 0.4 * q);
       }
     };
     if (title)
@@ -2446,11 +2455,11 @@ export class View {
     S.gas.step(dt);
     this.gasBits(S, dt);
     this.stepFx(dt);
-    L.uDark.value = title ? 0.9 : 0.62;
+    L.uDark.value = title ? 1.05 : 0.8;
     L.uLamp.value[3] = 0;
     L.uZone.value[3] = 0;
     L.uRing.value[3] = 0;
-    L.uPress.value = 0.7;
+    L.uPress.value = 1;
     r.setGas(S.gas);
     this.finish();
     r.render(this.t, dt);

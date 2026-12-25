@@ -55,75 +55,85 @@ interface Look {
   hue: string;
 }
 const LOOK: Record<BiomeId | 'icon', Look> = {
-  shelf: { S: '#08284a', amb: [0.12, 0.27, 0.4], key: [0.36, 0.56, 0.64], caus: 1, snow: 0, lamp: 12, hue: '#1a6a96' },
+  shelf: {
+    S: '#06121e',
+    amb: [0.07, 0.13, 0.17],
+    key: [0.2, 0.29, 0.34],
+    caus: 0.35,
+    snow: 0.45,
+    lamp: 11,
+    dark: 0.92,
+    hue: '#17404a',
+  },
   kelp: {
-    S: '#07301f',
-    amb: [0.12, 0.3, 0.22],
-    key: [0.44, 0.6, 0.36],
-    caus: 0.8,
-    snow: 0.2,
-    lamp: 12,
-    dark: 0.96,
-    hue: '#1c6a4a',
+    S: '#08160e',
+    amb: [0.1, 0.17, 0.11],
+    key: [0.29, 0.36, 0.2],
+    caus: 0.3,
+    snow: 0.4,
+    lamp: 11,
+    dark: 0.9,
+    hue: '#2c4a22',
   },
   ruins: {
-    S: '#0a2f3c',
-    amb: [0.15, 0.28, 0.34],
-    key: [0.5, 0.56, 0.5],
-    caus: 0.9,
-    snow: 0.1,
-    lamp: 12,
-    hue: '#1f6878',
-  },
-  glass: {
-    S: '#0a1c3e',
-    amb: [0.12, 0.2, 0.34],
-    key: [0.3, 0.44, 0.6],
-    caus: 0,
-    snow: 0.3,
-    lamp: 12,
-    dark: 0.8,
-    hue: '#205a94',
-  },
-  wreck: {
-    S: '#0b1a33',
-    amb: [0.1, 0.18, 0.27],
-    key: [0.24, 0.36, 0.46],
-    caus: 0.2,
+    S: '#0d1018',
+    amb: [0.13, 0.14, 0.17],
+    key: [0.32, 0.32, 0.34],
+    caus: 0.25,
     snow: 0.5,
     lamp: 11.5,
-    dark: 0.92,
-    hue: '#24506e',
+    dark: 0.9,
+    hue: '#3a3c4c',
+  },
+  glass: {
+    S: '#0d0f2c',
+    amb: [0.09, 0.1, 0.2],
+    key: [0.2, 0.22, 0.38],
+    caus: 0,
+    snow: 0.4,
+    lamp: 11.5,
+    dark: 0.8,
+    hue: '#3a2f74',
+  },
+  wreck: {
+    S: '#0a1018',
+    amb: [0.1, 0.14, 0.17],
+    key: [0.24, 0.3, 0.35],
+    caus: 0.1,
+    snow: 0.6,
+    lamp: 11,
+    dark: 0.9,
+    hue: '#2a3c48',
   },
   vents: {
-    S: '#1d0d24',
-    amb: [0.2, 0.11, 0.17],
-    key: [0.34, 0.22, 0.26],
+    S: '#1c0810',
+    amb: [0.16, 0.07, 0.09],
+    key: [0.27, 0.14, 0.14],
     caus: 0,
-    snow: 0.3,
+    snow: 0.5,
     lamp: 11,
     dark: 0.84,
-    hue: '#642a34',
+    hue: '#6a1c20',
   },
   whale: {
-    S: '#0f1334',
-    amb: [0.12, 0.15, 0.28],
-    key: [0.28, 0.34, 0.54],
+    S: '#0d0e22',
+    amb: [0.1, 0.11, 0.18],
+    key: [0.22, 0.24, 0.35],
     caus: 0,
     snow: 1,
     lamp: 11.5,
     dark: 0.74,
-    hue: '#2c3470',
+    hue: '#2e2c58',
   },
   hadal: {
-    S: '#0c0626',
-    amb: [0.13, 0.08, 0.23],
-    key: [0.22, 0.16, 0.4],
+    S: '#0c0418',
+    amb: [0.1, 0.05, 0.15],
+    key: [0.2, 0.1, 0.26],
     caus: 0,
-    snow: 0.8,
+    snow: 0.9,
     lamp: 12.5,
     dark: 0.56,
-    hue: '#34186a',
+    hue: '#4a0f3c',
   },
   icon: { S: '#1a2038', amb: [0.5, 0.5, 0.55], key: [0.75, 0.72, 0.66], caus: 0, snow: 0, lamp: 0, hue: '#000000' },
 };
@@ -499,10 +509,10 @@ void main() {
     float k = 1. - min(1., abs(k1 - k2) * 5.);
     key *= 1. + uCaus * ((step(.8, k)) * .6 - .08);
   }
-  vec3 L = (uAmb * uDark * (.62 + .38 * n.y) + key) * (1. - .62 * topl);
+  vec3 L = (uAmb * uDark * (.62 + .38 * n.y) + key) * (1. - .8 * topl);
   // creatures, divers and salvage keep some light of their own, more as the water darkens
-  if (id >= 2 && uIcon < .5) L += vec3(.30, .32, .36) * clamp(1. - uDark, 0., 1.);
-  // the diver's lamp, blocked by rock
+  if (id >= 2 && uIcon < .5) L += vec3(.32, .33, .36) * clamp(1.4 - uDark, 0., 1.);
+  // the diver's lantern, blocked by rock
   if (uLamp.w > 0.) {
     vec3 q = uLamp.xyz - P;
     float l = length(q.xz);
@@ -525,7 +535,7 @@ void main() {
       float cone = smoothstep(.1, .85, dot(-dir, uAim.xy));
       float at2 = clamp(1. - l / (uLamp.w * 1.35), 0., 1.);
       vec3 lv = normalize(q);
-      L += vec3(.86, .92, .84) *
+      L += vec3(1., .88, .68) *
            (at * (.30 + .26 * max(0., dot(n, lv))) + at2 * cone * .46 * (.4 + .6 * max(0., dot(n, lv)))) *
            occ * uAim.z * mix(1., .45, topl);
     }
@@ -568,6 +578,13 @@ void main() {
   col *= mix(vec3(1.), tint, a.a > .4 ? .0 : .5);
   float dk = clamp(1. - lum * 2.6, 0., 1.) * (1. - a.a);
   col = mix(col, uHue * .42, dk * .34 * step(uIcon, .5));
+  // mist lies on the floor wherever no light reaches
+  if (id < 2 && uIcon < .5 && P.y < 1.5) {
+    vec2 q = floor(P.xz * uPPU * .5) / (uPPU * .5);
+    float m = 1.1 - worl(q * .035 + vec2(uT * .006, uT * .003)) - worl(q * .06 - vec2(uT * .005, 0.)) * .6;
+    float mk = clamp(m * 1.6, 0., 1.) * clamp(1.25 - lum * 1.6, 0., 1.) * (1. - a.a);
+    if (mk > by) col = mix(col, uHue * .62, .3);
+  }
   if (oid > 0) {
     col = uOut[oid];
     if (uIcon > .5) col = vec3(.045, .06, .11);
@@ -1277,7 +1294,13 @@ export class Renderer {
     so(15, '#ff2f4a');
     this.vote = new Program(FS_V, VOTE_F, { tA: { value: this.gRT.t[0] }, tB: { value: this.gRT.t[1] } });
     this.lit = new Program(FS_V, LIGHT_F, L);
-    this.upU = { tC: { value: this.cRT.t[0] }, uOff: { value: [0, 0] }, uRes: L.uRes, uP: { value: 1 }, uFade: { value: 1 } };
+    this.upU = {
+      tC: { value: this.cRT.t[0] },
+      uOff: { value: [0, 0] },
+      uRes: L.uRes,
+      uP: { value: 1 },
+      uFade: { value: 1 },
+    };
     this.up = new Program(FS_V, UP_F, this.upU);
     const fu = { ...L, uHalf: U.uHalf, tFont: { value: fontTex() } },
       quads = [...QUAD, ...LANES];

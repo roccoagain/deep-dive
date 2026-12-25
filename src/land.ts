@@ -217,6 +217,8 @@ export function makeLand(map: GameMap): Land {
       ],
   };
 }
+/** Props with a front. They never turn it far from the camera. */
+const FRONT = new Set(['lancet', 'grave', 'railing']);
 const cache: Record<string, Shape> = {};
 export const propGeo = (k: string) => cache[k] || (cache[k] = build(PROPS[k]()));
 export function scatter(map: GameMap, land: Land, avoid: Pt[]) {
@@ -233,7 +235,8 @@ export function scatter(map: GameMap, land: Land, avoid: Pt[]) {
   };
   for (const p of map.pillars) {
     if (!map.blocked(p.x, p.z)) continue;
-    put(R.pick(D.big), p.x, p.z, Math.min(1.25, 0.5 + p.r * 0.42), R() * 6.28, 0.1);
+    const k = R.pick(D.big);
+    put(k, p.x, p.z, Math.min(1.25, 0.5 + p.r * 0.42), k === 'steeple' ? (R() - 0.5) * 0.9 : R() * 6.28, 0.1);
   }
   const L = map.lm;
   if (L) {
@@ -269,7 +272,9 @@ export function scatter(map: GameMap, land: Land, avoid: Pt[]) {
       const xx = x + (i ? R.range(-1.1, 1.1) : 0),
         zz = z + (i ? R.range(-1.1, 1.1) : 0);
       if (map.sdf[map.idx(xx, zz)] > 1.8) continue;
-      put(k, xx, zz, R.range(0.7, 1.2), R() * 6.28);
+      const s = R.range(0.7, 1.2),
+        a = R();
+      put(k, xx, zz, s, FRONT.has(k) ? (a - 0.5) * 1.3 : a * 6.28);
       c++;
     }
   }
