@@ -386,7 +386,7 @@ export class Sim {
     this.mods = mods;
     const arena = biome === 'hadal';
     this.arena = arena;
-    this.map = new GameMap((this.R() * 1e9) | 0, biome, arena);
+    this.map = new GameMap((this.R() * 1e9) | 0, biome, arena, arena && this.loop % 2 === 1);
     this.gas = new Gas(this.map);
     this.enemies = [];
     this.shots = [];
@@ -887,6 +887,10 @@ export class Sim {
       return this.hit(own, dmg, { ...o, at: e });
     }
     if (e.dead || (e.spawnT > 0 && !e.boss) || e.hidden) return 0;
+    if (e.shut) {
+      if (!o.dot) this.emit('clank', { x: e.x, z: e.z + e.r * 0.8 });
+      return 0;
+    }
     const p = this.p,
       S = p.s,
       proc = o.proc ?? 1;
@@ -1419,20 +1423,25 @@ export class Sim {
     this.emit('beacon', { x: B.x, z: B.z });
     this.gas.burst(B.x, B.z, 10, 10);
     this.after(2.2, () => {
-      const k = this.arena ? 1 : this.mod('bosses');
+      const k = this.arena ? 1 : this.mod('bosses'),
+        lair = this.map.lair;
       const bosses: Enemy[] = (b.bosses = []);
       const pool = STAGE_BOSSES.filter(t => t !== this.lastBoss);
       for (let i = 0; i < k; i++) {
-        const type: BossId = this.arena ? 'bathyarch' : pool.splice((this.R() * pool.length) | 0, 1)[0]!;
+        const type: BossId = lair
+          ? 'gazer'
+          : this.arena
+            ? 'bathyarch'
+            : pool.splice((this.R() * pool.length) | 0, 1)[0]!;
         this.lastBoss = type;
         const s = this.arena ? { x: B.x, z: B.z - 8 } : this.spawnPoint(B, 6, 11) || B;
-        const q = this.map.freeNear(s.x, s.z, 1.6),
+        const q = lair || this.map.freeNear(s.x, s.z, 1.6),
           extra = 1 + Math.max(0, this.loop) * 0.5;
         bosses.push(
           this.spawn(type, q.x, q.z, {
             hpMul: extra * (k > 1 ? 0.75 : 1) * this.alive().length,
             event: true,
-            elite: this.loop > 0 && this.R() < 0.5 ? 'voltaic' : null,
+            elite: !lair && this.loop > 0 && this.R() < 0.5 ? 'voltaic' : null,
           }),
         );
       }
@@ -1466,7 +1475,7 @@ export class Sim {
         for (let i = 0; i < k; i++) {
           const tr = b.bosses[i % b.bosses.length]!.def.trophy!,
             id = this.R() < (this.arena ? 1 : 0.22) ? tr : this.rollItem([0, 90, 10]);
-          const q = this.map.freeNear(L.x, L.z, 0.5);
+          const q = this.map.freeNear(L.x, L.z + (this.map.lair ? 7 : 0), 0.5); // not under the great eye
           this.dropItem(id, q.x, q.z, (i / k) * TAU);
         }
         this.emit('bossdown');
@@ -2016,7 +2025,7 @@ export class Sim {
     let b: Enemy | null = null,
       bd = r;
     for (const e of this.enemies) {
-      if (e.dead || e.hidden || e.spawnT > 0 || e === not) continue;
+      if (e.dead || e.hidden || e.shut || e.spawnT > 0 || e === not) continue;
       const d = Math.hypot(e.x - x, e.z - z) - e.r;
       if (d < bd) {
         bd = d;

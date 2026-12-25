@@ -366,6 +366,8 @@ export class GameMap {
   sdf: Float32Array;
   spawn: Pt;
   beacon: Pt;
+  /** Where the great eye fights from, on the dives where it does. */
+  lair?: Pt;
   currents: Current[];
   sites: Site[] = [];
   door: Door | null = null;
@@ -373,10 +375,11 @@ export class GameMap {
   floor: number[] = [];
   beaconFlow?: Flow;
   private _q?: Int32Array;
-  constructor(seed: number, biome: BiomeId, arena?: boolean) {
+  constructor(seed: number, biome: BiomeId, arena?: boolean, lair?: boolean) {
     this.seed = seed;
     this.biome = biome;
     this.arena = !!arena;
+    if (lair) this.lair = { x: 0, z: -28 };
     this.N = N;
     const R = (this.R = rng(seed)),
       n1 = noise2(seed + 1),
@@ -388,6 +391,7 @@ export class GameMap {
       rooms.push({ x: 0, z: -6, r: 21 }, { x: 0, z: 30, r: 9 }, { x: -27, z: 22, r: 6.5 }, { x: 27, z: 22, r: 6.5 });
       links.push([rooms[0], rooms[1], 4], [rooms[0], rooms[2], 3.2], [rooms[0], rooms[3], 3.2]);
       for (let i = 0; i < 6; i++) {
+        if (lair && i === 4) continue; // it would stand right in front of the eye
         const a = (i / 6) * 6.283 + 0.52;
         pillars.push({ x: Math.cos(a) * 13, z: -6 + Math.sin(a) * 13, r: 1.5 });
       }
@@ -437,6 +441,7 @@ export class GameMap {
         if (this.lm)
           for (const w of this.lm.walls)
             d = Math.max(d, w[4] - segWithin(x - this.lm.x, z - this.lm.z, w[0], w[1], w[2], w[3], w[4] - d));
+        if (this.lair) d = Math.min(d, Math.hypot(x - this.lair.x, z - this.lair.z - 1) - 7);
         const e = Math.max(Math.abs(x), Math.abs(z)) - (H - 5);
         d = Math.max(d, e);
         sdf[j * N + i] = d;
@@ -453,7 +458,7 @@ export class GameMap {
     // Spawn and beacon at the two ends of a long walk.
     if (arena) {
       this.spawn = this.freeNear(0, 31);
-      this.beacon = this.freeNear(0, -6);
+      this.beacon = this.freeNear(0, lair ? -14 : -6);
     } else {
       this.seal();
       // Start in any of the outer rooms, and put the beacon a long walk away.

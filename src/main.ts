@@ -496,7 +496,7 @@ function promptFor(t: Thing) {
     }
     case 'beacon':
       return S.beacon.state === 'idle'
-        ? `${K}Wake the beacon<p>${S.arena ? 'The last thing down here will answer.' : 'A boss will answer. Beat it and hold the ring.'}</p>`
+        ? `${K}Wake the beacon<p>${S.map.lair ? 'There is something under this.' : S.arena ? 'The last thing down here will answer.' : 'A boss will answer. Beat it and hold the ring.'}</p>`
         : `${K}Overcharge the beacon<p>An item for every 20 s inside the ring. Pressure climbs twice as fast.</p>`;
     case 'gate':
       return t.dest === 'surface'
@@ -618,7 +618,9 @@ function hud(dt: number) {
   else if (B.state === 'charging') {
     const al = !B.bosses || B.bosses.some(e => !e.dead);
     o = S.arena
-      ? ['Kill the Bathyarch', '']
+      ? S.map.lair
+        ? ['Kill the Nothing', bs[0]?.shut ? 'It cannot be hurt while its eye is shut' : 'Strike while it is looking']
+        : ['Kill the Bathyarch', '']
       : [
           B.charge < CHARGE_TIME ? 'Hold the ring' : 'Ring charged',
           al ? 'Boss still alive' : B.inside ? 'Kills speed it up' : 'Get back in the ring',
@@ -824,7 +826,7 @@ function onEvent(e: GameEvent) {
       toast('<span>Something puts out your lamp.</span>', 2400);
       break;
     case 'phase':
-      toast('<span>The Bathyarch rises.</span>', 2400);
+      toast(`<span>${e.shut ? 'It shuts its eye. Kill its brood.' : 'The Bathyarch rises.'}</span>`, 2400);
       break;
     case 'altar':
       toast('<span>Blood in the water.</span>', 2400);

@@ -23,7 +23,7 @@ export type Flow = Int16Array;
 // ---------- ids ----------
 export type ClassId = 'anchor' | 'plume' | 'marlin' | 'brood' | 'mako';
 export type DiffId = 'shallows' | 'open' | 'crush';
-export type BossId = 'crab' | 'angler' | 'coil' | 'bathyarch';
+export type BossId = 'crab' | 'angler' | 'coil' | 'bathyarch' | 'gazer';
 export type EnemyId =
   | BossId
   | 'skitter'
@@ -433,6 +433,8 @@ export interface TentacleArm extends Pt {
   t: number;
   len: number;
   dl: number;
+  /** Bursts straight up out of the floor instead of falling along a line. */
+  up?: Flag;
   z0?: Zone;
 }
 /** Enough of an enemy to fire a shot or be blamed for a wound. */
@@ -522,6 +524,8 @@ export interface Enemy extends Attacker {
   pose: number[];
   poseHold?: Flag;
   links?: Enemy[];
+  /** The great eye with its lids closed: nothing gets through. */
+  shut?: Flag;
   eliteT: number;
   burstT: number;
   // The Long Coil
@@ -743,7 +747,7 @@ export interface EventMap {
   armslam: Pt & { rot: number; len: number };
   burst: Pt;
   dust: Pt;
-  phase: Pt & { n: number };
+  phase: Pt & { n: number; shut?: Flag };
   blackout: {};
   sfx: Partial<Pt> & { k: 'spit' | 'dart' | 'bolt' | 'swell' | 'roar' | 'chime' | 'beam' };
   // the beacon

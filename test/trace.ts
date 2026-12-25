@@ -50,7 +50,7 @@ export function trace(G: Game, cls: string, seed: number, steps: number) {
     h = hasher(),
     marks: string[] = [],
     seen = new Set<string>(),
-    foes = Object.keys(G.ENEMIES).filter(k => k !== 'coilseg'),
+    foes = Object.keys(G.ENEMIES).filter(k => k !== 'coilseg' && k !== 'gazer'), // the great eye has its own test
     elites = [null, ...Object.keys(G.ELITES)],
     items = G.ITEM_IDS,
     dt = 1 / 60;

@@ -321,7 +321,7 @@ const anchorParts = (o: PartOpts = {}, k = 1) => {
 /** Everything the view can draw by name, besides items and props. */
 export type ModelId =
   | ClassId
-  | EnemyId
+  | Exclude<EnemyId, 'gazer'> // the great eye is drawn as the stage's landmark
   | ThingKind
   | 'gaffhook'
   | 'crabling'
@@ -3584,6 +3584,7 @@ export const EN_RAMP: Record<EnemyId | 'mound', RampId> = {
   coil: 'teal',
   coilseg: 'teal',
   bathyarch: 'magenta',
+  gazer: 'magenta',
   mound: 'g1a',
 };
 

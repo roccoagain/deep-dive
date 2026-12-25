@@ -376,6 +376,20 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     boss: 1,
     trophy: 'crown',
   },
+  gazer: {
+    name: 'The Nothing',
+    sub: 'It was under this all along',
+    hp: 7500, // less than the Bathyarch: it spends a fifth of the fight shut
+    dmg: 26,
+    spd: 0,
+    r: 4,
+    cost: 2400,
+    minC: 1e9,
+    w: 0,
+    heavy: 1,
+    boss: 1,
+    trophy: 'eye',
+  },
 };
 export const STAGE_BOSSES: BossId[] = ['crab', 'angler', 'coil'];
 

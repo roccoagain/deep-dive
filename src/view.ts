@@ -280,10 +280,13 @@ export class View {
   // camera lead, and how dark it is
   cox = 0;
   coz = 0;
+  /** Pulled toward the great eye, to keep it in the picture. */
+  lean = 0;
   dk = 1;
   // the giant eye
   eye = 0;
   lid = 0;
+  eyeHit = 0;
   lookX = 0;
   lookY = 0;
   private _d: Pt = { x: 0, z: 0 };
@@ -1381,11 +1384,14 @@ export class View {
     const p = S.p,
       near = Math.hypot(p.x - L.x, p.z - L.z);
     if (L.k === 'lm_eye') {
-      // sleeps until someone comes close, then watches them
-      const want = near < 15 ? 1 : 0;
-      this.eye = this.eye + (want - this.eye) * (1 - Math.exp(-(want ? 2.2 : 1.1) * dt));
+      // sleeps until someone comes close, then watches them. When it is the boss, its lids are its guard.
+      const foe = S.enemies.find(e => e.type === 'gazer' && !e.dead),
+        slain = S.map.lair && S.beacon.state === 'done',
+        want = foe ? (foe.shut ? 0 : 1) : near < 15 && !slain ? 1 : 0;
+      this.eyeHit = foe && foe.flash > 0 && Math.floor(this.t * 22) % 2 ? 0.5 : 0;
+      this.eye = this.eye + (want - this.eye) * (1 - Math.exp(-(foe ? 9 : want ? 2.2 : 1.1) * dt));
       const t = this.t % 5.3,
-        blink = t < 0.16 ? 1 - Math.sin((t / 0.16) * Math.PI) : 1;
+        blink = t < 0.16 && !foe ? 1 - Math.sin((t / 0.16) * Math.PI) : 1;
       const a = Math.atan2(p.x - L.x, p.z - L.z - 2),
         k = Math.min(1, near / 7);
       this.lookX = this.lookX + (Math.sin(a) * k * 0.55 - this.lookX) * (1 - Math.exp(-5 * dt));
@@ -1427,7 +1433,7 @@ export class View {
           q.y + (iris ? this.lookY * 0.64 * q.s : 0),
           q.z - (iris ? this.lookY * 0.77 * q.s : 0),
           0,
-          { s: q.s, id: 1, pa: q.k === 'lm_lids' ? this.lid : 0 },
+          { s: q.s, id: 1, pa: q.k === 'lm_lids' ? this.lid : 0, flash: L.k === 'lm_eye' ? this.eyeHit : 0 },
         );
       }
   }
@@ -1971,6 +1977,7 @@ export class View {
       p = S.p;
     for (const e of S.enemies) {
       if (e.dead) continue;
+      if (e.type === 'gazer') this.arms(e); // they reach well past the eye
       if (Math.abs(e.x - r.cam.x) > r.aw / PPU / 2 + 5 || Math.abs(e.z - r.cam.z) > r.ah / PPU / 1.6 + 8) continue;
       if (e.hidden) {
         if (e.type === 'lurker')
@@ -2031,10 +2038,11 @@ export class View {
               : 0,
         rise: (Math.max(0, e.spawnT) / 0.9) * (e.boss ? 1.4 : 1),
       };
-      this.B(e.type, e.type === 'coilseg' ? 80 : 44).add(e.x + jit, y, e.z, q16(e.rot), o);
+      if (e.type !== 'gazer') this.B(e.type, e.type === 'coilseg' ? 80 : 44).add(e.x + jit, y, e.z, q16(e.rot), o);
       if (S.me.cls === 'mako' && prey(e) && e.spawnT <= 0) {
         const h =
-            (e.type === 'bathyarch' ? 6.6 : e.boss ? 4.6 : e.type === 'shellback' ? 4 : 3) * (e.boss ? 1 : s) +
+            (e.type === 'bathyarch' || e.type === 'gazer' ? 6.6 : e.boss ? 4.6 : e.type === 'shellback' ? 4 : 3) *
+              (e.boss ? 1 : s) +
             y +
             0.1 * Math.sin(this.t * 9),
           w = e.boss ? 0.6 : 0.38;
@@ -2049,7 +2057,9 @@ export class View {
       }
       if (e.wd && !e.owner && S.wounds(e)) {
         const h =
-            (e.type === 'bathyarch' ? 6.4 : e.boss ? 4.4 : e.type === 'shellback' ? 3.3 : 2.3) * (e.boss ? 1 : s) + y,
+            (e.type === 'bathyarch' || e.type === 'gazer' ? 6.4 : e.boss ? 4.4 : e.type === 'shellback' ? 3.3 : 2.3) *
+              (e.boss ? 1 : s) +
+            y,
           sz = e.boss ? 13 : 9,
           bl = Math.floor(this.t * 9) % 2;
         r.parts.put(e.x, h, e.z, sz + 3, 0, 5, 0, 1, 0.03, 0.04, 0.09, 1);
@@ -2129,6 +2139,14 @@ export class View {
         dz = Math.cos(a.rot),
         up = u < 1 ? Math.min(1, u * 1.6) : 0,
         post = u >= 1 ? Math.min(1, (a.t - a.dl) / 0.55) : 0;
+      if (a.up) {
+        const h = 5.5 * Math.sin(Math.PI * Math.sqrt(post));
+        for (let i = 0; i < 9 && h > 0.1; i++) {
+          const k = i / 8;
+          T.add(a.x + Math.sin(k * 4 + a.x) * 0.5 * k, h * k - 0.3, a.z, 0, { s: 1.5 - k, acc, id: 15 });
+        }
+        continue;
+      }
       for (let i = 0; i < 15; i++) {
         const k = i / 14,
           d = 2 + k * (u < 1 ? 5 + 3 * u : a.len - 2) * (1 - post * 0.5),
@@ -2340,7 +2358,10 @@ export class View {
       this.cox = this.cox + (ox - this.cox) * k;
       this.coz = this.coz + (oz - this.coz) * k;
       r.cam.x = p.x + this.cox;
-      r.cam.z = p.z + this.coz - 0.3;
+      const lair = S.beacon.state === 'charging' && S.map.lair,
+        pull = lair ? 5 * clamp((24 - Math.hypot(p.x - lair.x, p.z - lair.z)) / 6, 0, 1) : 0;
+      this.lean += (pull - this.lean) * (1 - Math.exp(-2.5 * dt));
+      r.cam.z = p.z + this.coz - 0.3 - this.lean;
     }
     this.events(S);
     r.push(p.x, p.z, 1);

@@ -120,12 +120,12 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     reach = lerp(9, 15, nerve);
   B.t = (B.t || 0) - dt;
   let T = B.T;
-  if (!T || T.dead || T.hidden || B.t <= 0 || called(S, T)) {
+  if (!T || T.dead || T.hidden || T.shut || B.t <= 0 || called(S, T)) {
     B.t = 0.5;
     let bd = 1e9;
     T = null;
     for (const e of S.enemies) {
-      if (e.dead || e.hidden || e.owner || e.spawnT > 0 || called(S, e)) continue;
+      if (e.dead || e.hidden || e.shut || e.owner || e.spawnT > 0 || called(S, e)) continue;
       const a = dist(e, p),
         b = tied ? dist(e, tied) : 0;
       if (a > (fight ? 16 : reach) || b > 17) continue;
@@ -384,6 +384,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
         prey(e) &&
         !e.dead &&
         !e.hidden &&
+        !e.shut &&
         !(e.spawnT > 0) &&
         !called(S, e) &&
         dist(e, p) < 9.4 &&

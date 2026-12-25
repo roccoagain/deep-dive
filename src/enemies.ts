@@ -57,6 +57,55 @@ export function spawnExtras(S: Sim, e: Enemy) {
   }
 }
 
+// A tentacle that rears up, then falls along a line.
+function slamArm(S: Sim, e: Enemy, rot: number, dl: number, len: number) {
+  const arm: TentacleArm = { rot, t: 0, x: e.x, z: e.z, len, dl };
+  arm.z0 = S.zone({
+    shape: 'line',
+    x: e.x,
+    z: e.z,
+    rot,
+    len,
+    w: 2.3,
+    dur: dl,
+    dmg: e.dmg,
+    src: e,
+    mute: 1,
+    onFire() {
+      S.emit('armslam', { x: arm.x, z: arm.z, rot, len });
+    },
+  });
+  (e.arms ||= []).push(arm);
+}
+// A tentacle that comes up through the floor.
+function eruptArm(S: Sim, e: Enemy, x: number, z: number, dl: number) {
+  const q = S.map.freeNear(x, z, 0.2);
+  S.zone({
+    shape: 'circle',
+    x: q.x,
+    z: q.z,
+    r: 2.4,
+    dur: dl,
+    dmg: e.dmg * 0.9,
+    src: e,
+    onFire() {
+      S.emit('slam', { x: q.x, z: q.z, r: 2.4, foe: 1 });
+    },
+  });
+  (e.arms ||= []).push({ rot: 0, t: 0, x: q.x, z: q.z, len: 0, dl, up: 1 });
+}
+// The great eye closes: nothing hurts it until it looks again.
+function shutEye(S: Sim, e: Enemy, brood: EnemyId[]) {
+  set(e, 'shut');
+  e.shut = 1;
+  e.n = 0;
+  e.links = [];
+  for (const t of brood) {
+    const s = S.spawnPoint(S.p, 6, 12);
+    if (s) e.links.push(S.spawn(t, s.x, s.z, { reward: 0.05 }));
+  }
+}
+
 type Behavior = (S: Sim, e: Enemy, dt: number, rdt: number) => void;
 export const AI: Partial<Record<EnemyId, Behavior>> = {
   skitter(S, e, dt, rdt) {
@@ -741,26 +790,6 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
     e.z += (gz - e.z) * dt * 0.5 * e.hold;
     const k = 1 + (ph - 1) * 0.22;
     const arms = (e.arms ||= []);
-    const slam = (rot: number, dl: number) => {
-      const arm: TentacleArm = { rot, t: 0, x: e.x, z: e.z, len: 17, dl };
-      const z = S.zone({
-        shape: 'line',
-        x: e.x,
-        z: e.z,
-        rot,
-        len: 17,
-        w: 2.3,
-        dur: dl,
-        dmg: e.dmg,
-        src: e,
-        mute: 1,
-        onFire() {
-          S.emit('armslam', { x: arm.x, z: arm.z, rot, len: 17 });
-        },
-      });
-      arm.z0 = z;
-      arms.push(arm);
-    };
     for (const r of arms) r.t += dt;
     arms.splice(0, arms.length, ...arms.filter(r => r.t < r.dl + 0.55));
     switch (e.state) {
@@ -776,7 +805,7 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
       case 'slam':
         if (e.st > e.n * (0.62 / k)) {
           const c = ph === 1 ? [0] : ph === 2 ? [-0.42, 0.42] : [-0.55, 0, 0.55];
-          for (const o of c) slam(a + o, 0.95 / Math.sqrt(k));
+          for (const o of c) slamArm(S, e, a + o, 0.95 / Math.sqrt(k), 17);
           if (++e.n >= 4) set(e, 'rest');
         }
         break;
@@ -841,6 +870,125 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
       case 'rest':
         if (e.st > 1.2) set(e, 'idle');
         break;
+    }
+  },
+  // The great eye. It never moves, and can only be hurt while it looks at you: three attacks, then it shuts for a moment.
+  // At two thirds and one third of its health it shuts until its brood is dead.
+  gazer(S, e, dt) {
+    e.st += dt;
+    const p = S.p,
+      f = e.hp / e.maxHp,
+      ph = f > 0.66 ? 1 : f > 0.33 ? 2 : 3,
+      a = S.dirTo(e, p),
+      k = 1 + (ph - 1) * 0.2,
+      arms = (e.arms ||= []);
+    e.rot = a;
+    for (const r of arms) r.t += dt;
+    arms.splice(0, arms.length, ...arms.filter(r => r.t < r.dl + 0.55));
+    if (!e.phase) e.phase = 1;
+    if (ph > e.phase) {
+      e.phase = ph;
+      e.i = 0;
+      S.emit('phase', { x: e.x, z: e.z, n: ph, shut: 1 });
+      if (ph === 3) S.dark = 999;
+      shutEye(
+        S,
+        e,
+        ph === 2 ? ['spitter', 'dart', 'dart', 'jelly'] : ['diver', 'puffer', 'puffer', 'spitter', 'jelly'],
+      );
+    }
+    const done = () => set(e, ++e.i >= 3 ? 'tired' : 'idle');
+    switch (e.state) {
+      case 'idle':
+        if (e.st > 1.1 / k) {
+          const n = S.R.pick(['gaze', 'tears', 'slam', 'roots'].filter(x => x !== e.last));
+          e.last = n;
+          set(e, n);
+          e.n = 0;
+        }
+        break;
+      case 'gaze':
+        // one beam that sweeps across you, then two that close in and leave a gap down the middle
+        if (!e.n) {
+          e.n = 1;
+          const s = S.R() < 0.5 ? 1 : -1;
+          for (const [o, spin] of ph === 1
+            ? [[0.75 * s, -0.42 * s]]
+            : [
+                [0.95, -0.26],
+                [-0.95, 0.26],
+              ])
+            S.zone({
+              shape: 'line',
+              x: e.x,
+              z: e.z,
+              rot: a + o,
+              len: 44,
+              w: 1.6,
+              dur: 1.1,
+              linger: 2.8,
+              every: 0.55,
+              dmg: e.dmg * 0.8,
+              col: 'beam',
+              spin,
+              src: e,
+              follow: e,
+            });
+          S.emit('sfx', { k: 'beam' });
+        }
+        // the gap is no place to stand still
+        if (ph === 3 && e.n === 1 && e.st > 2.4) {
+          e.n = 2;
+          slamArm(S, e, a, 0.95, 20);
+        }
+        if (e.st > 4.1) done();
+        break;
+      case 'tears':
+        if (e.st > 0.4 + (e.n * 0.6) / k) {
+          const c = 11 + ph * 2;
+          for (let i = 0; i < c; i++)
+            S.enemyShot(e, a + ((i + (e.n % 2) / 2) / (c - 1) - 0.5) * 2.3, 6, 0.5, 'lure', {
+              curve: ph > 1 ? (e.n % 2 ? 0.12 : -0.12) : 0,
+            });
+          S.emit('sfx', { k: 'chime' });
+          if (++e.n >= 3 + ph) done();
+        }
+        break;
+      case 'slam':
+        if (e.st > e.n * (0.75 / k)) {
+          for (const o of ph === 1 ? [0] : ph === 2 ? [-0.3, 0.3] : [-0.45, 0, 0.45])
+            slamArm(S, e, a + o, 0.95 / Math.sqrt(k), 20);
+          if (++e.n >= 3) done();
+        }
+        break;
+      case 'roots':
+        if (e.st > 0.2 + (e.n * 0.5) / k) {
+          eruptArm(S, e, p.x + p.vx * 0.35, p.z + p.vz * 0.35, 0.9);
+          if (ph > 1) eruptArm(S, e, p.x + S.R.range(-5, 5), p.z + S.R.range(-5, 5), 0.9);
+          if (++e.n >= 4 + ph) done();
+        }
+        break;
+      case 'tired':
+        // the best moment to hit it
+        if (e.st > 1.6) {
+          e.i = 0;
+          shutEye(S, e, []);
+        }
+        break;
+      case 'shut': {
+        if (e.st > 0.8 + e.n * 1.1) {
+          e.n++;
+          eruptArm(S, e, p.x + p.vx * 0.35, p.z + p.vz * 0.35, 1);
+        }
+        const brood = e.links!.some(s => !s.dead);
+        if (e.st > (brood ? 14 : 3)) {
+          e.shut = 0;
+          e.links = [];
+          set(e, 'idle');
+          S.emit('sfx', { k: 'roar' });
+        }
+        break;
+      }
     }
   },
 };
