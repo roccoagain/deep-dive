@@ -1,6 +1,6 @@
 // Every model is built from primitive shapes in code. Each part carries a palette ramp and a simple joint, animated in the vertex shader.
 import type { BiomeId, ClassId, EnemyId, Flag, ItemId, ThingKind, Vec3 } from './types';
-import * as T from 'three';
+import * as G from './geom';
 
 // ---------- palette ramps: one base color each, expanded to six steps in render.js ----------
 const RAMP_DEF = {
@@ -90,7 +90,7 @@ type Pair = readonly [number, number];
 type V3 = Readonly<Vec3>;
 /** A point on a tube, and how thick it is there. */
 type Knot = readonly [x: number, y: number, z: number, r: number];
-type Geo = T.BufferGeometry;
+type Geo = G.Geo;
 /** How a part is placed, and how it moves. */
 export interface PartOpts {
   at?: V3;
@@ -123,21 +123,15 @@ export type Model = () => Part[];
 // ---------- shape helpers ----------
 const V = (a: V3 | undefined, d = 0): V3 => a || [d, d, d];
 const scale3 = (s: PartOpts['scl']): V3 => (s === undefined ? [1, 1, 1] : typeof s === 'number' ? [s, s, s] : s);
-const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d);
-const sph = (r: number, a = 10, b = 7) => new T.SphereGeometry(r, a, b);
-const dome = (r: number, a = 12, b = 6, k = 0.5) => new T.SphereGeometry(r, a, b, 0, 6.2832, 0, Math.PI * k);
-const ico = (r: number, d = 0) => new T.IcosahedronGeometry(r, d);
-const cyl = (a: number, b: number, h: number, s = 8) => new T.CylinderGeometry(a, b, h, s);
-const cone = (r: number, h: number, s = 7) => new T.ConeGeometry(r, h, s);
-const cap = (r: number, l: number, s = 8) => new T.CapsuleGeometry(r, l, 3, s);
-const tor = (R: number, r: number, s = 14, arc = 6.2832) => new T.TorusGeometry(R, r, 6, s, arc);
-const oct = (r: number) => new T.OctahedronGeometry(r, 0);
-const rawGeo = (v: number[], n?: number[]) => {
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(new Float32Array(v), 3));
-  if (n) g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n), 3));
-  return g;
-};
+const box = G.box;
+const sph = (r: number, a = 10, b = 7) => G.sphere(r, a, b);
+const dome = (r: number, a = 12, b = 6, k = 0.5) => G.sphere(r, a, b, 6.2832, Math.PI * k);
+const ico = G.ico;
+const cyl = (a: number, b: number, h: number, s = 8) => G.cylinder(a, b, h, s);
+const cone = (r: number, h: number, s = 7) => G.cylinder(0, r, h, s);
+const cap = (r: number, l: number, s = 8) => G.capsule(r, l, 3, s);
+const tor = (R: number, r: number, s = 14, arc = 6.2832) => G.torus(R, r, 6, s, arc);
+const oct = G.oct;
 // A tapering tube through [x, y, z, radius] points: ribs, arches, tentacles.
 const tube = (P0: readonly Knot[], seg = 7) => {
   const v: number[] = [],
@@ -145,19 +139,13 @@ const tube = (P0: readonly Knot[], seg = 7) => {
     R = P0.map((p, i) => {
       const a = P0[Math.max(0, i - 1)]!,
         b = P0[Math.min(P0.length - 1, i + 1)]!;
-      const t = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(),
-        u = new T.Vector3(Math.abs(t.y) > 0.9 ? 1 : 0, Math.abs(t.y) > 0.9 ? 0 : 1, 0).cross(t).normalize(),
-        w = t.clone().cross(u);
+      const t = G.unit(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+        u = G.unit(...G.cross(Math.abs(t[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], t)),
+        w = G.cross(t, u);
       return Array.from({ length: seg + 1 }, (_, k): [Vec3, Vec3] => {
         const c = (k / seg) * Math.PI * 2,
-          n = u
-            .clone()
-            .multiplyScalar(Math.cos(c))
-            .add(w.clone().multiplyScalar(Math.sin(c)));
-        return [
-          [p[0] + n.x * p[3], p[1] + n.y * p[3], p[2] + n.z * p[3]],
-          [n.x, n.y, n.z],
-        ];
+          n = u.map((q, j) => q * Math.cos(c) + w[j] * Math.sin(c)) as Vec3;
+        return [[p[0] + n[0] * p[3], p[1] + n[1] * p[3], p[2] + n[2] * p[3]], n];
       });
     });
   for (let i = 0; i < R.length - 1; i++)
@@ -166,7 +154,7 @@ const tube = (P0: readonly Knot[], seg = 7) => {
         v.push(...q[0]);
         nn.push(...q[1]);
       }
-  return rawGeo(v, nn);
+  return G.soup(v, nn);
 };
 // Skin over matching outlines, each a ring of [x, y, z]: hulls and jaws.
 const loft = (rings: V3[][]) => {
@@ -177,21 +165,17 @@ const loft = (rings: V3[][]) => {
       C = rings[i + 1];
     for (let k = 0; k < A.length - 1; k++) q(A[k], A[k + 1], C[k + 1], C[k]);
   }
-  return rawGeo(v);
+  return G.soup(v);
 };
 // Move a finished set of parts as one piece.
 const group = (parts: Part[], at: Vec3, rot: Vec3 = [0, 0, 0]): Part[] =>
   parts.map(({ geo, ramp, o }) => {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone(),
-      m = new T.Matrix4(),
-      s = scale3(o.scl);
-    if (!g.attributes.normal) g.computeVertexNormals();
-    m.compose(
-      new T.Vector3(...V(o.at)),
-      new T.Quaternion().setFromEuler(new T.Euler(...V(o.rot))),
-      new T.Vector3(...s),
-    );
-    g.applyMatrix4(m);
+    const m = G.placing(V(o.at), V(o.rot), scale3(o.scl)),
+      g: Geo = { pos: geo.pos.slice(), nor: (geo.nor ?? G.facet(geo.pos)).slice() };
+    for (let i = 0; i < g.pos.length; i += 3) {
+      g.pos.set(m.point(g.pos[i], g.pos[i + 1], g.pos[i + 2]), i);
+      g.nor!.set(m.normal(g.nor![i], g.nor![i + 1], g.nor![i + 2]), i);
+    }
     return { geo: g, ramp, o: { ...o, at, rot, scl: undefined } };
   });
 // A fin, blade or armor plate: an outline of [z, y] points that is sharp at the edge and th thick at its middle (c, or the average point).
@@ -209,66 +193,45 @@ const fin = (pts: Pair[], th = 0.06, c?: Pair) => {
     const r = L[(i + 1) % n];
     v.push(th / 2, mid[1], mid[0], 0, q[1], q[0], 0, r[1], r[0], -th / 2, mid[1], mid[0], 0, r[1], r[0], 0, q[1], q[0]);
   });
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(new Float32Array(v), 3));
-  return g;
+  return G.soup(v);
 };
 // A part. o: at, rot, scl, flat, em (glow 0-1), hide (1 = gone when pose z is up, 2 = only then), sway, piv, ax, walk:[amp,phase], idle:[amp,phase], pose:[a,b], mv:[y,z]
 export const P = (geo: Geo, ramp: RampId | number, o: PartOpts = {}): Part => ({ geo, ramp, o });
 
+/** Floats to a corner: position and normal, then aMat, aPiv, aAxis, aWalk and aPose as the vertex shader names them. */
+export const CORNER = 24;
 export function build(parts: Part[]) {
-  const A: Record<string, number[]> & { position: number[] } = { position: [] },
-    normal: number[] = (A.normal = []),
-    aMat: number[] = (A.aMat = []),
-    aPiv: number[] = (A.aPiv = []),
-    aAxis: number[] = (A.aAxis = []),
-    aWalk: number[] = (A.aWalk = []),
-    aPose: number[] = (A.aPose = []);
-  const m = new T.Matrix4(),
-    e = new T.Euler(),
-    q = new T.Quaternion(),
-    nm = new T.Matrix3(),
-    v = new T.Vector3();
+  const out = new Float32Array(parts.reduce((a, p) => a + p.geo.pos.length / 3, 0) * CORNER);
+  let j = 0;
   for (const { geo, ramp, o } of parts) {
-    let g = geo.index ? geo.toNonIndexed() : geo;
-    if (o.flat) {
-      g.deleteAttribute('normal');
-      g.computeVertexNormals();
-    }
     const s = scale3(o.scl),
-      r = V(o.rot),
-      t = V(o.at);
-    m.compose(new T.Vector3(...t), q.setFromEuler(e.set(...r)), new T.Vector3(...s));
-    nm.getNormalMatrix(m);
-    const flip = s[0] * s[1] * s[2] < 0;
-    const p = g.getAttribute('position'),
-      n = g.getAttribute('normal'),
-      piv = o.piv || t,
-      ax = o.ax || [1, 0, 0],
-      w = o.walk || [0, 0],
-      id = o.idle || [0, 0],
-      ps = o.pose || [0, 0],
-      mv = o.mv || [0, 0],
-      R = typeof ramp === 'number' ? ramp : RI[ramp];
+      t = V(o.at),
+      m = G.placing(t, V(o.rot), s),
+      flip = s[0] * s[1] * s[2] < 0,
+      p = geo.pos,
+      n = o.flat ? G.facet(p) : geo.nor!,
+      R = typeof ramp === 'number' ? ramp : RI[ramp],
+      same = [
+        R,
+        o.em || 0,
+        o.hide || 0,
+        o.sway || 0,
+        ...(o.piv || t),
+        ...(o.ax || [1, 0, 0]),
+        ...(o.walk || [0, 0]),
+        ...(o.idle || [0, 0]),
+        ...(o.pose || [0, 0]),
+        ...(o.mv || [0, 0]),
+      ];
     if (R === undefined) throw Error('no ramp ' + ramp);
-    for (let k = 0; k < p.count; k++) {
-      const i = flip ? k - (k % 3) + [0, 2, 1][k % 3] : k;
-      v.fromBufferAttribute(p, i).applyMatrix4(m);
-      A.position.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
-      normal.push(v.x, v.y, v.z);
-      aMat.push(R, o.em || 0, o.hide || 0, o.sway || 0);
-      aPiv.push(...piv);
-      aAxis.push(...ax);
-      aWalk.push(w[0], w[1], id[0], id[1]);
-      aPose.push(ps[0], ps[1], mv[0], mv[1]);
+    for (let k = 0; k < p.length / 3; k++, j += CORNER) {
+      const i = 3 * (flip ? k - (k % 3) + [0, 2, 1][k % 3] : k);
+      out.set(m.point(p[i], p[i + 1], p[i + 2]), j);
+      out.set(m.normal(n[i], n[i + 1], n[i + 2]), j + 3);
+      out.set(same, j + 6);
     }
   }
-  const out = new T.BufferGeometry();
-  const count = A.position.length / 3 || 1;
-  for (const [k, v] of Object.entries(A))
-    out.setAttribute(k, new T.BufferAttribute(new Float32Array(v), v.length / count));
-  return out;
+  return G.weld(out, CORNER);
 }
 /** Both sides: once with 1, once with -1. */
 const mir = (f: (s: number) => Part[]) => [...f(1), ...f(-1)];

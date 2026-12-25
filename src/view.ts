@@ -299,8 +299,8 @@ export class View {
     const r = this.r;
     r.setLook(S.biome);
     const land = (this.land = makeLand(S.map));
-    r.setLand(land.geo);
-    r.landU.uG.value.set(land.g[0], land.g[1], land.g[2]);
+    r.setLand(land);
+    r.landU.uG.value = land.g;
     r.setWalls(S.map);
     const sc = scatter(S.map, land, [
       S.map.spawn,
@@ -326,7 +326,7 @@ export class View {
   reland(S: Sim) {
     const r = this.r;
     this.land = makeLand(S.map);
-    r.setLand(this.land.geo);
+    r.setLand(this.land);
     r.setWalls(S.map);
   }
 
@@ -1326,7 +1326,7 @@ export class View {
       cx = r.cam.x,
       cz = r.cam.z,
       hw = r.aw / PPU / 2 + 3.5,
-      hh = r.ah / PPU / (2 * Math.max(0.3, -r.L.uF.value.y)) + 4;
+      hh = r.ah / PPU / (2 * Math.max(0.3, -r.L.uF.value[1])) + 4;
     this.landmark(S, dt);
     this.areas(S);
     for (const p of this.props)
@@ -2303,14 +2303,14 @@ export class View {
         r.ground.put(q.x, 0.06, q.z, 0, 1.5, 1.5, 0, 10, c[0], c[1], c[2], 1);
       }
     }
-    const Z = r.L.uZone.value,
+    const Z = r.L.uZone,
       M = S.map.beacon;
-    if (B.state === 'charging' && !S.arena) Z.set(M.x, M.z, ZONE_R, B.charge / CHARGE_TIME);
-    else if (B.state === 'over') Z.set(M.x, M.z, ZONE_R, B.over / 20 || 0.001);
-    else Z.w = 0;
+    if (B.state === 'charging' && !S.arena) Z.value = [M.x, M.z, ZONE_R, B.charge / CHARGE_TIME];
+    else if (B.state === 'over') Z.value = [M.x, M.z, ZONE_R, B.over / 20 || 0.001];
+    else Z.value[3] = 0;
     const so = S.sonar;
-    if (so) r.L.uRing.value.set(so.x, so.z, so.r, 1);
-    else r.L.uRing.value.w = 0;
+    if (so) r.L.uRing.value = [so.x, so.z, so.r, 1];
+    else r.L.uRing.value[3] = 0;
   }
   finish() {
     for (const k in this.b) this.b[k].flush();
@@ -2349,13 +2349,13 @@ export class View {
       black = S.dark > 0 ? 0.35 : 1;
     this.dk += (black - this.dk) * (1 - Math.exp(-3 * dt));
     L.uDark.value = (S.mods.includes('dark') ? 0.3 : r.look.dark || 1) * (1 - press * 0.38) * this.dk;
-    L.uLamp.value.set(
+    L.uLamp.value = [
       p.x + Math.sin(p.rot) * 0.7,
       1.6,
       p.z + Math.cos(p.rot) * 0.7,
       p.dead && !p.down ? 0 : r.look.lamp * dk * (1 - press * 0.22),
-    );
-    L.uAim.value.set(Math.sin(p.aim), Math.cos(p.aim), 1, 0);
+    ];
+    L.uAim.value = [Math.sin(p.aim), Math.cos(p.aim), 1, 0];
     L.uPress.value = 0.5 + press * 0.9;
     if (!p.dead && aim.show) {
       r.parts.put(aim.ax, 0.8, aim.az, 9, 0, 6, 0, 1, 0.03, 0.05, 0.1, 1);
@@ -2447,9 +2447,9 @@ export class View {
     this.gasBits(S, dt);
     this.stepFx(dt);
     L.uDark.value = title ? 0.9 : 0.62;
-    L.uLamp.value.w = 0;
-    L.uZone.value.w = 0;
-    L.uRing.value.w = 0;
+    L.uLamp.value[3] = 0;
+    L.uZone.value[3] = 0;
+    L.uRing.value[3] = 0;
     L.uPress.value = 0.7;
     r.setGas(S.gas);
     this.finish();

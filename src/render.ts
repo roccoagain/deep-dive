@@ -5,31 +5,38 @@
 //   4. Light pass at art resolution: deferred lights, outlines, gas volume, all snapped to palette steps with a world-locked dither.
 //   5. Effects drawn into the same art-resolution buffer.
 //   6. Whole-number upscale, shifted by the camera's leftover sub-pixel fraction so scrolling stays smooth without shimmer.
-import type { BiomeId, Pt, RGB } from './types';
-import * as T from 'three';
-import { RAMPS, RAMP_HEX, RI, build, type Part } from './models';
+import type { BiomeId, Pt, RGB, Vec3 } from './types';
+import { gl, openGL, ready, Mesh, Program, Target, Texture, type Layout, type Uniform } from './gl';
+import { cross, unit, weld, type Shape } from './geom';
+import { CORNER, RAMPS, RAMP_HEX, RI, build, type Part } from './models';
 import { N, H, type GameMap } from './map';
-import { G, type Gas } from './gas';
+import { G, type Bounds, type Gas } from './gas';
+import type { Land, Tile } from './land';
 
 export let PPU = 16;
 const MAXL = 40;
 const DEG = Math.PI / 180;
 let S55 = Math.sin(55 * DEG),
   C55 = Math.cos(55 * DEG);
-const CAM = { r: new T.Vector3(1, 0, 0), u: new T.Vector3(0, C55, -S55), f: new T.Vector3(0, -S55, -C55) };
+const CAM: Record<'r' | 'u' | 'f', Vec3> = { r: [1, 0, 0], u: [0, C55, -S55], f: [0, -S55, -C55] };
 const uPPU = { value: PPU };
 // Art pixels per metre, and camera pitch in degrees.
 export function setView(ppu: number, deg: number) {
   PPU = uPPU.value = ppu;
   S55 = Math.sin(deg * DEG);
   C55 = Math.cos(deg * DEG);
-  CAM.u.set(0, C55, -S55);
-  CAM.f.set(0, -S55, -C55);
+  CAM.u = U.uU.value = [0, C55, -S55];
+  CAM.f = U.uF.value = [0, -S55, -C55];
 }
-const Ld = new T.Vector3(-0.42, 1, -0.36).normalize(),
-  Lf = Ld.clone().negate(),
-  Lr = new T.Vector3(0, 0, 1).cross(Lf).normalize(),
-  Lu = Lf.clone().cross(Lr).negate().normalize();
+const minus = (v: Vec3) => v.map(q => -q) as Vec3,
+  dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  // a point from its distances along three directions
+  sum = (a: Vec3, x: number, b: Vec3, y: number, c: Vec3, z: number) =>
+    a.map((q, i) => q * x + b[i] * y + c[i] * z) as Vec3;
+const Ld = unit(-0.42, 1, -0.36),
+  Lf = minus(Ld),
+  Lr = unit(...cross([0, 0, 1], Lf)),
+  Lu = unit(...minus(cross(Lf, Lr)));
 const hex = (h: string): RGB => {
   const n = parseInt(h.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
@@ -122,16 +129,17 @@ const LOOK: Record<BiomeId | 'icon', Look> = {
 };
 
 // ---------- shared shader pieces ----------
+const v3 = (x = 0, y = 0, z = 0): Uniform<Vec3> => ({ value: [x, y, z] }),
+  v4 = (x = 0, y = 0, z = 0, w = 0) => ({ value: [x, y, z, w] });
 const U = {
   uPPU,
-  uCam: { value: new T.Vector3() },
+  uCam: v3(),
   uR: { value: CAM.r },
   uU: { value: CAM.u },
   uF: { value: CAM.f },
-  uHalf: { value: new T.Vector2(15, 8) },
+  uHalf: { value: [15, 8] },
   uSnap: { value: 1 },
-  uT: { value: 0 },
-  uPush: { value: new T.Vector3(0, 0, 0) },
+  uPush: v3(),
   uAnim: { value: 0 },
 };
 const PROJ = `
@@ -158,16 +166,14 @@ const showsThrough = (id: number) => (id >= 2 && id <= 8) || id === 15;
 const SILHOUETTE_F = `
 precision highp float;
 precision highp int;
-flat in vec4 vMat;
 flat in float vId;
-in vec3 vN;
 in float vD;
 in vec3 vW;
-out vec4 o;
+out vec2 o;
 void main() {
   if (vW.y < .05) discard;
   if (vId < 1.5 || (vId > 8.5 && vId < 14.5)) discard;
-  o = vec4(vId, vD, vMat.z, 1.);
+  o = vec2(vId, vD);
 }
 `;
 const rigVertex = (swing: string, tumble: string) => `
@@ -259,6 +265,36 @@ void main() {
   o1 = vec4(normalize(vN), vD);
 }
 `;
+// Depth from the light, and nothing else.
+const SHADOW_F = `
+precision highp float;
+flat in vec4 vMat;
+in float vD;
+in vec3 vW;
+out float o;
+void main() {
+  if (vMat.w > 0. && vW.y < .02) discard;
+  o = vD;
+}
+`;
+const LAND_SHADOW_V = `
+precision highp float;
+${PROJ} in vec3 position;
+out float vD;
+void main() {
+  vec3 v = toView(position);
+  vD = v.z;
+  gl_Position = proj(v);
+}
+`;
+const LAND_SHADOW_F = `
+precision highp float;
+in float vD;
+out float o;
+void main() {
+  o = vD;
+}
+`;
 const LAND_V = `
 precision highp float;
 ${PROJ} in vec3 position, normal;
@@ -330,9 +366,8 @@ void main() {
 `;
 const FS_V = `
 precision highp float;
-in vec3 position;
 void main() {
-  gl_Position = vec4(position.xy, 0., 1.);
+  gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.);
 }
 `;
 const VOTE_F = `
@@ -454,9 +489,7 @@ void main() {
   if (uIcon < .5) {
     vec3 q = P + n * .09 - uShCam;
     vec2 s = vec2(dot(q, uShR), dot(q, uShU)) / uShH * .5 + .5;
-    vec4 sb = texture(tSh, s);
-    float zz = dot(q, uShF) - .1;
-    if (dot(sb.xyz, sb.xyz) > .01 && sb.w < zz) sh = 0.;
+    if (texture(tSh, s).r < dot(q, uShF) - .1) sh = 0.;
   }
   vec3 key = uKey * nl * sh * uDark;
   if (uCaus > 0. && n.y > .3 && topl < .5) {
@@ -881,23 +914,33 @@ void main() {
 }
 `;
 
-type Uniforms = Record<string, T.IUniform>;
-const raw = (vs: string, fs: string, u: Uniforms, o: T.ShaderMaterialParameters = {}) =>
-  new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: u, ...o });
-
-type Lanes<K extends string> = Record<K, { array: Float32Array; attr: T.InstancedBufferAttribute }>;
-// Four numbers per instance, for each name.
-function lanes<K extends string>(g: T.InstancedBufferGeometry, max: number, names: readonly K[]) {
-  const out = {} as Lanes<K>;
-  for (const k of names) {
-    const array = new Float32Array(max * 4),
-      attr = new T.InstancedBufferAttribute(array, 4);
-    attr.setUsage(T.DynamicDrawUsage);
-    g.setAttribute(k, attr);
-    out[k] = { array, attr };
-  }
-  return out;
-}
+const RIG: Layout = [
+    ['position', 3],
+    ['normal', 3],
+    ['aMat', 4],
+    ['aPiv', 3],
+    ['aAxis', 3],
+    ['aWalk', 4],
+    ['aPose', 4],
+  ],
+  COPY: Layout = [
+    ['iPos', 4],
+    ['iScl', 4],
+    ['iPose', 4],
+    ['iLook', 4],
+    ['iLean', 3],
+  ],
+  LAND: Layout = [
+    ['position', 3],
+    ['normal', 3],
+    ['aMat', 2],
+  ],
+  QUAD: Layout = [['position', 3]],
+  LANES: Layout = [
+    ['iA', 4],
+    ['iB', 4],
+    ['iC', 4],
+  ];
 /** How one copy of a model is drawn. */
 export interface CopyOpts {
   s?: number;
@@ -922,87 +965,64 @@ export interface CopyOpts {
   squash?: number;
 }
 // Many copies of one rigged model in one draw.
-export class Batch {
-  max: number;
-  n = 0;
-  g = new T.InstancedBufferGeometry();
-  a: Lanes<'iPos' | 'iScl' | 'iPose' | 'iLook' | 'iLean'>;
-  mesh: T.Mesh;
+export class Batch extends Mesh {
+  /** Copies added since the last flush. */
+  k = 0;
   through = false;
-  constructor(geo: T.BufferGeometry, max: number, mat: T.Material) {
-    this.max = max;
-    const g = this.g;
-    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]!);
-    this.a = lanes(g, max, ['iPos', 'iScl', 'iPose', 'iLook', 'iLean']);
-    g.instanceCount = 0;
-    this.mesh = new T.Mesh(g, mat);
-    this.mesh.frustumCulled = false;
+  shown = false;
+  constructor(
+    geo: Shape,
+    max: number,
+    public chunk = false,
+  ) {
+    super(geo, RIG, COPY, max);
   }
   add(x: number, y: number, z: number, rot: number, o: CopyOpts) {
-    const i = this.n;
-    if (i >= this.max) return;
-    this.n++;
+    if (this.k >= this.max) return;
     if (showsThrough(o.id ?? 0)) this.through = true;
-    const k = i * 4,
-      A = this.a.iPos.array,
-      B = this.a.iScl.array,
-      C = this.a.iPose.array,
-      D = this.a.iLook.array,
-      E = this.a.iLean.array;
-    A[k] = x;
-    A[k + 1] = y;
-    A[k + 2] = z;
-    A[k + 3] = rot;
-    B[k] = o.s ?? 1;
-    B[k + 1] = o.walk || 0;
-    B[k + 2] = o.mv || 0;
-    B[k + 3] = o.seed || 0;
-    C[k] = o.pa || 0;
-    C[k + 1] = o.pb || 0;
-    C[k + 2] = o.hide || 0;
-    C[k + 3] = o.flash || 0;
-    D[k] = o.acc ?? RI.steel;
-    D[k + 1] = o.ramp ?? -1;
-    D[k + 2] = o.id ?? 0;
-    D[k + 3] = o.rise || 0;
-    E[k] = o.lx || 0;
-    E[k + 1] = o.lz || 0;
-    E[k + 2] = o.squash || 0;
+    const d = this.data;
+    let i = this.k++ * this.each;
+    d[i++] = x;
+    d[i++] = y;
+    d[i++] = z;
+    d[i++] = rot;
+    d[i++] = o.s ?? 1;
+    d[i++] = o.walk || 0;
+    d[i++] = o.mv || 0;
+    d[i++] = o.seed || 0;
+    d[i++] = o.pa || 0;
+    d[i++] = o.pb || 0;
+    d[i++] = o.hide || 0;
+    d[i++] = o.flash || 0;
+    d[i++] = o.acc ?? RI.steel;
+    d[i++] = o.ramp ?? -1;
+    d[i++] = o.id ?? 0;
+    d[i++] = o.rise || 0;
+    d[i++] = o.lx || 0;
+    d[i++] = o.lz || 0;
+    d[i] = o.squash || 0;
   }
   flush() {
-    this.g.instanceCount = this.n;
-    this.mesh.visible = this.n > 0;
-    if (this.n)
-      for (const { attr: a } of Object.values(this.a)) {
-        a.clearUpdateRanges();
-        a.addUpdateRange(0, this.n * 4);
-        a.needsUpdate = true;
-      }
-    this.mesh.userData.through = this.n > 0 && this.through;
+    this.n = this.k;
+    this.shown = this.through;
+    this.k = 0;
     this.through = false;
-    this.n = 0;
+    this.send();
   }
 }
 // Many flat quads in one draw: three groups of four numbers each, which every shader reads its own way.
-class QuadBatch {
-  max: number;
-  n = 0;
-  g = new T.InstancedBufferGeometry();
-  a: Lanes<'iA' | 'iB' | 'iC'>;
-  mesh: T.Mesh;
-  constructor(max: number, mat: T.Material) {
-    this.max = max;
-    const g = this.g;
-    g.setAttribute(
-      'position',
-      new T.BufferAttribute(
-        new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]),
-        3,
-      ),
+class QuadBatch extends Mesh {
+  k = 0;
+  constructor(
+    max: number,
+    private p: Program,
+  ) {
+    super(
+      weld(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3),
+      QUAD,
+      LANES,
+      max,
     );
-    this.a = lanes(g, max, ['iA', 'iB', 'iC']);
-    this.mesh = new T.Mesh(g, mat);
-    this.mesh.frustumCulled = false;
   }
   put(
     a: number,
@@ -1018,34 +1038,29 @@ class QuadBatch {
     k: number,
     l: number,
   ) {
-    if (this.n >= this.max) return;
-    const q = this.n++ * 4,
-      A = this.a.iA.array,
-      B = this.a.iB.array,
-      C = this.a.iC.array;
+    if (this.k >= this.max) return;
+    const q = this.k++ * 12,
+      A = this.data;
     A[q] = a;
     A[q + 1] = b;
     A[q + 2] = c;
     A[q + 3] = d;
-    B[q] = e;
-    B[q + 1] = f;
-    B[q + 2] = g;
-    B[q + 3] = h;
-    C[q] = i;
-    C[q + 1] = j;
-    C[q + 2] = k;
-    C[q + 3] = l;
+    A[q + 4] = e;
+    A[q + 5] = f;
+    A[q + 6] = g;
+    A[q + 7] = h;
+    A[q + 8] = i;
+    A[q + 9] = j;
+    A[q + 10] = k;
+    A[q + 11] = l;
   }
   flush() {
-    this.g.instanceCount = this.n;
-    this.mesh.visible = this.n > 0;
-    if (this.n)
-      for (const { attr: a } of Object.values(this.a)) {
-        a.clearUpdateRanges();
-        a.addUpdateRange(0, this.n * 4);
-        a.needsUpdate = true;
-      }
-    this.n = 0;
+    this.n = this.k;
+    this.k = 0;
+    if (!this.n) return;
+    this.send();
+    this.p.use();
+    this.draw();
   }
 }
 
@@ -1083,11 +1098,7 @@ function fontTex() {
     for (let y = 0; y < 5; y++)
       for (let x = 0; x < 3; x++) if (BITS[g][y * 3 + x] === '1') d[(y + 1) * w + i * 5 + x + 1] = 255;
   });
-  const t = new T.DataTexture(d, w, 7, T.RedFormat, T.UnsignedByteType);
-  t.unpackAlignment = 1;
-  t.minFilter = t.magFilter = T.NearestFilter;
-  t.needsUpdate = true;
-  return t;
+  return new Texture(w, 7, 'R8', d);
 }
 export const glyph = (c: string) => GLYPH.indexOf(c);
 function noiseTex() {
@@ -1104,13 +1115,15 @@ function noiseTex() {
         fy = y * cells,
         cx = Math.floor(fx),
         cy = Math.floor(fy);
-      let m = 9;
+      let m = 81;
       for (let j = -1; j < 2; j++)
         for (let i = -1; i < 2; i++) {
-          const q = p[((cy + j + cells) % cells) * cells + ((cx + i + cells) % cells)];
-          m = Math.min(m, Math.hypot(cx + i + q[0] - fx, cy + j + q[1] - fy));
+          const q = p[((cy + j + cells) % cells) * cells + ((cx + i + cells) % cells)],
+            dx = cx + i + q[0] - fx,
+            dy = cy + j + q[1] - fy;
+          m = Math.min(m, dx * dx + dy * dy);
         }
-      return m;
+      return Math.sqrt(m);
     };
   };
   const a = layer(7, 11),
@@ -1120,38 +1133,34 @@ function noiseTex() {
       const v = Math.min(1, a(x / n, y / n)) * 0.72 + Math.min(1, b(x / n, y / n)) * 0.36;
       d[y * n + x] = Math.min(255, v * 255);
     }
-  const t = new T.DataTexture(d, n, n, T.RedFormat, T.UnsignedByteType);
-  t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.minFilter = t.magFilter = T.LinearFilter;
-  t.needsUpdate = true;
-  return t;
+  return new Texture(n, n, 'R8', d, true, true);
 }
 
 // Everything the lighting pass reads. The effects share some of these.
-const lightUniforms = (r: Pick<Renderer, 'sRT' | 'rampT' | 'noise' | 'gasT' | 'wallT' | 'shRT'>) => ({
+const lightUniforms = (r: Pick<Renderer, 'gRT' | 'sRT' | 'vRT' | 'rampT' | 'noise' | 'gasT' | 'wallT' | 'shRT'>) => ({
   uPPU,
-  tA: { value: null as T.Texture | null },
-  tB: { value: null as T.Texture | null },
-  tS: { value: r.sRT.texture },
+  tA: { value: r.vRT.t[0] },
+  tB: { value: r.vRT.t[1] },
+  tS: { value: r.sRT.t[0] },
   tRamp: { value: r.rampT },
   tNoise: { value: r.noise },
   tGas: { value: r.gasT },
   tWall: { value: r.wallT },
-  tSh: { value: r.shRT.textures[1] },
+  tSh: { value: r.shRT.t[0] },
   uCam: U.uCam,
-  uR: { value: CAM.r },
-  uU: { value: CAM.u },
-  uF: { value: CAM.f },
-  uShCam: { value: new T.Vector3() },
+  uR: U.uR,
+  uU: U.uU,
+  uF: U.uF,
+  uShCam: v3(),
   uShR: { value: Lr },
   uShU: { value: Lu },
   uShF: { value: Lf },
-  uAmb: { value: new T.Vector3() },
-  uKey: { value: new T.Vector3() },
+  uAmb: v3(),
+  uKey: v3(),
   uLdir: { value: Ld },
-  uHue: { value: new T.Vector3() },
-  uRes: { value: new T.Vector2() },
-  uPx: { value: new T.Vector2() },
+  uHue: v3(),
+  uRes: { value: [0, 0] },
+  uPx: { value: [0, 0] },
   uShH: { value: 19 },
   uCaus: { value: 0 },
   uT: { value: 0 },
@@ -1160,14 +1169,14 @@ const lightUniforms = (r: Pick<Renderer, 'sRT' | 'rampT' | 'noise' | 'gasT' | 'w
   uIcon: { value: 0 },
   uDark: { value: 1 },
   uPress: { value: 0 },
-  uLP: { value: Array.from({ length: MAXL }, () => new T.Vector4()) },
-  uLC: { value: Array.from({ length: MAXL }, () => new T.Vector4()) },
+  uLP: { value: new Float32Array(MAXL * 4) },
+  uLC: { value: new Float32Array(MAXL * 4) },
   uNL: { value: 0 },
-  uLamp: { value: new T.Vector4() },
-  uAim: { value: new T.Vector4(0, 1, 1, 0) },
-  uRing: { value: new T.Vector4() },
-  uZone: { value: new T.Vector4() },
-  uOut: { value: [] as T.Vector3[] },
+  uLamp: v4(),
+  uAim: v4(0, 1, 1, 0),
+  uRing: v4(),
+  uZone: v4(),
+  uOut: { value: [] as number[] },
 });
 
 /** A model to cut an icon from: bare parts are centered and shrunk to fit; with p they are placed as told. */
@@ -1178,34 +1187,30 @@ export interface Sheet {
   rows: number;
   cell: number;
 }
+type Solids = Record<'rig' | 'chunk' | 'land', Program>;
 export class Renderer {
-  r: T.WebGLRenderer;
-  rigMat: T.RawShaderMaterial;
-  chunkMat: T.RawShaderMaterial;
-  silM: T.RawShaderMaterial;
-  landMat: T.RawShaderMaterial;
-  voteM: T.RawShaderMaterial;
-  lightM: T.RawShaderMaterial;
-  upM: T.RawShaderMaterial;
-  landU: typeof U & { uG: { value: T.Vector3 } };
+  /** Models, loose debris and ground: as seen, and as they block the light. */
+  seen: Solids;
+  shade: Solids;
+  /** Models that show through scenery, alone. */
+  sil: Program;
+  vote: Program;
+  lit: Program;
+  up: Program;
+  landU = { ...U, uG: v3() };
   upU;
   L: ReturnType<typeof lightUniforms>;
-  scene: T.Scene;
-  dummy: T.OrthographicCamera;
-  /** One big triangle, for full-screen passes. */
-  fs: T.Scene;
-  fsm: T.Mesh;
-  noise: T.DataTexture;
-  rampT: T.DataTexture;
-  gasT: T.DataTexture;
-  wallT: T.DataTexture;
+  scene: Batch[] = [];
+  noise: Texture;
+  rampT: Texture;
+  gasT: Texture;
+  wallT: Texture;
   // targets: shadows, geometry at double size, geometry, silhouettes, color
-  shRT: T.WebGLRenderTarget;
-  gRT: T.WebGLRenderTarget;
-  vRT: T.WebGLRenderTarget;
-  sRT: T.WebGLRenderTarget;
-  cRT: T.WebGLRenderTarget;
-  fx: T.Scene;
+  shRT: Target;
+  gRT: Target;
+  vRT: Target;
+  sRT: Target;
+  cRT: Target;
   ground: QuadBatch;
   beams: QuadBatch;
   parts: QuadBatch;
@@ -1217,7 +1222,10 @@ export class Renderer {
   kick: Pt = { x: 0, z: 0 };
   gasV: number;
   gasClean = false;
-  land: T.Mesh | null;
+  /** Where the gas picture is not blank. */
+  gasAt: Bounds | null = null;
+  land: Mesh | null;
+  tiles: Tile[] = [];
   look!: Look;
   /** Screen pixels to an art pixel. */
   P: number;
@@ -1228,70 +1236,31 @@ export class Renderer {
   ah = 0;
   dpr = 1;
   constructor(canvas: HTMLCanvasElement) {
-    const r = (this.r = new T.WebGLRenderer({
-      canvas,
-      antialias: false,
-      alpha: false,
-      depth: false,
-      stencil: false,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: !!globalThis.__SHOT,
-    }));
-    r.outputColorSpace = T.LinearSRGBColorSpace;
-    r.autoClear = false;
-    r.setClearColor(0, 0);
-    if (
-      !r.getContext().getExtension('EXT_color_buffer_float') &&
-      !r.getContext().getExtension('EXT_color_buffer_half_float')
-    )
-      throw Error('This game needs WebGL 2 with float render targets.');
-    this.rigMat = raw(RIG_V, RIG_F, U, { side: T.DoubleSide, blending: T.NoBlending });
-    this.chunkMat = raw(CHUNK_V, RIG_F, U, { side: T.DoubleSide, blending: T.NoBlending });
-    this.silM = raw(RIG_V, SILHOUETTE_F, U, { side: T.DoubleSide, blending: T.NoBlending });
-    this.landU = { ...U, uG: { value: new T.Vector3() } };
-    this.landMat = raw(LAND_V, LAND_F, this.landU, { side: T.DoubleSide, blending: T.NoBlending });
-    this.scene = new T.Scene();
-    this.dummy = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.scene.matrixAutoUpdate = false;
-    this.fs = new T.Scene();
-    const tri = new T.BufferGeometry();
-    tri.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.fsm = new T.Mesh(tri);
-    this.fsm.frustumCulled = false;
-    this.fs.add(this.fsm);
-    this.noise = noiseTex();
-    this.rampT = new T.DataTexture(new Uint8Array(6 * RAMPS.length * 4), 6, RAMPS.length, T.RGBAFormat);
-    this.rampT.minFilter = this.rampT.magFilter = T.NearestFilter;
-    this.gasT = new T.DataTexture(new Uint8Array(G * G * 4), G, G, T.RGBAFormat);
-    this.gasT.minFilter = this.gasT.magFilter = T.LinearFilter;
-    this.wallT = new T.DataTexture(new Uint8Array(N * N), N, N, T.RedFormat);
-    this.wallT.minFilter = this.wallT.magFilter = T.LinearFilter;
-    this.wallT.unpackAlignment = 1;
-    const rt = (w: number, h: number, n: number, depth: boolean) => {
-      const t = new T.WebGLRenderTarget(w, h, {
-        count: n,
-        minFilter: T.NearestFilter,
-        magFilter: T.NearestFilter,
-        depthBuffer: depth,
-        type: T.UnsignedByteType,
-      });
-      if (n > 1) t.textures[1].type = T.HalfFloatType;
-      return t;
+    openGL(canvas);
+    const rig = [...RIG, ...COPY];
+    this.seen = {
+      rig: new Program(RIG_V, RIG_F, U, rig),
+      chunk: new Program(CHUNK_V, RIG_F, U, rig),
+      land: new Program(LAND_V, LAND_F, this.landU, LAND),
     };
-    this.shRT = rt(1024, 1024, 2, true);
-    this.gRT = rt(4, 4, 2, true);
-    this.vRT = rt(2, 2, 2, false);
-    this.sRT = new T.WebGLRenderTarget(2, 2, {
-      minFilter: T.NearestFilter,
-      magFilter: T.NearestFilter,
-      type: T.HalfFloatType,
-    });
-    this.cRT = rt(2, 2, 1, false);
-    this.cRT.texture.minFilter = this.cRT.texture.magFilter = T.LinearFilter;
+    this.shade = {
+      rig: new Program(RIG_V, SHADOW_F, U, rig),
+      chunk: new Program(CHUNK_V, SHADOW_F, U, rig),
+      land: new Program(LAND_SHADOW_V, LAND_SHADOW_F, U, LAND),
+    };
+    this.sil = new Program(RIG_V, SILHOUETTE_F, U, rig);
+    this.noise = noiseTex();
+    this.rampT = new Texture(6, RAMPS.length, 'RGBA8', new Uint8Array(6 * RAMPS.length * 4));
+    this.gasT = new Texture(G, G, 'RGBA8', new Uint8Array(G * G * 4), true);
+    this.wallT = new Texture(N, N, 'R8', new Uint8Array(N * N), true);
+    this.shRT = new Target(1024, 1024, ['R16F'], true);
+    this.gRT = new Target(4, 4, ['RGBA8', 'RGBA16F'], true);
+    this.vRT = new Target(2, 2, ['RGBA8', 'RGBA16F']);
+    this.sRT = new Target(2, 2, ['RG16F'], true);
+    this.cRT = new Target(2, 2, ['RGBA8'], false, true);
     const L = (this.L = lightUniforms(this));
-    const O = Array.from({ length: 16 }, () => new T.Vector3(0.035, 0.045, 0.09));
-    L.uOut.value = O;
-    const so = (i: number, h: string) => O[i].set(...hex(h));
+    const O = (L.uOut.value = Array.from({ length: 16 }, () => [0.035, 0.045, 0.09]).flat());
+    const so = (i: number, h: string) => O.splice(i * 3, 3, ...hex(h));
     so(2, '#0a1326');
     so(3, '#200a18');
     so(4, '#0a1326');
@@ -1306,53 +1275,15 @@ export class Renderer {
     so(13, '#ff5a45');
     so(14, '#ffd24a');
     so(15, '#ff2f4a');
-    this.voteM = raw(
-      FS_V,
-      VOTE_F,
-      { tA: { value: null }, tB: { value: null } },
-      { depthTest: false, depthWrite: false, blending: T.NoBlending },
-    );
-    this.lightM = raw(FS_V, LIGHT_F, L, { depthTest: false, depthWrite: false, blending: T.NoBlending });
-    this.upU = {
-      tC: { value: null as T.Texture | null },
-      uOff: { value: new T.Vector2() },
-      uRes: L.uRes,
-      uP: { value: 1 },
-      uFade: { value: 1 },
-    };
-    this.upM = raw(FS_V, UP_F, this.upU, { depthTest: false, depthWrite: false, blending: T.NoBlending });
-    const fxO: T.ShaderMaterialParameters = {
-        depthTest: false,
-        depthWrite: false,
-        transparent: true,
-        blending: T.CustomBlending,
-        blendEquation: T.AddEquation,
-        blendSrc: T.OneFactor,
-        blendDst: T.OneMinusSrcAlphaFactor,
-        side: T.DoubleSide,
-      },
-      fu = {
-        uPPU,
-        uCam: U.uCam,
-        uR: { value: CAM.r },
-        uU: { value: CAM.u },
-        uF: { value: CAM.f },
-        uHalf: U.uHalf,
-        tA: L.tA,
-        tB: L.tB,
-        uT: L.uT,
-        uPx: L.uPx,
-        tNoise: L.tNoise,
-        tFont: { value: fontTex() },
-      };
-    this.fx = new T.Scene();
-    this.ground = new QuadBatch(700, raw(GND_V, GND_F, fu, fxO));
-    this.beams = new QuadBatch(1800, raw(BEAM_V, BEAM_F, fu, fxO));
-    this.parts = new QuadBatch(4200, raw(PART_V, PART_F, fu, fxO));
-    this.ground.mesh.renderOrder = 1;
-    this.beams.mesh.renderOrder = 2;
-    this.parts.mesh.renderOrder = 3;
-    this.fx.add(this.ground.mesh, this.beams.mesh, this.parts.mesh);
+    this.vote = new Program(FS_V, VOTE_F, { tA: { value: this.gRT.t[0] }, tB: { value: this.gRT.t[1] } });
+    this.lit = new Program(FS_V, LIGHT_F, L);
+    this.upU = { tC: { value: this.cRT.t[0] }, uOff: { value: [0, 0] }, uRes: L.uRes, uP: { value: 1 }, uFade: { value: 1 } };
+    this.up = new Program(FS_V, UP_F, this.upU);
+    const fu = { ...L, uHalf: U.uHalf, tFont: { value: fontTex() } },
+      quads = [...QUAD, ...LANES];
+    this.ground = new QuadBatch(700, new Program(GND_V, GND_F, fu, quads));
+    this.beams = new QuadBatch(1800, new Program(BEAM_V, BEAM_F, fu, quads));
+    this.parts = new QuadBatch(4200, new Program(PART_V, PART_F, fu, quads));
     this.lights = [];
     this.cam = { x: 0, z: 0 };
     this.shake = 0;
@@ -1364,7 +1295,7 @@ export class Renderer {
   setLook(k: keyof typeof LOOK) {
     const l = (this.look = LOOK[k]),
       S = hex(l.S),
-      D = this.rampT.image.data as Uint8Array,
+      D = this.rampT.data!,
       mix = (a: RGB, b: RGB, t: number) => a.map((v, i) => v + (b[i] - v) * t) as RGB,
       mul = (a: RGB, k: number) => a.map(v => v * k) as RGB;
     RAMPS.forEach((id, j) => {
@@ -1382,26 +1313,27 @@ export class Renderer {
         D[(j * 6 + i) * 4 + 3] = 255;
       });
     });
-    this.rampT.needsUpdate = true;
-    this.L.uAmb.value.set(...l.amb);
-    this.L.uKey.value.set(...l.key);
-    this.L.uHue.value.set(...hex(l.hue));
+    this.rampT.stale = true;
+    this.L.uAmb.value = l.amb;
+    this.L.uKey.value = l.key;
+    this.L.uHue.value = hex(l.hue);
     this.L.uCaus.value = l.caus;
   }
-  batch(geo: T.BufferGeometry, max: number, chunk?: boolean) {
-    const b = new Batch(geo, max, chunk ? this.chunkMat : this.rigMat);
-    this.scene.add(b.mesh);
+  batch(geo: Shape, max: number, chunk?: boolean) {
+    const b = new Batch(geo, max, chunk);
+    this.scene.push(b);
     return b;
   }
   drop(b: Batch) {
-    this.scene.remove(b.mesh);
-    b.g.dispose();
+    this.scene.splice(this.scene.indexOf(b), 1);
+    b.drop();
   }
   resize(w: number, h: number, dpr: number) {
     const W = Math.max(2, Math.round(w * dpr)),
       Hh = Math.max(2, Math.round(h * dpr));
     this.P = Math.max(1, Math.round(Math.min(Hh / 280, W / 380)));
-    this.r.setSize(W, Hh, false);
+    (gl.canvas as HTMLCanvasElement).width = W;
+    (gl.canvas as HTMLCanvasElement).height = Hh;
     this.W = W;
     this.Hh = Hh;
     this.art(Math.ceil(W / this.P) + 3, Math.ceil(Hh / this.P) + 3);
@@ -1410,51 +1342,62 @@ export class Renderer {
   art(w: number, h: number) {
     this.aw = w;
     this.ah = h;
-    this.gRT.setSize(w * 2, h * 2);
-    this.vRT.setSize(w, h);
-    this.sRT.setSize(w, h);
-    this.cRT.setSize(w, h);
+    this.gRT.size(w * 2, h * 2);
+    this.vRT.size(w, h);
+    this.sRT.size(w, h);
+    this.cRT.size(w, h);
   }
-  setLand(geo: T.BufferGeometry) {
-    if (this.land) {
-      this.scene.remove(this.land);
-      this.land.geometry.dispose();
-    }
-    this.land = new T.Mesh(geo, this.landMat);
-    this.land.frustumCulled = false;
-    this.scene.add(this.land);
+  setLand({ geo, tiles }: Pick<Land, 'geo' | 'tiles'>) {
+    this.tiles = tiles;
+    this.land?.drop();
+    this.land = new Mesh(geo, LAND);
+    this.land.n = 1;
   }
   setWalls(map: GameMap) {
-    const d = this.wallT.image.data as Uint8Array;
+    const d = this.wallT.data!;
     for (let i = 0; i < N * N; i++) d[i] = Math.max(0, Math.min(255, (map.sdf[i] / 12 + 0.5) * 255));
-    this.wallT.needsUpdate = true;
+    this.wallT.stale = true;
     this.gasV = -1;
   }
   setGas(g: Gas) {
     this.L.uGasOn.value = g.total > 0 ? 1 : 0;
     this.L.uGasF.value = g.frac;
     if (g.version === this.gasV) return;
+    const anew = this.gasV < 0,
+      d = this.gasT.data!;
     this.gasV = g.version;
     if (!g.total && this.gasClean) return;
-    const d = this.gasT.image.data as Uint8Array,
-      a = g.d[0],
-      b = g.d[1],
-      c = g.p[0],
-      e = g.p[1],
+    const f = g.fresh,
+      o = this.gasAt;
+    g.fresh = null;
+    if (!g.b) {
+      d.fill(0);
+      this.gasT.stale = true;
+      this.gasClean = true;
+      this.gasAt = null;
+      return;
+    }
+    this.gasClean = false;
+    // Only what the last steps touched, and what was drawn before them, can have changed.
+    const all: Bounds = [0, G - 1, 0, G - 1],
+      [i0, i1, j0, j1] =
+        anew || !f
+          ? all
+          : o
+            ? [Math.min(f[0], o[0]), Math.max(f[1], o[1]), Math.min(f[2], o[2]), Math.max(f[3], o[3])]
+            : f,
+      [a, b] = g.d,
+      [c, e] = g.p,
       k = 255 / 2.2;
-    if (g.b) {
-      for (let i = 0, j = 0; i < G * G; i++, j += 4) {
+    for (let y = j0; y <= j1; y++)
+      for (let i = y * G + i0, j = i * 4, end = y * G + i1; i <= end; i++, j += 4) {
         d[j] = a[i] * k;
         d[j + 1] = b[i] * k;
         d[j + 2] = c[i] * k;
         d[j + 3] = e[i] * k;
       }
-      this.gasClean = false;
-    } else {
-      d.fill(0);
-      this.gasClean = true;
-    }
-    this.gasT.needsUpdate = true;
+    this.gasAt = f ?? all;
+    this.gasT.rows(j0, j1 - j0 + 1);
   }
   light(x: number, y: number, z: number, r: number, c: RGB, i = 1) {
     if (
@@ -1464,10 +1407,47 @@ export class Renderer {
       return;
     this.lights.push([x, y, z, r, c, i]);
   }
-  fsPass(m: T.Material, rt: T.WebGLRenderTarget | null) {
-    this.fsm.material = m;
-    this.r.setRenderTarget(rt);
-    this.r.render(this.fs, this.dummy);
+  // One big triangle over the whole target.
+  fill(p: Program) {
+    p.use();
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  // Every solid thing, from wherever the uniforms say.
+  solids(rt: Target, p: Solids, far = 0) {
+    rt.use();
+    gl.enable(gl.DEPTH_TEST);
+    gl.clearColor(far, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 0);
+    p.rig.use();
+    for (const b of this.scene) if (!b.chunk) b.draw();
+    if (this.scene.some(b => b.chunk && b.n)) {
+      p.chunk.use();
+      for (const b of this.scene) if (b.chunk) b.draw();
+    }
+    p.land.use();
+    this.terrain();
+    rt.done();
+    gl.disable(gl.DEPTH_TEST);
+  }
+  // The tiles of ground in view, a run of neighbors at a time.
+  terrain() {
+    const { uCam, uR, uU, uHalf } = U,
+      sees = (t: Tile, a: Vec3, half: number) =>
+        Math.abs(dot(t.mid, a) - dot(uCam.value, a)) <
+        half + Math.abs(a[0]) * t.half[0] + Math.abs(a[1]) * t.half[1] + Math.abs(a[2]) * t.half[2];
+    let from = 0,
+      n = 0;
+    for (const t of this.tiles)
+      if (sees(t, uR.value, uHalf.value[0]) && sees(t, uU.value, uHalf.value[1])) {
+        if (from + n !== t.from) {
+          if (n) this.land!.draw(from, n);
+          from = t.from;
+          n = 0;
+        }
+        n += t.n;
+      }
+    if (n) this.land!.draw(from, n);
   }
   screenToWorld(px: number, py: number): Pt {
     const v = [
@@ -1487,8 +1467,12 @@ export class Renderer {
     };
   }
   render(time: number, dt: number) {
-    const r = this.r,
-      L = this.L; // snap the camera to whole art pixels and keep the remainder
+    if (!ready()) {
+      // nowhere to draw: forget this frame, or it would all come out at once later
+      this.lights.length = this.ground.k = this.beams.k = this.parts.k = 0;
+      return;
+    }
+    const L = this.L; // snap the camera to whole art pixels and keep the remainder
     let sx = 0,
       sy = 0;
     if (this.shake > 0) {
@@ -1506,89 +1490,73 @@ export class Renderer {
       vy = -this.cam.z * S55 + sy,
       qx = Math.floor(vx * PPU),
       qy = Math.floor(vy * PPU);
-    U.uCam.value
-      .set(0, 0, 0)
-      .addScaledVector(CAM.r, qx / PPU)
-      .addScaledVector(CAM.u, qy / PPU)
-      .addScaledVector(CAM.f, this.cam.z * -C55);
-    this.upU.uOff.value.set(
+    U.uCam.value = sum(CAM.r, qx / PPU, CAM.u, qy / PPU, CAM.f, this.cam.z * -C55);
+    this.upU.uOff.value = [
       vx * PPU - qx + (this.aw - 2 - this.W / this.P) / 2,
       vy * PPU - qy + (this.ah - 2 - this.Hh / this.P) / 2,
-    );
-    L.uPx.value.set(qx & 1023, qy & 1023);
-    L.uRes.value.set(this.aw, this.ah);
+    ];
+    L.uPx.value = [qx & 1023, qy & 1023];
+    L.uRes.value = [this.aw, this.ah];
     L.uT.value = U.uAnim.value = Math.floor(time * 12) / 12;
     // shadows, locked to whole shadow texels
     const HH = 19,
       px = (2 * HH) / 1024,
-      f = new T.Vector3(this.cam.x, 0, this.cam.z),
-      a = Math.round(f.dot(Lr) / px) * px,
-      b = Math.round(f.dot(Lu) / px) * px;
-    const sc = L.uShCam.value.set(0, 0, 0).addScaledVector(Lr, a).addScaledVector(Lu, b).addScaledVector(Lf, f.dot(Lf));
-    const cam = U.uCam.value.clone();
-    U.uCam.value.copy(sc);
+      f: Vec3 = [this.cam.x, 0, this.cam.z],
+      a = Math.round(dot(f, Lr) / px) * px,
+      b = Math.round(dot(f, Lu) / px) * px,
+      cam = U.uCam.value;
+    U.uCam.value = L.uShCam.value = sum(Lr, a, Lu, b, Lf, dot(f, Lf));
     U.uR.value = Lr;
     U.uU.value = Lu;
     U.uF.value = Lf;
-    U.uHalf.value.set(HH, HH);
+    U.uHalf.value = [HH, HH];
     U.uSnap.value = 0;
-    r.setRenderTarget(this.shRT);
-    r.clear();
-    r.render(this.scene, this.dummy);
-    U.uCam.value.copy(cam);
+    this.solids(this.shRT, this.shade, 6e4);
+    U.uCam.value = cam;
     U.uR.value = CAM.r;
     U.uU.value = CAM.u;
     U.uF.value = CAM.f;
-    U.uHalf.value.set(this.aw / PPU / 2, this.ah / PPU / 2);
+    U.uHalf.value = [this.aw / PPU / 2, this.ah / PPU / 2];
     U.uSnap.value = 1;
-    r.setRenderTarget(this.gRT);
-    r.clear();
-    r.render(this.scene, this.dummy);
+    this.solids(this.gRT, this.seen);
     this.silhouettes();
-    this.voteM.uniforms.tA.value = this.gRT.textures[0];
-    this.voteM.uniforms.tB.value = this.gRT.textures[1];
-    this.fsPass(this.voteM, this.vRT);
-    const src = this.vRT;
+    this.vRT.use();
+    this.fill(this.vote);
     const ls = this.lights;
     if (ls.length > MAXL) ls.sort((p, q) => q[5] * q[3] - p[5] * p[3]);
     const nl = Math.min(MAXL, ls.length);
     for (let i = 0; i < nl; i++) {
       const l = ls[i];
-      L.uLP.value[i].set(l[0], l[1], l[2], l[3]);
-      L.uLC.value[i].set(l[4][0], l[4][1], l[4][2], l[5]);
+      L.uLP.value.set([l[0], l[1], l[2], l[3]], i * 4);
+      L.uLC.value.set([...l[4], l[5]], i * 4);
     }
     L.uNL.value = nl;
     ls.length = 0;
-    L.tA.value = src.textures[0];
-    L.tB.value = src.textures[1];
-    this.fsPass(this.lightM, this.cRT);
-    r.setRenderTarget(this.cRT);
+    this.cRT.use();
+    this.fill(this.lit);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.ground.flush();
     this.beams.flush();
     this.parts.flush();
-    r.render(this.fx, this.dummy);
-    this.upU.tC.value = this.cRT.texture;
+    gl.disable(gl.BLEND);
     this.upU.uP.value = this.P;
-    this.fsPass(this.upM, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.W, this.Hh);
+    this.fill(this.up);
   }
   // Draw only what should show through scenery, into its own small target.
   silhouettes() {
-    const r = this.r,
-      hidden: T.Object3D[] = [];
-    for (const m of this.scene.children)
-      if (m.visible && !m.userData.through) {
-        m.visible = false;
-        hidden.push(m);
-      }
-    this.scene.overrideMaterial = this.silM;
-    r.setRenderTarget(this.sRT);
-    r.clear();
-    r.render(this.scene, this.dummy);
-    this.scene.overrideMaterial = null;
-    for (const m of hidden) m.visible = true;
+    this.sRT.use();
+    gl.enable(gl.DEPTH_TEST);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.sil.use();
+    for (const b of this.scene) if (b.shown) b.draw();
+    this.sRT.done();
+    gl.disable(gl.DEPTH_TEST);
   }
   push(x: number, z: number, on: number) {
-    U.uPush.value.set(x, z, on);
+    U.uPush.value = [x, z, on];
   }
   // Render a sheet of models once, through the same pipeline, and cut it into icons.
   sheet(list: SheetItem[], cell: number): Sheet {
@@ -1596,31 +1564,31 @@ export class Renderer {
     const cols = 12,
       rows = Math.ceil(list.length / cols),
       keep = this.scene,
+      tiles = this.tiles,
       sav = [this.aw, this.ah, this.look] as const;
-    this.scene = new T.Scene();
+    this.scene = [];
+    this.tiles = [];
     this.setLook('icon');
-    const bs: Batch[] = [];
     const cw = cell / PPU;
     this.art(cols * cell, rows * cell);
     const W = this.aw / PPU,
       Hh = this.ah / PPU;
-    const view = { r: new T.Vector3(1, 0, 0), u: new T.Vector3(0, 1, 0), f: new T.Vector3(0, 0, -1) };
     list.forEach((it, i) => {
       const bare = Array.isArray(it),
         o = bare ? { p: it } : it,
         g = build(o.p),
-        b = new Batch(g, 1, this.rigMat);
+        b = this.batch(g, 1);
       let k = ((0.92 * cw) / 1.25) * (o.s || 1),
         ox = 0,
         oy = -(o.y || 0) * k;
       if (bare) {
         // shrink and center anything that would spill into the next icon
-        const q = g.getAttribute('position').array,
+        const q = g.geo,
           c = Math.cos(-0.32),
           n = Math.sin(-0.32),
           m = [9, -9, 9, -9],
           lim = cw - 4.5 / PPU;
-        for (let j = 0; j < q.length; j += 3) {
+        for (let j = 0; j < q.length; j += CORNER) {
           const x = q[j] * c + q[j + 2] * n;
           m[0] = Math.min(m[0], x);
           m[1] = Math.max(m[1], x);
@@ -1632,8 +1600,6 @@ export class Renderer {
         ox = fit(m[0], m[1]);
         oy = fit(m[2], m[3]);
       }
-      this.scene.add(b.mesh);
-      bs.push(b);
       b.add(((i % cols) + 0.5) * cw - W / 2 + ox, Hh / 2 - (Math.floor(i / cols) + 0.5) * cw + oy, 0, o.r ?? -0.32, {
         s: k,
         acc: RI.steel,
@@ -1641,35 +1607,30 @@ export class Renderer {
       });
       b.flush();
     });
-    const L = this.L,
-      r = this.r;
-    U.uCam.value.set(0, 0, 0);
-    U.uR.value = view.r;
-    U.uU.value = view.u;
-    U.uF.value = view.f;
-    U.uHalf.value.set(W / 2, Hh / 2);
+    const L = this.L;
+    U.uCam.value = [0, 0, 0];
+    U.uR.value = [1, 0, 0];
+    U.uU.value = [0, 1, 0];
+    U.uF.value = [0, 0, -1];
+    U.uHalf.value = [W / 2, Hh / 2];
     U.uAnim.value = 0;
-    r.setRenderTarget(this.gRT);
-    r.clear();
-    r.render(this.scene, this.dummy);
-    this.voteM.uniforms.tA.value = this.gRT.textures[0];
-    this.voteM.uniforms.tB.value = this.gRT.textures[1];
-    this.fsPass(this.voteM, this.vRT);
+    this.solids(this.gRT, this.seen);
+    this.vRT.use();
+    this.fill(this.vote);
     const kd = L.uLdir.value;
-    L.uLdir.value = new T.Vector3(-0.5, 0.7, 0.6).normalize();
+    L.uLdir.value = unit(-0.5, 0.7, 0.6);
     L.uIcon.value = 1;
     L.uNL.value = 0;
-    L.uLamp.value.w = 0;
+    L.uLamp.value[3] = 0;
     L.uGasOn.value = 0;
-    L.uZone.value.w = 0;
-    L.uRing.value.w = 0;
+    L.uZone.value[3] = 0;
+    L.uRing.value[3] = 0;
     L.uDark.value = 1;
-    L.uRes.value.set(this.aw, this.ah);
-    L.tA.value = this.vRT.textures[0];
-    L.tB.value = this.vRT.textures[1];
-    this.fsPass(this.lightM, this.cRT);
+    L.uRes.value = [this.aw, this.ah];
+    this.cRT.use();
+    this.fill(this.lit);
     const px = new Uint8Array(this.aw * this.ah * 4);
-    r.readRenderTargetPixels(this.cRT, 0, 0, this.aw, this.ah, px);
+    gl.readPixels(0, 0, this.aw, this.ah, gl.RGBA, gl.UNSIGNED_BYTE, px);
     L.uIcon.value = 0;
     L.uLdir.value = kd;
     const cv = document.createElement('canvas');
@@ -1681,8 +1642,9 @@ export class Renderer {
       im.data.set(px.subarray((this.ah - 1 - y) * this.aw * 4, (this.ah - y) * this.aw * 4), y * this.aw * 4);
     cx.putImageData(im, 0, 0);
     const out = { url: cv.toDataURL(), cols, rows, cell };
-    for (const b of bs) b.g.dispose();
+    for (const b of this.scene) b.drop();
     this.scene = keep;
+    this.tiles = tiles;
     this.art(sav[0], sav[1]);
     this.look = sav[2];
     U.uR.value = CAM.r;

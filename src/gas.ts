@@ -3,7 +3,7 @@ import { N, H, type GameMap } from './map';
 export const G = N * 2;
 /** 0 is yours, 1 is hostile. */
 type Channel = 0 | 1;
-type Bounds = [i0: number, i1: number, j0: number, j1: number];
+export type Bounds = [i0: number, i1: number, j0: number, j1: number];
 export class Gas {
   map: GameMap;
   /** Density now, and one step ago for smooth drawing. */
@@ -17,6 +17,8 @@ export class Gas {
   frac: number;
   total: number;
   version: number;
+  /** Cells written since the picture was last drawn; null when there are none. Whoever draws it sets this back. */
+  fresh: Bounds | null = null;
   /** Cells that may hold gas; null when there is none. */
   b: Bounds | null;
   life: [number, number];
@@ -117,6 +119,8 @@ export class Gas {
     i1 = Math.min(G - 2, i1 + 3);
     j0 = Math.max(1, j0 - 3);
     j1 = Math.min(G - 2, j1 + 3);
+    const f = this.fresh;
+    this.fresh = f ? [Math.min(f[0], i0), Math.max(f[1], i1), Math.min(f[2], j0), Math.max(f[3], j1)] : [i0, i1, j0, j1];
     const { vx, vz, wall, t } = this,
       damp = Math.exp(-2.1 * T),
       decs = this.life.map(l => Math.exp(-T / l));

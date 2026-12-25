@@ -40,6 +40,17 @@ const segDist = (px: number, pz: number, a: Pt, b: Pt) => {
   return Math.hypot(px - a.x - dx * t, pz - a.z - dz * t);
 };
 
+// The length of (x, z) if it is under t, otherwise just something that is not. Most walls are too far off to matter, and the
+// real length is slow to get. The sliver keeps rounding from ever changing the answer.
+const within = (x: number, z: number, t: number) =>
+  t > 0 && x * x + z * z < t * t * 1.000001 ? Math.hypot(x, z) : Infinity;
+const segWithin = (px: number, pz: number, ax: number, az: number, bx: number, bz: number, t: number) => {
+  const dx = bx - ax,
+    dz = bz - az,
+    u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+  return within(px - ax - dx * u, pz - az - dz * u, t);
+};
+
 // One giant thing per stage, in a big room near the middle. walls: [ax, az, bx, bz, r] around its center; they are solid and match the model.
 export const LANDMARKS: Record<BiomeId, LandmarkDef> = {
   shelf: {
@@ -414,16 +425,18 @@ export class GameMap {
             d,
             r.sq
               ? Math.max(Math.abs(x - r.x) - r.r, Math.abs(z - r.z) - (r.rz || r.r))
-              : Math.hypot(x - r.x, z - r.z) - r.r,
+              : within(x - r.x, z - r.z, d + r.r) - r.r,
           );
-        for (const l of links) d = Math.min(d, segDist(x, z, l[0], l[1]) - l[2]);
+        for (const l of links) d = Math.min(d, segWithin(x, z, l[0].x, l[0].z, l[1].x, l[1].z, d + l[2]) - l[2]);
         const rough = this.shape === 'halls' ? 0.22 : 1;
         d += ((n1(x * 0.16, z * 0.16) - 0.5) * 5 + (n2(x * 0.42, z * 0.42) - 0.5) * 1.8) * rough;
-        for (const p of pillars)
-          d = Math.max(d, p.r - Math.hypot(x - p.x, z - p.z) + (n2(x * 0.7, z * 0.7) - 0.5) * 0.8);
+        for (const p of pillars) {
+          const q = within(x - p.x, z - p.z, p.r + 0.4 - d);
+          if (q < Infinity) d = Math.max(d, p.r - q + (n2(x * 0.7, z * 0.7) - 0.5) * 0.8);
+        }
         if (this.lm)
           for (const w of this.lm.walls)
-            d = Math.max(d, w[4] - segDist(x - this.lm.x, z - this.lm.z, { x: w[0], z: w[1] }, { x: w[2], z: w[3] }));
+            d = Math.max(d, w[4] - segWithin(x - this.lm.x, z - this.lm.z, w[0], w[1], w[2], w[3], w[4] - d));
         const e = Math.max(Math.abs(x), Math.abs(z)) - (H - 5);
         d = Math.max(d, e);
         sdf[j * N + i] = d;
@@ -531,14 +544,16 @@ export class GameMap {
       d = Math.hypot(n.x - o.x, n.z - o.z),
       X = (n.x - o.x) / d,
       Z = (n.z - o.z) / d,
-      from = this.freeNear(n.x, n.z);
+      start = this.freeNear(n.x, n.z);
     for (let q = o.r + 1.2; q < d - 2; q += 1) {
       const x = o.x + X * q,
         z = o.z + Z * q,
         r = 3.4,
-        cells: Door['cells'] = [];
-      for (let j = 0; j < N; j++)
-        for (let i = 0; i < N; i++) {
+        cells: Door['cells'] = [],
+        from = (c: number) => Math.max(0, Math.floor(c + H - r) - 1),
+        to = (c: number) => Math.min(N, Math.ceil(c + H + r) + 1);
+      for (let j = from(z); j < to(z); j++)
+        for (let i = from(x); i < to(x); i++) {
           const k = j * N + i;
           if (!this.solid[k] && Math.hypot(i + 0.5 - H - x, j + 0.5 - H - z) < r) cells.push([k, this.sdf[k]]);
         }
@@ -547,7 +562,7 @@ export class GameMap {
         this.solid[k] = 1;
         this.sdf[k] = Math.max(0.7, r - Math.hypot((k % N) + 0.5 - H - x, Math.floor(k / N) + 0.5 - H - z));
       }
-      const f = this.flow(from.x, from.z);
+      const f = this.flow(start.x, start.z);
       let lost = 0,
         away = 0;
       for (let k = 0; k < N * N; k++)
@@ -629,20 +644,25 @@ export class GameMap {
     d.fill(-1);
     const q = this._q || (this._q = new Int32Array(N * N));
     let h = 0,
-      t = 0;
-    const s = this.idx(x, z);
+      t = 0,
+      v = 0;
+    const s = this.idx(x, z),
+      solid = this.solid;
     d[s] = 0;
     q[t++] = s;
-    while (h < t) {
-      const k = q[h++],
-        v = d[k] + 1;
-      for (const o of [1, -1, N, -N]) {
-        const m = k + o;
-        if (m >= 0 && m < N * N && d[m] < 0 && !this.solid[m]) {
-          d[m] = v;
-          q[t++] = m;
-        }
+    const visit = (m: number) => {
+      if (m >= 0 && m < N * N && d[m] < 0 && !solid[m]) {
+        d[m] = v;
+        q[t++] = m;
       }
+    };
+    while (h < t) {
+      const k = q[h++];
+      v = d[k] + 1;
+      visit(k + 1);
+      visit(k - 1);
+      visit(k + N);
+      visit(k - N);
     }
     return d;
   }

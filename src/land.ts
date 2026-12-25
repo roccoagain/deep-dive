@@ -1,13 +1,23 @@
 // Turns a stage's distance field into terrain and scatters its props.
 import type { Flag, Pt, RGB, Vec3 } from './types';
-import * as T from 'three';
 import { N, H, noise2, rng, type GameMap } from './map';
 import { RI, DRESS, PROPS, PROP_LIGHT, LM_LIGHT, build } from './models';
 import { rgb } from './render';
+import type { Shape } from './geom';
+/** A square of ground: where its corners start, how many it has, and the box around it. */
+export interface Tile {
+  from: number;
+  n: number;
+  mid: Vec3;
+  half: Vec3;
+}
 export interface Land {
-  geo: T.BufferGeometry;
+  /** Position, normal, then ramp and kind, for each corner. */
+  geo: Shape;
+  /** Row by row, so neighbors that are both in view go in one draw. */
+  tiles: Tile[];
   /** The biome's three ground colors, as ramp numbers. */
-  g: number[];
+  g: Vec3;
   height(x: number, z: number): number;
 }
 export interface Prop extends Pt {
@@ -27,8 +37,6 @@ export interface PropLight extends Pt {
   c: RGB;
   i: number;
 }
-/** A corner of the terrain grid. */
-type Corner = [i: number, j: number];
 const ss = (a: number, b: number, v: number) => {
   v = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return v * v * (3 - 2 * v);
@@ -73,36 +81,67 @@ export function makeLand(map: GameMap): Land {
           }
         }
       let y = 1.75 * ss(-0.02, 0.62, e) + 0.95 * ss(1.5, 2.3, e + nn) + 0.9 * ss(3.3, 4.4, e + nn);
-      if (isP(x - H, z - H)) y = Math.min(y, 0.9);
+      if (y > 0.9 && isP(x - H, z - H)) y = 0.9;
       y = Math.min(y, 0.55 + (3.2 * (low - 0.3)) / 0.7 + (low >= 1 ? 9 : 0));
-      if (map.lm && map.lmDist(x - H, z - H) < 0.7) y = Math.min(y, 0.12);
+      if (y > 0.12 && map.lm && map.lmDist(x - H, z - H) < 0.7) y = 0.12;
       y += d < 0 ? (n2(x * 0.35, z * 0.35) - 0.5) * 0.16 : (n2(x * 1.1, z * 1.1) - 0.5) * 0.34 * Math.min(1, d);
       h[j * M + i] = y;
     }
-  const pos: number[] = [],
-    nor: number[] = [],
-    mat: number[] = [];
-  const v = (i: number, j: number): Vec3 => [i / K - H, h[j * M + i], j / K - H];
-  const g = D.g.map(k => RI[k]),
+  const g = D.g.map(k => RI[k]) as Vec3,
     r = D.r.map(k => RI[k]);
-  const N3 = (i: number, j: number): Vec3 => {
-    const a = h[j * M + Math.max(0, i - 1)],
-      b = h[j * M + Math.min(M - 1, i + 1)],
-      c = h[Math.max(0, j - 1) * M + i],
-      d = h[Math.min(M - 1, j + 1) * M + i],
-      x = a - b,
-      z = c - d,
-      l = Math.hypot(x, (1 * 2) / K, z);
-    return [x / l, 2 / K / l, z / l];
+  // Corners as the shader takes them, and three of them to a triangle.
+  let geo = new Float32Array(1 << 19),
+    size = 0;
+  const index: number[] = [];
+  const corner = (x: number, y: number, z: number, nx: number, ny: number, nz: number, R: number, k: number) => {
+    if (size + 8 > geo.length) {
+      const old = geo;
+      geo = new Float32Array(old.length * 2);
+      geo.set(old);
+    }
+    geo[size] = x;
+    geo[size + 1] = y;
+    geo[size + 2] = z;
+    geo[size + 3] = nx;
+    geo[size + 4] = ny;
+    geo[size + 5] = nz;
+    geo[size + 6] = R;
+    geo[size + 7] = k;
+    size += 8;
+    return size / 8 - 1;
   };
-  // Corners are given where the ground may be shaded smooth.
-  const tri = (a: Vec3, b: Vec3, c: Vec3, ia?: Corner, ib?: Corner, ic?: Corner) => {
-    const ux = b[0] - a[0],
-      uy = b[1] - a[1],
-      uz = b[2] - a[2],
-      wx = c[0] - a[0],
-      wy = c[1] - a[1],
-      wz = c[2] - a[2];
+  // Where the ground is shaded smooth, triangles share a grid point's corner: one for the floor and one for each rock color.
+  const shared = [0, 1, 2].map(() => new Int32Array(M * M).fill(-1));
+  const soft = (p: number, way: number, R: number, k: number) => {
+    const had = shared[way][p];
+    if (had >= 0) return had;
+    const i = p % M,
+      j = (p - i) / M,
+      x = h[j * M + Math.max(0, i - 1)] - h[j * M + Math.min(M - 1, i + 1)],
+      z = h[Math.max(0, j - 1) * M + i] - h[Math.min(M - 1, j + 1) * M + i],
+      l = Math.hypot(x, 2 / K, z);
+    return (shared[way][p] = corner(i / K - H, h[p], j / K - H, x / l, 2 / K / l, z / l, R, k));
+  };
+  // A triangle between three grid points. Far from open water it is never smooth.
+  const tri = (a: number, b: number, c: number, far = false) => {
+    const ai = a % M,
+      bi = b % M,
+      ci = c % M,
+      ax = ai / K - H,
+      ay = h[a],
+      az = (a - ai) / M / K - H,
+      bx = bi / K - H,
+      by = h[b],
+      bz = (b - bi) / M / K - H,
+      dx = ci / K - H,
+      dy = h[c],
+      dz = (c - ci) / M / K - H,
+      ux = bx - ax,
+      uy = by - ay,
+      uz = bz - az,
+      wx = dx - ax,
+      wy = dy - ay,
+      wz = dz - az;
     let nx = uy * wz - uz * wy,
       ny = uz * wx - ux * wz,
       nz = ux * wy - uy * wx;
@@ -110,67 +149,66 @@ export function makeLand(map: GameMap): Land {
     nx /= l;
     ny /= l;
     nz /= l;
-    const cx = (a[0] + b[0] + c[0]) / 3,
-      cz = (a[2] + b[2] + c[2]) / 3,
-      cy = (a[1] + b[1] + c[1]) / 3;
-    const d = S(cx + H, cz + H);
-    let R: number,
-      k = 0,
-      smooth = false;
-    if (d < 0.05 && ny > 0.8) {
-      R = g[0];
-      k = 0;
-      smooth = !!ia;
-    } else {
-      const top = ny > 0.7 && cy > 0.5;
-      R = top && n1(cx * 0.22 + 9, cz * 0.22) > 0.5 ? r[1] : r[0];
-      k = 2;
-      smooth = top && !!ia;
-    }
-    const corners: [Vec3, Corner | undefined][] = [
-      [a, ia],
-      [b, ib],
-      [c, ic],
-    ];
-    corners.forEach(([p, i]) => {
-      pos.push(...p);
-      if (smooth && i) nor.push(...N3(...i));
-      else nor.push(nx, ny, nz);
-      mat.push(R, k);
-    });
+    const cx = (ax + bx + dx) / 3,
+      cz = (az + bz + dz) / 3,
+      cy = (ay + by + dy) / 3,
+      floor = ny > 0.8 && S(cx + H, cz + H) < 0.05,
+      top = ny > 0.7 && cy > 0.5,
+      way = floor ? 0 : top && n1(cx * 0.22 + 9, cz * 0.22) > 0.5 ? 2 : 1,
+      R = way ? r[way - 1] : g[0],
+      k = way ? 2 : 0;
+    if ((floor || top) && !far) index.push(soft(a, way, R, k), soft(b, way, R, k), soft(c, way, R, k));
+    else
+      index.push(
+        corner(ax, ay, az, nx, ny, nz, R, k),
+        corner(bx, by, bz, nx, ny, nz, R, k),
+        corner(dx, dy, dz, nx, ny, nz, R, k),
+      );
   };
-  for (let j = 0; j < M - 1; j++)
-    for (let i = 0; i < M - 1; i++) {
-      if (sd[j * M + i] > 9) {
-        if (i % 4 || j % 4) continue;
-        const e = Math.min(4, M - 1 - i),
-          f = Math.min(4, M - 1 - j);
-        const a = v(i, j),
-          b = v(i, j + f),
-          c = v(i + e, j + f),
-          d = v(i + e, j);
-        tri(a, b, c);
-        tri(a, c, d);
-        continue;
-      }
-      const a = v(i, j),
-        b = v(i, j + 1),
-        c = v(i + 1, j + 1),
-        d = v(i + 1, j);
-      if ((i + j) & 1) {
-        tri(a, b, c, [i, j], [i, j + 1], [i + 1, j + 1]);
-        tri(a, c, d, [i, j], [i + 1, j + 1], [i + 1, j]);
-      } else {
-        tri(a, b, d, [i, j], [i, j + 1], [i + 1, j]);
-        tri(b, c, d, [i, j + 1], [i + 1, j + 1], [i + 1, j]);
-      }
+  const cell = (i: number, j: number) => {
+    const a = j * M + i;
+    if (sd[a] > 9) {
+      if (i % 4 || j % 4) return;
+      const e = Math.min(4, M - 1 - i),
+        f = Math.min(4, M - 1 - j) * M;
+      tri(a, a + f, a + f + e, true);
+      tri(a, a + f + e, a + e, true);
+      return;
     }
-  const o = new T.BufferGeometry();
-  o.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
-  o.setAttribute('normal', new T.BufferAttribute(new Float32Array(nor), 3));
-  o.setAttribute('aMat', new T.BufferAttribute(new Float32Array(mat), 2));
+    const b = a + M,
+      c = b + 1,
+      d = a + 1;
+    if ((i + j) & 1) {
+      tri(a, b, c);
+      tri(a, c, d);
+    } else {
+      tri(a, b, d);
+      tri(b, c, d);
+    }
+  };
+  const tiles: Tile[] = [],
+    E = 20;
+  for (let J = 0; J < M - 1; J += E)
+    for (let I = 0; I < M - 1; I += E) {
+      const from = index.length;
+      for (let j = J; j < J + E; j++) for (let i = I; i < I + E; i++) cell(i, j);
+      let lo = Infinity,
+        hi = -Infinity;
+      for (let k = from; k < index.length; k++) {
+        const y = geo[index[k] * 8 + 1];
+        lo = Math.min(lo, y);
+        hi = Math.max(hi, y);
+      }
+      tiles.push({
+        from,
+        n: index.length - from,
+        mid: [(I + E / 2) / K - H, (lo + hi) / 2, (J + E / 2) / K - H],
+        half: [E / 2 / K, (hi - lo) / 2, E / 2 / K],
+      });
+    }
   return {
-    geo: o,
+    geo: { geo: geo.slice(0, size), index: new Uint32Array(index) },
+    tiles,
     g,
     height: (x: number, z: number) =>
       h[
@@ -179,7 +217,7 @@ export function makeLand(map: GameMap): Land {
       ],
   };
 }
-const cache: Record<string, T.BufferGeometry> = {};
+const cache: Record<string, Shape> = {};
 export const propGeo = (k: string) => cache[k] || (cache[k] = build(PROPS[k]()));
 export function scatter(map: GameMap, land: Land, avoid: Pt[]) {
   const D = DRESS[map.biome],
