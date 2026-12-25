@@ -117,6 +117,8 @@ export interface ClassDef {
   role: string;
   hp: number;
   spd: number;
+  /** Weight: how sharply they get going or change direction, how sharply they stop, and how fast the body turns. Higher is nimbler. */
+  heft: [go: number, stop: number, turn: number];
   dmg: number;
   armor: number;
   blurb: string;

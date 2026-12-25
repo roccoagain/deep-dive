@@ -662,11 +662,7 @@ export class Sim {
     p.hp = Math.min(p.hp, p.maxHp);
     const ad = p.buffs.adrenal.n * 0.09,
       va = p.buffs.valve.n * 0.1;
-    S.dmg =
-      c.dmg *
-      (1 + 0.2 * l) *
-      (1 + 0.4 * n('crown')) *
-      (p.brain ? MATE_DMG : 1);
+    S.dmg = c.dmg * (1 + 0.2 * l) * (1 + 0.4 * n('crown')) * (p.brain ? MATE_DMG : 1);
     S.as = 1 + 0.13 * n('bearings') + ad + va;
     S.spd = c.spd * (1 + 0.12 * n('flippers') + ad) * this.modSafe('swift');
     S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0);
@@ -1919,7 +1915,7 @@ export class Sim {
         if (d.end) d.end();
       }
     } else {
-      const k = 1 - Math.exp(-14 * dt);
+      const k = 1 - Math.exp(-p.c.heft[ml > 0.05 ? 0 : 1] * dt);
       p.vx += (mx * spd - p.vx) * k;
       p.vz += (mz * spd - p.vz) * k;
     }
@@ -1956,7 +1952,7 @@ export class Sim {
     p.moving = v;
     p.walk += v * dt * 2.1;
     if (this.n('segment')) p.coil = Math.min(1, p.coil + (v * dt) / 38);
-    p.rot += angDiff(p.aim, p.rot) * (1 - Math.exp(-22 * dt));
+    p.rot += angDiff(p.aim, p.rot) * (1 - Math.exp(-p.c.heft[2] * dt));
     for (let i = 0; i < 3; i++) p.pose[i] *= Math.exp(-9 * dt);
     if (v > 2 && this.gas.total > 0) this.gas.push(p.x, p.z, 1.2, p.vx * 0.12, p.vz * 0.12);
     stepKit(this, p, dt);

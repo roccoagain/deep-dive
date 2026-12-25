@@ -250,6 +250,8 @@ export class View {
   r: Renderer;
   /** Batches by model, and the stage's props by name. */
   b: Record<string, Batch> = {};
+  /** The last footfall drawn for each heavy walker. */
+  steps = new WeakMap<Player, number>();
   pb: Record<string, Batch> = {};
   p: Particle[] = [];
   ch: Chunk[] = [];
@@ -1679,6 +1681,29 @@ export class View {
     }
     if (p.dash && p.cls !== 'marlin') {
       this.part(p.x, 0.9, p.z, { c: C.cyan, s: 9, s2: 3, sh: 1, life: 0.22, a: 0.5 });
+    }
+    if (p.cls === 'anchor') {
+      // every step lands
+      const step = Math.floor((p.walk * 1.35) / Math.PI);
+      if (step !== this.steps.get(p)) {
+        this.steps.set(p, step);
+        if (p.moving > 3 && !p.dash) {
+          for (let i = 0; i < 5; i++)
+            this.part(p.x + rr(-0.4, 0.4), 0.15, p.z + rr(-0.2, 0.3), {
+              vx: rr(-1.4, 1.4),
+              vz: rr(-1.4, 1.4),
+              vy: rr(0.3, 1),
+              c: C.dust,
+              s: 6,
+              s2: 2,
+              sh: 1,
+              a: 0.6,
+              d: 3,
+              life: 0.45,
+            });
+          if (p === S.me) this.r.shake = Math.max(this.r.shake, 0.7);
+        }
+      }
     }
     this.gear(S, p, dt);
     this.B(p.cls, 40).add(p.x, y, p.z, q32(p.cls === 'marlin' && p.parry > 0 ? this.t * 30 : p.rot), o);
