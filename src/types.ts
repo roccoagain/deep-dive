@@ -222,7 +222,6 @@ export interface Input extends Buffered, Partial<Record<SkillInput, boolean>> {
   use?: boolean;
   sonar?: boolean;
   show?: boolean;
-  foe?: Enemy | null;
 }
 
 // ---------- divers ----------

@@ -1,7 +1,8 @@
-// MOBA-style control: right-click to walk, or to chase an enemy; the first skill fires by itself. Produces the same inputs the crew's AI does.
-import type { Sim } from './sim';
-import type { GameMap } from './map';
-import type { ClassId, Enemy, Flow, Input, Pt } from './types';
+// Plays your diver in the recorded test runs. It was the game's click-to-move control, and moves exactly as that did, so the
+// recordings still hold.
+import type { Sim } from '../src/sim';
+import type { GameMap } from '../src/map';
+import type { ClassId, Enemy, Flow, Input, Pt } from '../src/types';
 const RANGE: Record<ClassId, number> = {
     anchor: 3.1,
     plume: 10.5,

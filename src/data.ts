@@ -40,7 +40,7 @@ export const PRESSURE: [from: number, name: string][] = [
 ];
 
 export const CLASSES: Record<ClassId, ClassDef> = {
-  // skills: attack, then four by index; keys: which index sits on Q, W, E, R
+  // skills: attack, then four by index; keys: which index is the main skill (right-click), the second (E), the dash or guard (Space or Shift) and the ultimate (Q)
   anchor: {
     traits: [1, 3, 4],
     passive: ['Old iron', 'Go 4 s without being hurt and you mend 5% health a second until something hits you.'],
@@ -229,7 +229,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'Crabs use your items, so anything that triggers on a hit works on every bite.',
       'Frenzy molts crabs twice as fast. Frenzy, wait, then Pop.',
       'Huddle leaves the crabs beside you. Use it when you are caught, not when you want damage.',
-      'Right-click what you want swarmed. Your shots pick the target.',
+      'Crabs swarm whatever your shots hit. Aim at what you want gone first.',
     ],
     name: 'Brood',
     role: 'Summoner',
@@ -478,7 +478,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   leech: { t: 1, n: 'Leech Gland', d: 'Restore 1.5 (+1.5) health on every hit.' },
   adrenal: { t: 1, n: 'Adrenal Sac', d: 'Kills grant 9% attack and move speed for 4 s, up to 4 (+2) times.' },
-  spare: { t: 1, n: 'Twin Magazine', d: 'Your Q holds 1 (+1) more charge and recharges 15% faster.' },
+  spare: { t: 1, n: 'Twin Magazine', d: 'Your right-click skill holds 1 (+1) more charge and recharges 15% faster.' },
   roe: {
     t: 1,
     n: 'Frost Roe',

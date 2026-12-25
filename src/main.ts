@@ -1,6 +1,5 @@
 // Input, menus, HUD, records and the frame loop.
 import type { ClassDef, ClassId, Enemy, GameEvent, Input, ItemId, ModId, SkillInput, Thing } from './types';
-import { Moba } from './moba';
 import { NAMES } from './kits';
 import { BROOD_MAX } from './divers';
 import { Renderer, type Sheet } from './render';
@@ -193,10 +192,14 @@ function makeIcons() {
 }
 
 // ---------- title and diver select ----------
-const HOT = ['Q', 'W', 'E', 'R'],
-  keyOf = (c: ClassId, i: number) => (i ? HOT[CLASSES[c].keys.indexOf(i)] : 'Attack'),
+/** A little mouse with one button lit. */
+const mouseIcon = (right: boolean) =>
+    `<svg class="mb" viewBox="0 0 9 11" role="img" aria-label="${right ? 'Right' : 'Left'}-click"><path fill="currentColor" d="M2 0h5v1h1v1h1v7H8v1H7v1H2v-1H1V9H0V2h1V1h1zM2 1v1H1v3h7V2H7V1zM1 6v3h1v1h5V9h1V6z" fill-rule="evenodd"/><path fill="currentColor" d="${right ? 'M5 1h2v1h1v3H5z' : 'M2 1h2v4H1V2h1z'}"/></svg>`,
+  /** What fires each place in a diver's keys: main skill, second, dash (or guard), ultimate. */
+  SLOT_CODE = [['M2'], ['KeyE'], ['Space', 'ShiftLeft', 'ShiftRight'], ['KeyQ']],
+  SLOT_NAME = [mouseIcon(true), 'E', 'Space', 'Q'],
+  keyOf = (c: ClassId, i: number) => (i ? SLOT_NAME[CLASSES[c].keys.indexOf(i)] : mouseIcon(false)),
   order = (c: ClassId) => [0, ...CLASSES[c].keys],
-  moba = new Moba(),
   TABS = ['Overview', 'Skills', 'Records'];
 let tab = 1,
   since = 9;
@@ -412,10 +415,11 @@ function start() {
   document.body.classList.add('playing');
   state = 'play';
   for (const k in keys) keys[k] = false;
-  moba.reset();
-  I.foe = null;
   buildSkills();
-  toast('Right-click to move. You attack on your own.<br>Q W E R for skills, F to open things, D for sonar.', 7000);
+  toast(
+    `<div>WASD to move. Hold ${mouseIcon(false)} to attack.<br>Skills: ${mouseIcon(true)}, E, Space or Shift to dash or guard, Q for your ultimate.<br>F opens things, R is sonar.</div>`,
+    9000,
+  );
   drawItems();
   cv.focus();
   pauseAudio(false);
@@ -529,8 +533,7 @@ function hud(dt: number) {
       act =
         (i === 4 && (p.heave > 0 || p.frenzy > 0 || (p.cross && p.cross.t > 0) || p.echo)) ||
         (i === 3 && (p.pool || p.evis || p.cull)) ||
-        (i === 2 &&
-          (p.dash || p.mist > 0 || p.brace > 0 || p.huddle > 0 || p.veil > 0)) ||
+        (i === 2 && (p.dash || p.mist > 0 || p.brace > 0 || p.huddle > 0 || p.veil > 0)) ||
         (i === 1 && (p.weapon || p.parry > 0));
     const cd = i ? S.cdOf(i) : 1,
       f = i && p.ch[i] < p.maxCh[i] && !(i === 1 && p.weapon) ? Math.ceil((p.cd[i] / cd) * 20) * 5 : 0;
@@ -614,7 +617,7 @@ function hud(dt: number) {
   const seen = S.things[0].seen;
   let o: [string, string];
   if (B.state === 'idle')
-    o = seen ? ['Wake the beacon when ready', 'Marked on the map'] : ['Find the beacon', 'Press D for sonar'];
+    o = seen ? ['Wake the beacon when ready', 'Marked on the map'] : ['Find the beacon', 'Press R for sonar'];
   else if (B.state === 'charging') {
     const al = !B.bosses || B.bosses.some(e => !e.dead);
     o = S.arena
@@ -854,11 +857,14 @@ const crewHtml = () => {
 const f1 = (v: number) => String(Math.round(v * 10) / 10),
   drawKeys = () => {
     $('kfoot').innerHTML = [
-      ['Right-click', 'Move or attack'],
-      ['Left-click', 'Aim attacks by hand'],
-      ['S', 'Stop'],
+      ['WASD', 'Move'],
+      [mouseIcon(false), 'Attack'],
+      [mouseIcon(true), 'Main skill'],
+      ['E', 'Second skill'],
+      ['Space', 'or <kbd>Shift</kbd> Dash or guard'],
+      ['Q', 'Ultimate'],
       ['F', 'Use'],
-      ['D', 'Sonar'],
+      ['R', 'Sonar'],
       ['Esc', 'Close'],
     ]
       .map(k => `<span><kbd>${k[0]}</kbd> ${k[1]}</span>`)
@@ -882,7 +888,7 @@ function drawPause() {
             (k[2] || [])
               .map(q => `<span>${q[0]} <b>${Math.round(q[1] * s.dmg).toLocaleString('en-US')}</b></span>`)
               .join('') + (i && p.maxCh[i] > 1 ? `<span>Charges <b>${p.maxCh[i]}</b></span>` : '');
-        return `<div class="ab"><div class="bx">${icon(p.cls + i, 48)}</div><div><header><kbd>${keyOf(p.cls, i)}</kbd><b>${k[0]}</b><em>${i ? f1(S.cdOf(i)) + ' s cooldown' : 'Automatic'}</em></header><p>${mark(k[1])}</p>${chips ? `<div class="chips">${chips}</div>` : ''}</div></div>`;
+        return `<div class="ab"><div class="bx">${icon(p.cls + i, 48)}</div><div><header><kbd>${keyOf(p.cls, i)}</kbd><b>${k[0]}</b><em>${i ? f1(S.cdOf(i)) + ' s cooldown' : 'Hold to attack'}</em></header><p>${mark(k[1])}</p>${chips ? `<div class="chips">${chips}</div>` : ''}</div></div>`;
       })
       .join('');
   $('pstats').innerHTML = [
@@ -1008,39 +1014,16 @@ const press = (k: Press) => {
   buf[k] = 0.24;
   I[k] = true;
 };
-const mobaKey = (c: string) => {
-  switch (c) {
-    case 'KeyQ':
-    case 'KeyW':
-    case 'KeyE':
-    case 'KeyR':
-      press(NAMES[S.me.c.keys['QWER'.indexOf(c[3])]]);
-      break;
-    case 'KeyF':
-      press('use');
-      break;
-    case 'KeyD':
-      I.sonar = true;
-      break;
-    case 'KeyS':
-      moba.stop();
-      break;
-  }
+// A key or mouse button going down, by its code. M0 is the left button and M2 the right.
+const down = (c: string) => {
+  keys[c] = true;
+  const slot = SLOT_CODE.findIndex(L => L.includes(c));
+  if (slot >= 0) press(NAMES[S.me.c.keys[slot]]);
+  else if (c === 'KeyF') press('use');
+  else if (c === 'KeyR') I.sonar = true;
 };
-const orderMove = (held: boolean) => {
-  const w = R.screenToWorld(mouse.x, mouse.y),
-    k = held ? null : moba.order(S, w.x, w.z, false);
-  if (k === 'foe' && moba.foe) V.clicked(moba.foe.x, moba.foe.z, true);
-  else {
-    const z = w.z - 0.56;
-    moba.order(S, w.x, z, true);
-    if (!held && moba.goal) V.clicked(moba.goal.x, moba.goal.z);
-  }
-};
-const rightDown = () => {
-  keys.M2 = true;
-  if (!S.me.dead) orderMove(false);
-};
+const axis = (neg: string, neg2: string, pos: string, pos2: string) =>
+  +!!(keys[pos] || keys[pos2]) - +!!(keys[neg] || keys[neg2]);
 window.addEventListener('keydown', e => {
   if (state === 'select') {
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
@@ -1058,10 +1041,13 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (state !== 'play') return;
-  if (/^(Key|Arrow|Space|Shift|Digit)/.test(e.code) && !e.ctrlKey && !e.metaKey) e.preventDefault();
-  if (e.repeat) return;
-  keys[e.code] = true;
-  mobaKey(e.code);
+  if (e.ctrlKey || e.metaKey || e.altKey) {
+    // A browser shortcut, not a move. macOS never reports keys let go while Cmd is down, so let go of them all here.
+    for (const k in keys) if (k !== 'M0' && k !== 'M2') keys[k] = false;
+    return;
+  }
+  if (/^(Key|Arrow|Space|Shift|Digit)/.test(e.code)) e.preventDefault();
+  if (!e.repeat) down(e.code);
 });
 window.addEventListener('keyup', e => {
   keys[e.code] = false;
@@ -1074,20 +1060,14 @@ window.addEventListener('pointermove', e => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
 });
-cv.addEventListener('pointerdown', e => {
+// Mouse events, not pointer events: those stay silent when a second button goes down while the first is held.
+window.addEventListener('mousedown', e => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   if (state !== 'play') return;
   cv.focus();
-  if (e.button === 0) keys.M0 = true;
-  if (e.button === 2) rightDown();
-});
-window.addEventListener('pointerup', e => {
-  if (e.button === 0) keys.M0 = false;
-});
-window.addEventListener('mousedown', e => {
-  if (state === 'play' && e.button === 2 && !keys.M2) rightDown();
-  if (state === 'play' && e.button === 0) keys.M0 = true;
+  if (e.button === 0) down('M0');
+  if (e.button === 2) down('M2');
 });
 window.addEventListener('mouseup', e => {
   if (e.button === 0) keys.M0 = false;
@@ -1140,25 +1120,14 @@ function tick(dt: number) {
     );
   }
   if (state === 'play') {
-    const w = R.screenToWorld(mouse.x, mouse.y),
-      c = S.me.ch,
-      by = !!keys.M0;
+    const w = R.screenToWorld(mouse.x, mouse.y);
     I.show = true;
-    moba.held = !!keys.M2;
-    if (keys.M2) orderMove(true);
-    I.altHold = !!keys['Key' + HOT[S.me.c.keys.indexOf(1)]];
-    moba.drive(
-      S,
-      I,
-      w,
-      by ||
-        (I.altHold && !!S.me.gaff) ||
-        (!!buf.alt && !!S.me.weapon) ||
-        [1, 2, 3, 4].some(k => buf[NAMES[k]] && c[k] > 0),
-      by,
-      dt,
-    );
-    I.foe = moba.foe;
+    I.mx = axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight');
+    I.mz = axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown');
+    I.ax = w.x;
+    I.az = w.z;
+    I.fire = !!keys.M0;
+    I.altHold = SLOT_CODE[S.me.c.keys.indexOf(1)].some(k => keys[k]);
     S.me.hover = w;
     let sd = dt;
     if (V.stop > 0) {
@@ -1189,7 +1158,7 @@ function tick(dt: number) {
   V.frame(
     S,
     state === 'play' ? (V.stop > 0 ? dt * 0.06 : dt) : state === 'pause' ? 1e-5 : dt,
-    !globalThis.__auto ? { ax: at.x, az: at.z, show: I.show, foe: I.foe } : I,
+    !globalThis.__auto ? { ax: at.x, az: at.z, show: I.show } : I,
   );
 }
 // Nothing to see: only keeps props off a spot on the menu's stage.

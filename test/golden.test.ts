@@ -3,12 +3,12 @@
 import { expect, test } from 'bun:test';
 import * as data from '../src/data';
 import * as map from '../src/map';
-import * as moba from '../src/moba';
 import * as sim from '../src/sim';
 import golden from './golden.json';
+import * as pilot from './pilot';
 import { endings, trace } from './trace';
 
-const G = { ...sim, ...moba, ...map, ...data };
+const G = { ...sim, ...pilot, ...map, ...data };
 
 for (const [key, want] of Object.entries(golden)) {
   if (key === 'endings') continue;

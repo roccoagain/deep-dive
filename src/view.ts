@@ -233,7 +233,6 @@ export interface Aim {
   ax: number;
   az: number;
   show?: boolean;
-  foe?: Enemy | null;
 }
 export interface MenuOpts {
   mode: 'title' | 'pick';
@@ -2281,25 +2280,6 @@ export class View {
     for (const k in this.pb) this.pb[k].flush();
   }
 
-  // Where you clicked, and who you are attacking (MOBA controls).
-  clicked(x: number, z: number, foe?: boolean) {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * 6.283;
-      this.part(x + Math.sin(a) * 0.95, 0.15, z + Math.cos(a) * 0.95, {
-        vx: -Math.sin(a) * 2.6,
-        vz: -Math.cos(a) * 2.6,
-        vy: 0,
-        g: 0,
-        d: 0,
-        c: foe ? C.red : C.lime,
-        s: 4,
-        s2: 1,
-        k: 1,
-        life: 0.32,
-        add: 1,
-      });
-    }
-  }
   frame(S: Sim, dt: number, aim: Aim) {
     setView(16, 55);
     this.t += dt;
@@ -2339,8 +2319,6 @@ export class View {
     );
     L.uAim.value.set(Math.sin(p.aim), Math.cos(p.aim), 1, 0);
     L.uPress.value = 0.5 + press * 0.9;
-    if (aim.foe && !aim.foe.dead && !p.dead)
-      r.ground.put(aim.foe.x, 0.08, aim.foe.z, 0, aim.foe.r * 2 + 1.1, aim.foe.r * 2 + 1.1, 0, 10, ...C.red, 0.9);
     if (!p.dead && aim.show) {
       r.parts.put(aim.ax, 0.8, aim.az, 9, 0, 6, 0, 1, 0.03, 0.05, 0.1, 1);
       r.parts.put(aim.ax, 0.8, aim.az, 7, 0, 6, 0, 1, 1, 1, 0.8, 1);
