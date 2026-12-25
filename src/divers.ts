@@ -183,12 +183,14 @@ function stab(S: Sim, p: Player) {
   const a = { x: p.x, z: p.z },
     b = { x: p.x + Math.sin(p.aim) * STAB_LONG, z: p.z + Math.cos(p.aim) * STAB_LONG };
   p.pose[0] = 1.6;
-  S.emit('gaff', { x: p.x, z: p.z, a, b });
+  let n = 0;
   onLine(S, a, b, STAB_WIDE, e => {
     const back = behind(S, p, e);
+    n++;
     e.chill = Math.max(e.chill, 2);
     S.hit(e, p.s.dmg * 2.8 * (back ? BACK : 1), { proc: 1, dir: p.aim, kb: 2, kind: back ? 'back' : undefined });
   });
+  S.emit('gaff', { x: p.x, z: p.z, a, b, n });
 }
 function stepHook(S: Sim, p: Player, dt: number) {
   const h = p.hook;

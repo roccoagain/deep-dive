@@ -177,7 +177,7 @@ ${PROJ}
 in vec3 position, normal;
 in vec4 aMat, aWalk, aPose;
 in vec3 aPiv, aAxis;
-in vec4 iPos, iScl, iPose, iLook;
+in vec4 iPos, iScl, iPose, iLook, iLean;
 uniform float uSnap, uAnim;
 uniform vec3 uPush;
 flat out vec4 vMat;
@@ -197,12 +197,14 @@ void main() {
     n = rotA(n, aAxis, a);
   }
   p.yz += aPose.zw * iPose.x;
-  if (aMat.z > 2.5 ? iPose.z < 1.5 : aMat.z > 1.5 ? abs(iPose.z - 1.) > .5 : (aMat.z > .5 && iPose.z > .5)) p = vec3(0., -50., 0.);
+  if (aMat.z > 2.5 ? abs(iPose.z - aMat.z + 1.) > .5 : aMat.z > 1.5 ? abs(iPose.z - 1.) > .5 : (aMat.z > .5 && iPose.z > .5)) p = vec3(0., -50., 0.);
   p *= iScl.x;
   ${tumble}
   float r = iPos.w, c = cos(r), s = sin(r);
   p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
   n = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
+  p.xz += iLean.xy * max(0., p.y);
+  p *= vec3(1. + iLean.z * .5, 1. - iLean.z, 1. + iLean.z * .5);
   if (aMat.w > 0.) {
     float h = max(0., p.y);
     p.x += aMat.w * h * h * .07 * sin(uAnim * 1.4 + iPos.x * .7 + h * .7);
@@ -914,20 +916,24 @@ export interface CopyOpts {
   id?: number;
   /** How far it is still in the ground, 0 to 1. */
   rise?: number;
+  /** Lean, in world x and z for each unit of height, and squash (above 0 is shorter and wider). */
+  lx?: number;
+  lz?: number;
+  squash?: number;
 }
 // Many copies of one rigged model in one draw.
 export class Batch {
   max: number;
   n = 0;
   g = new T.InstancedBufferGeometry();
-  a: Lanes<'iPos' | 'iScl' | 'iPose' | 'iLook'>;
+  a: Lanes<'iPos' | 'iScl' | 'iPose' | 'iLook' | 'iLean'>;
   mesh: T.Mesh;
   through = false;
   constructor(geo: T.BufferGeometry, max: number, mat: T.Material) {
     this.max = max;
     const g = this.g;
     for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]!);
-    this.a = lanes(g, max, ['iPos', 'iScl', 'iPose', 'iLook']);
+    this.a = lanes(g, max, ['iPos', 'iScl', 'iPose', 'iLook', 'iLean']);
     g.instanceCount = 0;
     this.mesh = new T.Mesh(g, mat);
     this.mesh.frustumCulled = false;
@@ -941,7 +947,8 @@ export class Batch {
       A = this.a.iPos.array,
       B = this.a.iScl.array,
       C = this.a.iPose.array,
-      D = this.a.iLook.array;
+      D = this.a.iLook.array,
+      E = this.a.iLean.array;
     A[k] = x;
     A[k + 1] = y;
     A[k + 2] = z;
@@ -958,6 +965,9 @@ export class Batch {
     D[k + 1] = o.ramp ?? -1;
     D[k + 2] = o.id ?? 0;
     D[k + 3] = o.rise || 0;
+    E[k] = o.lx || 0;
+    E[k + 1] = o.lz || 0;
+    E[k + 2] = o.squash || 0;
   }
   flush() {
     this.g.instanceCount = this.n;
@@ -1203,6 +1213,8 @@ export class Renderer {
   lights: [x: number, y: number, z: number, r: number, c: RGB, i: number][];
   cam: Pt;
   shake: number;
+  /** A shove of the camera along a blow, in world units. It springs back by itself. */
+  kick: Pt = { x: 0, z: 0 };
   gasV: number;
   gasClean = false;
   land: T.Mesh | null;
@@ -1485,6 +1497,11 @@ export class Renderer {
       sy = Math.round((Math.random() * 2 - 1) * m) / PPU;
       this.shake = Math.max(0, this.shake - dt * 22);
     }
+    sx += this.kick.x;
+    sy -= this.kick.z * S55;
+    const back = Math.exp(-16 * dt);
+    this.kick.x *= back;
+    this.kick.z *= back;
     const vx = this.cam.x + sx,
       vy = -this.cam.z * S55 + sy,
       qx = Math.floor(vx * PPU),

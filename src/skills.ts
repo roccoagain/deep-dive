@@ -6,6 +6,7 @@ import { H } from './map';
 import { angDiff, TAU } from './sim';
 import { DIVERS, type SkillSet } from './divers';
 import { segDist } from './kits';
+import { HEAVY_HIT, HEAVY_T, SLAM_HIT, SLAM_T } from './swing';
 const fwd = (p: Pt, a: number, d: number) => ({ x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d });
 const cone = (S: Sim, p: Player, r: number, arc: number, a = p.aim) =>
   S.enemies.filter(
@@ -383,12 +384,12 @@ export const SKILLS: Record<ClassId, SkillSet> = {
           p.combo = (c + 1) % 3;
           p.comboT = 1.3;
           if (c < 2) {
-            p.swingT = 0.44;
+            p.swingT = HEAVY_T;
             p.swingDir = c ? -1 : 1;
             p.pose[c] = 1;
             S.emit('swing', { x: p.x, z: p.z, a: p.aim, dir: p.swingDir });
             p.queued = {
-              at: 0.3,
+              at: HEAVY_T - HEAVY_HIT,
               fn: () => {
                 const L = uniq(cone(S, p, 3.5, 2.5));
                 for (const e of L) {
@@ -396,7 +397,7 @@ export const SKILLS: Record<ClassId, SkillSet> = {
                   S.heal(p.maxHp * 0.008 + 1, true);
                 }
                 if (L.length) {
-                  S.emit('thud', { n: L.length });
+                  S.emit('thud', { n: L.length, a: p.aim });
                   p.cd[2] -= 0.5;
                 }
                 S.gas.push(p.x, p.z, 3.5, Math.sin(p.aim) * 5, Math.cos(p.aim) * 5);
@@ -405,16 +406,16 @@ export const SKILLS: Record<ClassId, SkillSet> = {
           } else {
             const hv = p.heave > 0 ? 1.35 : 1;
             p.heave = 0;
-            p.swingT = 0.7;
+            p.swingT = SLAM_T;
             p.pose[2] = 1;
             S.emit('windup', { x: p.x, z: p.z });
             p.queued = {
-              at: 0.46,
+              at: SLAM_T - SLAM_HIT,
               fn: () => {
                 const q = fwd(p, p.aim, 2.3),
                   n = S.blast(q.x, q.z, 2.9, s.dmg * 4.8 * hv, { proc: 1.5, stun: hv > 1 ? 1 : 0.7, quiet: 1 });
                 S.heal(n * (p.maxHp * 0.013 + 1.5), true);
-                S.emit('slam', { x: q.x, z: q.z, r: 2.9 });
+                S.emit('slam', { x: q.x, z: q.z, r: 2.9, n });
                 const o = p.pool;
                 if (o && o.t < 3.4 && Math.hypot(q.x - o.x, q.z - o.z) < 5.5) {
                   o.t = 3.5;

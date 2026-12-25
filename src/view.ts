@@ -17,6 +17,7 @@ import type {
 import { H } from './map';
 import { MODELS, ITEM_MODELS, EN_RAMP, RI, build, type ModelId, type RampId } from './models';
 import { rgb, glyph, PPU, setView, type Batch, type CopyOpts, type Renderer } from './render';
+import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
 import { ITEMS, TIERS, ELITES } from './data';
 import { CULL_REACH, prey } from './divers';
@@ -246,6 +247,12 @@ export class View {
   b: Record<string, Batch> = {};
   /** The last footfall drawn for each heavy walker. */
   steps = new WeakMap<Player, number>();
+  /** How each diver last held a weapon, so a swing settles instead of snapping back. stab: seconds since Mako's stab. */
+  held = new WeakMap<Player, { pa: number; pb: number; pitch: number; stab: number }>();
+  /** How a struck enemy rocks: seconds since the hit, and which way it was shoved. */
+  rock = new WeakMap<Enemy, { t: number; x: number; z: number; was: number }>();
+  /** Counts drawn frames, for what must keep moving during hit stop. */
+  fr = 0;
   /** How long since each Anchor last used the anchor. */
   rest = new WeakMap<Player, number>();
   pb: Record<string, Batch> = {};
@@ -438,6 +445,20 @@ export class View {
     if (this.al) return;
     this.r.shake = Math.min(9, Math.max(this.r.shake, v));
   }
+  stabbed(p: Player) {
+    const h = this.held.get(p);
+    if (h) h.stab = 0;
+  }
+  /** Hit stop, for your own blows only. */
+  hold(t: number) {
+    if (!this.al) this.stop = Math.max(this.stop, t);
+  }
+  /** Shove the camera along a blow. */
+  kick(a: number, v: number) {
+    if (this.al) return;
+    this.r.kick.x = Math.sin(a) * v;
+    this.r.kick.z = Math.cos(a) * v;
+  }
   quake(x: number, z: number, v: number) {
     const d = Math.hypot(x - this.r.cam.x, z - this.r.cam.z);
     if (d < 16) this.shake(v * (1 - d / 20));
@@ -617,10 +638,15 @@ export class View {
               ];
             this.arcs.push({ seg, c: C.pink, life: 0.12, t: 0, w: 4 }, { seg, c: C.white, life: 0.08, t: 0, w: 2 });
           }
-          if (e.n) this.shake(0.8);
+          if (e.n) {
+            this.hold(0.018);
+            this.kick(e.a, 0.05);
+          }
           break;
         case 'gaff': {
-          const A: Vec3 = [e.a.x, 1, e.a.z],
+          for (const q of S.team) if (q.cls === 'mako' && Math.hypot(q.x - e.x, q.z - e.z) < 0.6) this.stabbed(q);
+          const l0 = Math.hypot(e.b.x - e.a.x, e.b.z - e.a.z) || 1,
+            A: Vec3 = [e.a.x + ((e.b.x - e.a.x) / l0) * 1.3, 1, e.a.z + ((e.b.z - e.a.z) / l0) * 1.3],
             B2: Vec3 = [e.b.x, 1, e.b.z];
           this.arcs.push(
             { seg: [[A, B2]], c: C.white, life: 0.18, t: 0, w: 8 },
@@ -634,7 +660,7 @@ export class View {
             this.arcs.push({
               seg: [
                 [
-                  [A[0] + X + Z * s * 0.6, 1, A[2] + Z - X * s * 0.6],
+                  [A[0] + Z * s * 0.6, 1, A[2] - X * s * 0.6],
                   [B2[0] - X * 0.6 + Z * s, 1, B2[2] - Z * 0.6 - X * s],
                 ],
               ],
@@ -644,7 +670,11 @@ export class View {
               w: 3,
             });
           this.burst(e.b.x, 1, e.b.z, 14, { v: 6, u: 3, life: 0.25, cs: [C.white, C.red], add: 1, s: 3 });
-          this.shake(2);
+          this.kick(Math.atan2(X, Z), e.n ? 0.28 : 0.12);
+          if (e.n) {
+            this.hold(0.05 + 0.008 * Math.min(4, e.n));
+            this.shake(2.5);
+          }
           break;
         }
         case 'throwhook':
@@ -797,11 +827,13 @@ export class View {
           break;
         case 'cut':
           if (e.end) {
-            this.g(4, e.x, e.z, 8.6, C.white, 0.2, { rot: e.a, y: 0.95, dir: e.dir });
-            if (e.n) this.shake(2.4);
+            this.g(4, e.x, e.z, 8.6, C.white, 0.2, { rot: e.a, y: 0.95, dir: -e.dir });
+            if (e.n) this.shake(2.6);
           }
-          this.g(4, e.x, e.z, e.end ? 8 : 7, C.lav, 0.17, { rot: e.a, y: 1, dir: e.dir });
-          if (e.n) this.shake(1.2);
+          if (e.n) {
+            this.hold(e.end ? 0.07 : 0.03);
+            this.kick(e.a, e.end ? 0.26 : 0.1);
+          }
           break;
         case 'slice': {
           const A: Vec3 = [e.a.x, 0.9, e.a.z],
@@ -844,9 +876,6 @@ export class View {
           this.flash(e.x, 1, e.z, 10, C.violet, 1.5, 0.4);
           this.shake(4);
           break;
-        case 'swing':
-          this.g(4, e.x, e.z, 7.6, C.ice, 0.24, { rot: e.a, y: 1, dir: e.dir });
-          break;
         case 'punch':
           this.g(4, e.x + Math.cos(e.a) * 0.2 * e.side, e.z - Math.sin(e.a) * 0.2 * e.side, 4.7, C.gold, 0.11, {
             rot: e.a,
@@ -855,8 +884,9 @@ export class View {
           });
           break;
         case 'thud':
-          this.shake(1.5 + Math.min(3, e.n * 0.6));
-          this.stop = Math.max(this.stop, 0.035);
+          this.shake(2 + Math.min(3, e.n * 0.6));
+          this.hold(0.06 + 0.008 * Math.min(4, e.n));
+          this.kick(e.a, 0.26);
           break;
         case 'slam': {
           const c = e.foe ? C.red : C.cyan;
@@ -877,7 +907,7 @@ export class View {
           });
           this.debris(e.x, 0.2, e.z, 5 + e.r, this.rockRamp(S), 0.7, 5);
           this.quake(e.x, e.z, e.big ? 8 : 4.5);
-          if (!e.foe) this.stop = Math.max(this.stop, 0.05);
+          if (!e.foe) this.hold(e.n ? 0.12 : 0.05);
           this.flash(e.x, 1, e.z, e.r * 2.2, c, 0.8, 0.15);
           break;
         }
@@ -1170,7 +1200,7 @@ export class View {
       }
     }
     this.al = false;
-    if (S.mates) this.stop = Math.min(this.stop, Math.max(stop0, 0.05));
+    if (S.mates) this.stop = Math.min(this.stop, Math.max(stop0, 0.09));
     S.events.length = 0;
   }
   rockRamp(S: Sim) {
@@ -1551,7 +1581,17 @@ export class View {
       flash: p.flash > 0.08 ? 1 : 0,
       acc: RI.steel,
     };
-    let y = 0;
+    let y = 0,
+      // of the body: turned with the swing, thrown back or forward, and a step into it
+      twist = 0,
+      lean = 0,
+      reachOut = 0,
+      H1 = this.held.get(p);
+    if (!H1) this.held.set(p, (H1 = { pa: 0, pb: 0, pitch: 0, stab: 9 }));
+    // the trail, drawn from where the weapon is
+    const sweep = (u: number, dir: number, size: number, c: RGB) => {
+      if (u > 0 && u < 1.5) r.ground.put(p.x, 1, p.z, p.aim, size, size, u / 1.5, 4, c[0], c[1], c[2], -dir);
+    };
     if (p.mist > 0) {
       return;
     }
@@ -1569,26 +1609,55 @@ export class View {
       else if (p.queued || st > 0) {
         const c = (p.combo + 2) % 3;
         if (c < 2) {
-          const u = 1 - st / 0.44,
-            w = u < 0.32 ? -u / 0.32 : -1 + 2 * Math.min(1, (u - 0.32) / 0.3);
-          o.pa = (c === 0 ? 1 : -1) * w * -1.05 * (u > 0.75 ? (1 - u) * 4 : 1);
+          const q = heavy(1 - st / HEAVY_T),
+            side = c === 0 ? 1 : -1;
+          o.pa = side * q.w * 0.78;
+          twist = side * q.w * 0.42;
+          lean = q.lean;
+          sweep(q.trail, side, 7.8, C.ice);
         } else {
-          const u = 1 - st / 0.7;
-          o.pa = u < 0.4 ? (u / 0.4) * 4.19 : 0;
-          y = u < 0.4 ? Math.sin((u / 0.4) * Math.PI) * 1.3 : 0;
+          const q = slam(1 - st / SLAM_T);
+          o.hide = 3;
+          o.pb = q.pitch;
+          lean = q.lean * 1.5;
+          y = q.hop * 0.75;
+          if (q.falling) {
+            // the anchor's head, from where it was a frame ago
+            const X = Math.sin(p.rot),
+              Z = Math.cos(p.rot),
+              tip = (a: number): Vec3 => [
+                p.x + X * (0.35 + 2.5 * Math.cos(a)),
+                Math.max(0.1, y + 1.15 + 2.5 * Math.sin(a)),
+                p.z + Z * (0.35 + 2.5 * Math.cos(a)),
+              ],
+              seg: [Vec3, Vec3][] = [],
+              from = Math.min(2.2, H1.pitch);
+            for (let i = 0; i < 4; i++)
+              seg.push([tip(from + ((q.pitch - from) * i) / 4), tip(from + ((q.pitch - from) * (i + 1)) / 4)]);
+            if (from > q.pitch) this.arcs.push({ seg, c: C.ice, life: 0.13, t: 0, w: 7 });
+          }
+          H1.pitch = q.pitch;
         }
-      }
+      } else o.pa = o.hide === 2 ? H1.pa : 0;
       if (p.pool) o.pa = (this.t * 9) % 4.19;
     } else if (p.cls === 'marlin') {
-      const u = 1 - Math.max(0, p.swingT) / 0.27;
+      const on = p.swingT > 0,
+        end = p.combo === 0,
+        q = quick(1 - Math.max(0, p.swingT) / (end ? 0.34 : 0.25)),
+        side = p.swingDir || 1;
+      if (on) sweep(q.trail, side, end ? 8.2 : 7, C.lav);
       o.pa =
         p.parry > 0
           ? 0.5
           : p.dash
             ? -0.2
-            : p.swingT > 0
-              ? (p.swingDir || 1) * (0.95 - 1.9 * Math.min(1, u * 2)) * (u > 0.6 ? (1 - u) * 2.5 : 1)
-              : -0.12;
+            : on
+              ? side * q.w * (end ? 0.95 : 0.8)
+              : H1.pa + (-0.12 - H1.pa) * (1 - Math.exp(-11 * dt));
+      if (on && !p.dash && !(p.parry > 0)) {
+        twist = side * q.w * (end ? 0.6 : 0.35);
+        lean = q.lean * (end ? 1 : 0.6);
+      }
       this.ghosts(p, o, dt);
       if (p.evis) {
         r.light(p.x, 1.5, p.z, 9, C.violet, 0.7);
@@ -1596,7 +1665,25 @@ export class View {
       }
     } else {
       o.pa = p.gaff ? 0.8 + 0.05 * Math.sin(this.t * 40) : p.pose[0];
-      o.pb = p.pose[1] * (p.cls === 'mako' ? 1.5 : 1);
+      o.pb = p.pose[1];
+      if (p.cls === 'mako') {
+        // the knife goes back and forth, each cut starting where the last one ended
+        if (p.swingT > 0) {
+          const q = quick(1 - p.swingT / 0.22),
+            side = p.side ? 1 : -1;
+          o.pb = side * q.w * 0.75;
+          twist = side * q.w * 0.22;
+          lean = q.lean * 0.4;
+        } else o.pb = H1.pb * Math.exp(-11 * dt);
+        H1.stab += dt;
+        if (H1.stab < 0.3 && !p.gaff) {
+          // driven straight out with the whole body behind it, then drawn back
+          const k = 1 - (H1.stab / 0.3) ** 2;
+          o.pa = -0.08 * k;
+          lean = 1.5 * k;
+          reachOut = 0.5 * k;
+        } else if (p.gaff) lean = -0.8 * Math.min(1, p.gaff.t * 8);
+      }
     }
     if (p.dash && p.cls !== 'marlin') {
       this.part(p.x, 0.9, p.z, { c: C.cyan, s: 9, s2: 3, sh: 1, life: 0.22, a: 0.5 });
@@ -1625,7 +1712,21 @@ export class View {
       }
     }
     this.gear(S, p, dt);
-    this.B(p.cls, 40).add(p.x, y, p.z, q32(p.cls === 'marlin' && p.parry > 0 ? this.t * 30 : p.rot), o);
+    H1.pa = o.pa || 0;
+    H1.pb = o.pb || 0;
+    const fx = Math.sin(p.rot),
+      fz = Math.cos(p.rot),
+      step = lean * 0.2 + reachOut;
+    o.lx = fx * lean * 0.17;
+    o.lz = fz * lean * 0.17;
+    o.squash = Math.abs(lean) * 0.05;
+    this.B(p.cls, 40).add(
+      p.x + fx * step,
+      y,
+      p.z + fz * step,
+      q32(p.cls === 'marlin' && p.parry > 0 ? this.t * 30 : p.rot + twist),
+      o,
+    );
     if (p.shield > 0) r.ground.put(p.x, 0.9, p.z, 0, 2.6, 2.6, 0, 10, 1, 0.85, 0.35, 1);
     if (S.n('lure')) {
       const x = p.x + Math.sin(p.lureA) * 1.6,
@@ -1882,7 +1983,24 @@ export class View {
       if (own.stun > 0) s *= 1 + 0.05 * Math.sin(this.t * 40);
       const y =
         (e.y || 0) + (e.def.fly && !e.part && e.type !== 'coil' ? Math.sin(this.t * 2.4 + e.seed * 9) * 0.12 : 0);
-      const o = {
+      // rocked back by the blow, shuddering while time is stopped
+      let R1 = this.rock.get(e);
+      if (!R1) this.rock.set(e, (R1 = { t: 9, x: 0, z: 0, was: 0 }));
+      if (e.flash > R1.was && !e.def.heavy) {
+        const l = Math.hypot(e.kx, e.kz),
+          d = Math.hypot(e.x - p.x, e.z - p.z) || 1;
+        // no knockback to go by: a tick of damage, which only gets a nudge
+        R1.x = l > 1.5 ? e.kx / l : ((e.x - p.x) / d) * 0.3;
+        R1.z = l > 1.5 ? e.kz / l : ((e.z - p.z) / d) * 0.3;
+        R1.t = 0;
+      } else R1.t += dt;
+      R1.was = e.flash;
+      const rk = R1.t < 0.35 ? Math.exp(-R1.t * 11) * Math.cos(R1.t * 17) : 0,
+        jit = this.stop > 0 && R1.t < 0.06 ? (this.fr % 4 < 2 ? 0.09 : -0.09) : 0;
+      const o: CopyOpts = {
+        lx: R1.x * rk * 0.34,
+        lz: R1.z * rk * 0.34,
+        squash: Math.hypot(R1.x, R1.z) * rk * 0.14,
         s,
         id: e.boss || e.part ? (el ? el[1] : 15) : el ? el[1] : 3,
         acc: RI[el ? el[0] : EN_RAMP[e.type]],
@@ -1904,7 +2022,7 @@ export class View {
               : 0,
         rise: (Math.max(0, e.spawnT) / 0.9) * (e.boss ? 1.4 : 1),
       };
-      this.B(e.type, e.type === 'coilseg' ? 80 : 44).add(e.x, y, e.z, q16(e.rot), o);
+      this.B(e.type, e.type === 'coilseg' ? 80 : 44).add(e.x + jit, y, e.z, q16(e.rot), o);
       if (S.me.cls === 'mako' && prey(e) && e.spawnT <= 0) {
         const h =
             (e.type === 'bathyarch' ? 6.6 : e.boss ? 4.6 : e.type === 'shellback' ? 4 : 3) * (e.boss ? 1 : s) +
@@ -2201,6 +2319,7 @@ export class View {
 
   frame(S: Sim, dt: number, aim: Aim) {
     setView(16, 55);
+    this.fr++;
     this.t += dt;
     const r = this.r,
       p = S.p,

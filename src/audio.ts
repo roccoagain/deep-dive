@@ -125,8 +125,7 @@ const boom = (v = 1) => {
 };
 type Sounds = { [K in EventType]?: (e: EventOf<K>) => unknown };
 const S: Sounds & { ui(): void } = {
-  shot: () =>
-    gate('fl', 0.05) && (tone(280, 520, 0.12, 0.12, 'triangle'), hiss(700, 1500, 0.1, 0.08)),
+  shot: () => gate('fl', 0.05) && (tone(280, 520, 0.12, 0.12, 'triangle'), hiss(700, 1500, 0.1, 0.08)),
   hit: e => {
     if (e.dot) return gate('dot', 0.12) && tone(r(700, 900), 500, 0.03, 0.02, 'triangle');
     if (e.crit) return gate('crit', 0.06) && (tone(1250, 620, 0.1, 0.1), hiss(4200, 1500, 0.06, 0.12));
@@ -153,12 +152,20 @@ const S: Sounds & { ui(): void } = {
     hiss(900, 400, 0.2, 0.16, 2);
   },
   dash: () => hiss(400, 2600, 0.2, 0.24, 1.4),
-  swing: () => hiss(300, 1100, 0.16, 0.24, 2),
+  swing: () => {
+    tone(90, 130, 0.1, 0.08, 'triangle');
+    hiss(240, 1300, 0.17, 0.32, 1.6, 'bandpass', { at: 0.09 });
+  },
   punch: () => gate('pu', 0.05) && hiss(700, 300, 0.06, 0.14, 2),
-  windup: () => tone(110, 260, 0.28, 0.12, 'triangle'),
+  windup: () => {
+    tone(110, 260, 0.2, 0.12, 'triangle');
+    hiss(260, 1500, 0.12, 0.26, 1.6, 'bandpass', { at: 0.17 });
+  },
   thud: e => {
-    tone(170, 60, 0.12, 0.3, 'sine');
-    hiss(900, 200, 0.07, 0.16);
+    const k = Math.min(1, 0.7 + e.n * 0.1);
+    tone(150, 38, 0.2, 0.42 * k, 'sine');
+    tone(420, 250, 0.09, 0.1 * k, 'triangle', { echo: 1 });
+    hiss(1500, 180, 0.1, 0.26 * k, 0.8, 'lowpass');
   },
   slam: e => {
     boom(e.big ? 1.1 : 0.75);
@@ -252,7 +259,10 @@ const S: Sounds & { ui(): void } = {
   refund: () => tone(700, 1200, 0.08, 0.07),
   cut: e => {
     hiss(1400, 4200, 0.09, 0.2, 2.2);
-    if (e.n) tone(r(900, 1100), 300, 0.06, 0.1, 'sawtooth');
+    if (e.n) {
+      tone(r(900, 1100), 300, 0.06, 0.1, 'sawtooth');
+      tone(e.end ? 200 : 240, 60, e.end ? 0.16 : 0.08, e.end ? 0.32 : 0.18, 'sine');
+    }
   },
   ripe: () => {
     tone(1760, 1760, 0.1, 0.07, 'triangle');

@@ -1148,7 +1148,7 @@ function tick(dt: number) {
     if (S.map !== mapObj) return;
   }
   const at = R.screenToWorld(mouse.x, mouse.y);
-  if (!opt.shake) R.shake = 0;
+  if (!opt.shake) R.shake = R.kick.x = R.kick.z = 0;
   V.frame(
     S,
     state === 'play' ? (V.stop > 0 ? dt * 0.06 : dt) : state === 'pause' ? 1e-5 : dt,

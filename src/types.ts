@@ -739,7 +739,8 @@ export interface EventMap {
   kill: Pt & { type: EnemyId; r: number; elite?: EliteId | null; boss?: boolean; scale?: number };
   leak: Pt;
   strike: { z: Zone };
-  slam: Pt & { r: number; foe?: Flag; big?: Flag };
+  /** n: how many it hit, when that is known. */
+  slam: Pt & { r: number; foe?: Flag; big?: Flag; n?: number };
   armslam: Pt & { rot: number; len: number };
   burst: Pt;
   dust: Pt;
@@ -770,7 +771,7 @@ export interface EventMap {
   refund: Pt;
   swing: Pt & { a: number; dir: number };
   punch: Pt & { a: number; side: number };
-  thud: { n: number };
+  thud: { n: number; a: number };
   throw: Pt;
   recall: Pt;
   catch: Pt;
@@ -799,7 +800,7 @@ export interface EventMap {
   pop: Pt;
   crash: Pt & { r: number; wall?: Flag };
   gut: Pt & { a: number; dir: number; n: number };
-  gaff: Pt & { a: Pt; b: Pt };
+  gaff: Pt & { a: Pt; b: Pt; n: number };
   throwhook: Pt;
   hooked: Pt;
   mark: Pt;
