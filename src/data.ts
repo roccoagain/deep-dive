@@ -44,7 +44,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   anchor: {
     traits: [1, 3, 4],
     passive: ['Old iron', 'Go 4 s without being hurt and you mend 5% health a second until something hits you.'],
-    look: ['#ff5a4a', '#5a8cff'],
+    look: ['#6f98ff', '#c3ccd6'],
     tips: [
       'Heave skips the wind-up of your combo. Use it right after a swing lands.',
       'Throw the anchor past enemies. The recall drags the small ones back into your swing.',
@@ -98,7 +98,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'Toxin',
       'Your gas slows and stacks toxin, up to 20. Each stack makes an enemy take 2% more damage from everyone. They leak gas when they die.',
     ],
-    look: ['#b9f04a', '#a472ff'],
+    look: ['#b4e84a', '#c3ccd6'],
     tips: [
       'Fight in corners and tunnels, where trapped gas gets thicker.',
       'Toxin makes everything hurt more, for the whole crew. Let them breathe before you hit hard.',
@@ -143,7 +143,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'Opening',
       'Finishers open what they hit for 4 s. Your next strike on it deals 220% more and takes 1 s off every cooldown.',
     ],
-    look: ['#b79bff', '#5fd0ff'],
+    look: ['#a98cff', '#c3ccd6'],
     tips: [
       'Third cut opens, next strike spends. Keep that rhythm and your cooldowns melt.',
       'The finisher throws a crescent, so you can open enemies you cannot reach yet.',
@@ -198,7 +198,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'Clutch',
       'A crab hatches every 4 s until you have 5. Your kills often hatch one, up to 8. After 8 bites a crab molts: it grows and bites 70% harder.',
     ],
-    look: ['#ff8fb0', '#4fd0b0'],
+    look: ['#ff94bd', '#c3ccd6'],
     tips: [
       'Crabs use your items, so anything that triggers on a hit works on every bite.',
       'Molted crabs pop for nearly twice as much. Let them eat first, then Pop.',
@@ -245,7 +245,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
   mako: {
     traits: [3, 3, 3],
     passive: ['Cold blood', 'Win back half of all damage taken after 1.5 s unhurt.'],
-    look: ['#ff4f6a', '#9fd0dc'],
+    look: ['#ff9c4a', '#c3ccd6'],
     tips: [
       'A red X means Cull will kill it. Teammates leave marked elites to you for 3 s, so line up two.',
       'If something else kills an elite first, a gold X stays for 2 s. Cull that spot and it still counts.',
@@ -433,10 +433,10 @@ export const ELITES: Record<EliteId, EliteDef> = {
 };
 
 export const TIERS = [
-  { name: 'Salvage', color: '#cfe3ea' },
-  { name: 'Relic', color: '#6be08a' },
-  { name: 'Leviathan', color: '#ff6b57' },
-  { name: 'Trophy', color: '#ffd24a' },
+  { name: 'Salvage', color: '#8fc4ee' },
+  { name: 'Relic', color: '#62e07a' },
+  { name: 'Leviathan', color: '#b884ff' },
+  { name: 'Trophy', color: '#ffc83a' },
 ];
 // tier 0..3. Text in () is what each extra copy adds.
 export const ITEMS: Record<ItemId, ItemDef> = {

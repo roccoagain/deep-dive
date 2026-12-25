@@ -85,6 +85,12 @@ const RAMP_DEF = {
   mauve: '#5e4a72',
   wax: '#d6c49a',
   slate: '#565d6c',
+  // the patch of color that tells each diver apart
+  suitA: '#6f98ff',
+  suitP: '#b4e84a',
+  suitM: '#a98cff',
+  suitB: '#ff94bd',
+  suitK: '#ff9c4a',
   accent: '#ffffff',
 };
 export type RampId = keyof typeof RAMP_DEF;
@@ -377,7 +383,7 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.07, 0.2],
         ],
         0.1,
-        'red',
+        'suitA',
         [0, 1.13, 0.42],
       ),
       // chain slung over one shoulder
@@ -387,7 +393,7 @@ export const MODELS: Record<ModelId, Model> = {
           rot: [i % 2 ? 0.9 : 0, i % 2 ? 0.6 : 0, 0.8],
         }),
       ),
-      P(cyl(0.38, 0.4, 0.14, 14), 'red', { at: [0, 0.73, 0], scl: [1, 1, 0.86] }),
+      P(cyl(0.38, 0.4, 0.14, 14), 'suitA', { at: [0, 0.73, 0], scl: [1, 1, 0.86] }),
       Q(
         [
           [-0.12, -0.09],
@@ -410,7 +416,7 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.13, -0.16],
         ],
         0.06,
-        'red',
+        'suitA',
         [0, 0.5, 0.33],
         { sway: 0.12 },
       ),
@@ -510,13 +516,13 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.28, -0.08],
         ],
         0.06,
-        'red',
+        'suitA',
         { at: [0, 1.9, 0], idle: [0.04, 0], ax: X, piv: [0, 1.85, 0] },
       ),
       // pauldrons: three stacked shells and barnacles
       ...mir(s => [
         ...[0, 1, 2].map(i =>
-          P(dome(0.33 - i * 0.035, 14, 6), i === 1 ? 'red' : 'steel', {
+          P(dome(0.33 - i * 0.035, 14, 6), i === 1 ? 'suitA' : 'steel', {
             at: [(0.5 + i * 0.045) * s, 1.37 - i * 0.1, 0],
             rot: [0, 0, -0.55 * s - i * 0.12 * s],
             scl: [1, 0.74, 1.02],
@@ -610,9 +616,9 @@ export const MODELS: Record<ModelId, Model> = {
       ]),
       // mantle: a jellyfish bell with a lit rim and tendrils
       P(dome(0.4, 18, 7), 'violet', { at: [0, 1.1, 0], scl: [1, 0.62, 0.95] }),
-      P(tor(0.385, 0.032, 20), 'lime', { at: [0, 1.11, 0], rot: TUBE, scl: [1, 0.95, 1], em: 0.9 }),
+      P(tor(0.385, 0.032, 20), 'suitP', { at: [0, 1.11, 0], rot: TUBE, scl: [1, 0.95, 1], em: 0.9 }),
       ...[0.6, 1.5, 2.4, 3.14, 3.9, 4.8, 5.7].map((a, i) =>
-        P(cone(0.032, 0.36 + (i % 3) * 0.08, 6), i % 2 ? 'lime' : 'violet', {
+        P(cone(0.032, 0.36 + (i % 3) * 0.08, 6), i % 2 ? 'suitP' : 'violet', {
           at: [Math.sin(a) * 0.37, 0.92 - (i % 3) * 0.03, Math.cos(a) * 0.35],
           rot: [PI, 0, 0],
           em: i % 2 ? 0.7 : 0,
@@ -644,11 +650,11 @@ export const MODELS: Record<ModelId, Model> = {
       ),
       P(cyl(0.43, 0.46, 0.035, 20), 'indigo', { at: [0, 1.66, -0.04], rot: [0.1, 0, 0.06] }),
       P(cyl(0.2, 0.25, 0.24, 14), 'indigo', { at: [0.0, 1.78, -0.06], rot: [-0.06, 0, 0.06] }),
-      P(cyl(0.252, 0.258, 0.06, 14), 'lime', { at: [0, 1.7, -0.05], rot: [0.0, 0, 0.06], em: 0.6 }),
+      P(cyl(0.252, 0.258, 0.06, 14), 'suitP', { at: [0, 1.7, -0.05], rot: [0.0, 0, 0.06], em: 0.6 }),
       P(cyl(0.19, 0.2, 0.03, 14), 'violet', { at: [-0.01, 1.9, -0.07], rot: [-0.06, 0, 0.06] }),
       ...mir(s => [
         P(cyl(0.088, 0.1, 0.08, 13), 'iron', { at: [0.115 * s, 1.5, 0.26], rot: [PI / 2, 0, -0.35 * s] }),
-        P(cyl(0.058, 0.058, 0.03, 13), 'lime', { at: [0.127 * s, 1.5, 0.31], rot: [PI / 2, 0, -0.35 * s], em: 1 }),
+        P(cyl(0.058, 0.058, 0.03, 13), 'suitP', { at: [0.127 * s, 1.5, 0.31], rot: [PI / 2, 0, -0.35 * s], em: 1 }),
         P(cyl(0.07, 0.07, 0.13, 10), 'copper', { at: [0.19 * s, 1.35, 0.22], rot: [1.2, 0, -0.9 * s] }),
       ]),
       // tanks
@@ -677,7 +683,7 @@ export const MODELS: Record<ModelId, Model> = {
       P(cone(0.13, 0.3, 10), 'violet', { at: [-0.38, 0.95, 0.28], rot: [-PI / 2 + 0.3, 0, 0], ...L1 }),
       P(cyl(0.055, 0.055, 0.2, 9), 'iron', { at: [-0.38, 0.92, 0.46], rot: TUBE, ...L1 }),
       P(cyl(0.12, 0.05, 0.14, 12), 'copper', { at: [-0.38, 0.92, 0.6], rot: TUBE, ...L1 }),
-      P(cyl(0.09, 0.09, 0.02, 12), 'lime', { at: [-0.38, 0.92, 0.665], rot: TUBE, em: 0.8, ...L1 }),
+      P(cyl(0.09, 0.09, 0.02, 12), 'suitP', { at: [-0.38, 0.92, 0.665], rot: TUBE, em: 0.8, ...L1 }),
     ];
   },
   // Swordfish duelist: long bill, sail crest, countershaded armor, crescent tail for a coat, curved blade.
@@ -711,7 +717,7 @@ export const MODELS: Record<ModelId, Model> = {
               [-0.06, 0.12],
             ],
             0.05,
-            'violet',
+            'suitM',
             { at: [0.2 * s, 0.36, -0.08], em: 0.5, ...o },
           ),
         ];
@@ -733,7 +739,7 @@ export const MODELS: Record<ModelId, Model> = {
           { at: [0, 1.13 - i * 0.13, 0.2 - i * 0.025], rot: [0, PI / 2, 0], scl: [1, 1, 1.35 - i * 0.22] },
         ),
       ),
-      P(oct(0.07), 'violet', { at: [0, 1.2, 0.29], em: 1, scl: [1, 1.3, 0.7] }),
+      P(oct(0.07), 'suitM', { at: [0, 1.2, 0.29], em: 1, scl: [1, 1.3, 0.7] }),
       ...[0, 1, 2].map(i =>
         F(
           [
@@ -788,7 +794,7 @@ export const MODELS: Record<ModelId, Model> = {
             [0.02, -0.06],
           ],
           0.05,
-          'violet',
+          'suitM',
           { at: [0.165 * s, 1.55, 0.25], rot: [0, -0.42 * s, -0.25 * s], em: 1 },
         ),
         F(
@@ -799,7 +805,7 @@ export const MODELS: Record<ModelId, Model> = {
             [-0.04, -0.07],
           ],
           0.06,
-          'violet',
+          'suitM',
           { at: [0.2 * s, 1.5, -0.1], rot: [0, -0.55 * s, 0], idle: [0.07, s], ax: Y, piv: [0.2 * s, 1.5, -0.08] },
         ),
       ]),
@@ -815,7 +821,7 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.3, -0.12],
         ],
         0.1,
-        'violet',
+        'suitM',
         { at: [0, 1.66, -0.06], idle: [0.04, 0], ax: X, piv: [0, 1.6, -0.1] },
       ),
       ...[
@@ -857,7 +863,7 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.12, -0.04],
         ],
         0.05,
-        'violet',
+        'suitM',
         { at: [-0.48, 0.92, 0.16], em: 0.5, ...off },
       ),
       P(sph(0.085, 9, 7), 'indigo', { at: [-0.42, 0.8, 0.34], ...off }),
@@ -871,7 +877,7 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.12, -0.04],
         ],
         0.05,
-        'violet',
+        'suitM',
         { at: [0.45, 1.0, 0.26], em: 0.5, ...arm },
       ),
       P(sph(0.09, 9, 7), 'indigo', { at: [0.37, 0.9, 0.48], ...arm }),
@@ -901,7 +907,7 @@ export const MODELS: Record<ModelId, Model> = {
           [0.5, -0.02],
         ],
         0.075,
-        'violet',
+        'suitM',
         { at: [0.37, 0.9, 0.68], rot: [0, 0, 0.65], em: 1, ...arm },
       ),
     ];
@@ -937,7 +943,7 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.09, 0.04],
         ],
         0.1,
-        'pink',
+        'suitB',
         [0, 0.74, 0.25],
         { em: 0.8 },
       ),
@@ -1033,7 +1039,7 @@ export const MODELS: Record<ModelId, Model> = {
           { at: [0.38 * s, 1.6, 0.06], rot: [0, 0, -1.2 * s] },
         ),
         P(cyl(0.025, 0.035, 0.17, 7), 'teal', { at: [0.1 * s, 1.87, 0.14], rot: [0.35, 0, -0.2 * s] }),
-        P(sph(0.055, 9, 7), 'pink', { at: [0.12 * s, 1.97, 0.18], em: 0.9 }),
+        P(sph(0.055, 9, 7), 'suitB', { at: [0.12 * s, 1.97, 0.18], em: 0.9 }),
       ]),
       F(
         [
@@ -1077,7 +1083,7 @@ export const MODELS: Record<ModelId, Model> = {
         [-0.07, 1.38, -0.44, 0.1],
         [0.1, 1.36, -0.4, 0.1],
       ].map(([x, y, z, r], i) =>
-        P(sph(r, 12, 9), i % 3 === 1 ? 'orange' : 'pink', {
+        P(sph(r, 12, 9), i % 3 === 1 ? 'orange' : 'suitB', {
           at: [x, y, z],
           scl: [1, 1.12, 1],
           em: 0.8,
@@ -1160,14 +1166,14 @@ export const MODELS: Record<ModelId, Model> = {
       P(sph(0.1, 10, 7), 'violet', { at: [0.42, 0.92, 0.55], ...R1 }),
       ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => {
         const a = i * 0.785;
-        return P(cone(0.024, 0.13, 5), 'pink', {
+        return P(cone(0.024, 0.13, 5), 'suitB', {
           at: [0.42 + Math.cos(a) * 0.13, 0.92 + Math.sin(a) * 0.13, 0.55],
           rot: [0, 0, a - PI / 2],
           em: 0.5,
           ...R1,
         });
       }),
-      P(cone(0.024, 0.13, 5), 'pink', { at: [0.42, 0.92, 0.69], rot: TUBE, em: 0.5, ...R1 }),
+      P(cone(0.024, 0.13, 5), 'suitB', { at: [0.42, 0.92, 0.69], rot: TUBE, em: 0.5, ...R1 }),
     ];
   },
   // Shark bounty hunter: blunt snout full of teeth, crimson hood and scarf, bone gaff on a chain, a gutting knife.
@@ -1175,7 +1181,7 @@ export const MODELS: Record<ModelId, Model> = {
     const R1: PartOpts = { piv: [0.32, 1.16, 0], ax: X, pose: [-1.25, 0], walk: [0.2, PI] },
       L1: PartOpts = { piv: [0, 1, 0], ax: Y, pose: [0, 1.25], walk: [0.1, 0] };
     return [
-      ...limb('black', 'iron', 'crimson', 'black', 0.16, 0.98),
+      ...limb('black', 'iron', 'suitK', 'black', 0.16, 0.98),
       P(cyl(0.31, 0.19, 0.52, 14), 'steel', { at: [0, 1.0, 0], scl: [1, 1, 0.78] }),
       Q(
         [
@@ -1229,7 +1235,7 @@ export const MODELS: Record<ModelId, Model> = {
             [-0.16, -0.34],
           ],
           0.07,
-          'crimson',
+          'suitK',
           { at: [0.21 * s, 0.52, -0.1], rot: [0, 0.5 * s, 0.1 * s], sway: 0.2 },
         ),
       ]),
@@ -1302,7 +1308,7 @@ export const MODELS: Record<ModelId, Model> = {
               [-0.008, -0.06],
             ],
             0.03,
-            'crimson',
+            'suitK',
             { at: [0.215 * s, 1.47, 0.06 - i * 0.05] },
           ),
         ),
@@ -1317,7 +1323,7 @@ export const MODELS: Record<ModelId, Model> = {
           [-0.12, -0.02],
         ],
         0.4,
-        'crimson',
+        'suitK',
         { at: [0, 1.6, -0.08] },
       ),
       F(
@@ -1332,7 +1338,7 @@ export const MODELS: Record<ModelId, Model> = {
         'steel',
         { at: [0, 1.79, -0.1], idle: [0.04, 0], ax: X, piv: [0, 1.7, -0.1] },
       ),
-      P(tor(0.24, 0.085, 14), 'crimson', { at: [0, 1.26, 0], rot: TUBE }),
+      P(tor(0.24, 0.085, 14), 'suitK', { at: [0, 1.26, 0], rot: TUBE }),
       F(
         [
           [0.0, 0.07],
@@ -1474,7 +1480,7 @@ export const MODELS: Record<ModelId, Model> = {
   ],
   crabling: () => [
     P(dome(0.36, 9, 5, 0.55), 'teal', { at: [0, 0.22, 0], scl: [1.2, 0.95, 1] }),
-    P(sph(0.12, 7, 5), 'pink', { at: [0, 0.5, -0.05], em: 0.9 }),
+    P(sph(0.12, 7, 5), 'suitB', { at: [0, 0.5, -0.05], em: 0.9 }),
     ...mir(s => [
       P(sph(0.07, 6, 5), 'white', { at: [0.12 * s, 0.4, 0.32], em: 0.8 }),
       ...[-0.18, 0.05, 0.24].map((z, i) =>
@@ -3351,52 +3357,52 @@ export const PROPS: Record<string, Model> = {
     ];
   },
 };
-// lights that landmarks carry: x, y, z, radius, color, strength
-export const LM_LIGHT: Record<string, [x: number, y: number, z: number, r: number, color: string, i: number][]> = {
+// lights that landmarks carry: x, y, z, radius, strength
+export const LM_LIGHT: Record<string, [x: number, y: number, z: number, r: number, i: number][]> = {
   lm_arch: [
-    [-4.6, 1.3, 1.8, 5, '#ff9a4a', 0.9],
-    [5, 1.3, 1.4, 5, '#ff9a4a', 0.9],
+    [-4.6, 1.3, 1.8, 5, 0.9],
+    [5, 1.3, 1.4, 5, 0.9],
   ],
   lm_kelp: [
-    [0, 3.2, 2.8, 9, '#a4c24a', 1.1],
-    [-3, 1.2, 1.6, 6, '#a4c24a', 0.7],
-    [3, 1.2, 1.6, 6, '#a4c24a', 0.7],
+    [0, 3.2, 2.8, 9, 1.1],
+    [-3, 1.2, 1.6, 6, 0.7],
+    [3, 1.2, 1.6, 6, 0.7],
   ],
   lm_temple: [
-    [-2.7, 1.8, 2.8, 5.5, '#ff8a3a', 0.7],
-    [2.7, 1.8, 2.8, 5.5, '#ff8a3a', 0.7],
-    [0, 5.4, 0, 9, '#c23a6a', 0.9],
-    [-6, 2, -3, 6, '#7a5ac8', 0.6],
-    [6, 2, -3, 6, '#7a5ac8', 0.6],
+    [-2.7, 1.8, 2.8, 5.5, 0.7],
+    [2.7, 1.8, 2.8, 5.5, 0.7],
+    [0, 5.4, 0, 9, 0.9],
+    [-6, 2, -3, 6, 0.6],
+    [6, 2, -3, 6, 0.6],
   ],
   lm_geode: [
-    [0, 2, 0.6, 10, '#7fd8ff', 1.15],
-    [-4, 2, -0.6, 7, '#ff7ad8', 0.9],
-    [4, 2, -0.6, 7, '#a080ff', 0.9],
+    [0, 2, 0.6, 10, 1.15],
+    [-4, 2, -0.6, 7, 0.9],
+    [4, 2, -0.6, 7, 0.9],
   ],
   lm_ship: [
-    [-10.4, 4.6, 2.6, 7, '#ffd27a', 1.1],
-    [-3.6, 1.6, 1.4, 6, '#ffb84a', 1.1],
-    [4.6, 1.6, 1.2, 5, '#ffb84a', 0.8],
-    [7.4, 5.4, 1.2, 7, '#ffd27a', 0.9],
+    [-10.4, 4.6, 2.6, 7, 1.1],
+    [-3.6, 1.6, 1.4, 6, 1.1],
+    [4.6, 1.6, 1.2, 5, 0.8],
+    [7.4, 5.4, 1.2, 7, 0.9],
   ],
   lm_vent: [
-    [0, 1.6, 5, 9, '#ff7a2a', 1.1],
-    [-4.4, 1.4, 0.5, 7, '#ff7a2a', 0.9],
-    [4.4, 1.4, 0.5, 7, '#ff7a2a', 0.9],
-    [0, 6.6, 0.6, 9, '#ffb03a', 1.1],
+    [0, 1.6, 5, 9, 1.1],
+    [-4.4, 1.4, 0.5, 7, 0.9],
+    [4.4, 1.4, 0.5, 7, 0.9],
+    [0, 6.6, 0.6, 9, 1.1],
   ],
   lm_whale: [
-    [-3.4, 3.4, 3.4, 9, '#9fd8e8', 1],
-    [3, 3.4, 3.4, 9, '#9fd8e8', 0.95],
-    [8, 2.6, 2.4, 6.5, '#4fe0e0', 0.8],
-    [-12, 4.6, 2.6, 9, '#9fd8e8', 1.3],
+    [-3.4, 3.4, 3.4, 9, 1],
+    [3, 3.4, 3.4, 9, 0.95],
+    [8, 2.6, 2.4, 6.5, 0.8],
+    [-12, 4.6, 2.6, 9, 1.3],
   ],
   lm_eye: [
-    [-6.6, 2, 3.4, 5, '#ff4ad8', 0.8],
-    [6.6, 2, 4, 5, '#ff4ad8', 0.8],
-    [-4.4, 2.5, -4.4, 5, '#ff4ad8', 0.6],
-    [4.6, 2.5, -4, 5, '#ff4ad8', 0.6],
+    [-6.6, 2, 3.4, 5, 0.8],
+    [6.6, 2, 4, 5, 0.8],
+    [-4.4, 2.5, -4.4, 5, 0.6],
+    [4.6, 2.5, -4, 5, 0.6],
   ],
 };
 // biome -> ramps for ground and rock, small props with weights, big props, lights they give off
@@ -3547,27 +3553,27 @@ export const DRESS: Record<BiomeId, Dress> = {
     n: 230,
   },
 };
-export const PROP_LIGHT: Partial<Record<string, [color: string, r: number, i: number]>> = {
-  tubes: ['#d8a040', 2.4, 0.5],
-  lampost: ['#ffcf6a', 6.5, 1.1],
-  ember: ['#ff7a2a', 3.6, 0.8],
-  glowcap: ['#4fe0e0', 4.2, 0.8],
-  shard: ['#a060ff', 3.6, 0.7],
-  anem: ['#ff4ad8', 3, 0.6],
-  chimney: ['#ff7a2a', 7, 1.1],
-  hull: ['#4fe0e0', 5, 0.6],
-  skull: ['#4fe0e0', 5, 0.6],
-  spire: ['#d050ff', 7, 0.9],
-  bulb: ['#a4c24a', 3.8, 0.75],
-  stump: ['#a4c24a', 5, 0.6],
-  brazier: ['#ffb04a', 6, 1.05],
-  obelisk: ['#5fe8d8', 6, 0.7],
-  lancet: ['#c23a5a', 4, 0.75],
-  candles: ['#ff8a3a', 4.4, 0.6],
-  steeple: ['#ff8a3a', 6, 0.9],
-  quartz: ['#7fd8ff', 3.2, 0.55],
-  geode: ['#ff7ad8', 3, 0.6],
-  prism: ['#7fd8ff', 7, 0.95],
+export const PROP_LIGHT: Partial<Record<string, [r: number, i: number]>> = {
+  tubes: [2.4, 0.5],
+  lampost: [6.5, 1.1],
+  ember: [3.6, 0.8],
+  glowcap: [4.2, 0.8],
+  shard: [3.6, 0.7],
+  anem: [3, 0.6],
+  chimney: [7, 1.1],
+  hull: [5, 0.6],
+  skull: [5, 0.6],
+  spire: [7, 0.9],
+  bulb: [3.8, 0.75],
+  stump: [5, 0.6],
+  brazier: [6, 1.05],
+  obelisk: [6, 0.7],
+  lancet: [4, 0.75],
+  candles: [4.4, 0.6],
+  steeple: [6, 0.9],
+  quartz: [3.2, 0.55],
+  geode: [3, 0.6],
+  prism: [7, 0.95],
 };
 export const EN_RAMP: Record<EnemyId | 'mound', RampId> = {
   skitter: 'red',

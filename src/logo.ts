@@ -105,12 +105,12 @@ const W = 105, // with room for the outline
   DROP = 4;
 const hex = (s: string): RGB => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) as RGB;
 /** From the surface down. */
-const SEA = ['#f6eeda', '#dccdac', '#b89c84', '#a86c5e', '#a03a48', '#7e2440', '#581a38'].map(hex),
-  BRASS = ['#f0dca0', '#c0934a', '#85602c', '#503618'].map(hex),
-  SIDE = hex('#2a1420'),
-  SIDE_LOW = hex('#180b14'),
-  RUST = hex('#332014'),
-  INK = hex('#07050a');
+const SEA = ['#ffffff', '#e2e7ec', '#bcc4cc', '#939ca6', '#6d757f', '#4d545d', '#363b43'].map(hex),
+  IRON = ['#ffffff', '#c9d1d9', '#8a939d', '#4a5059'].map(hex),
+  SIDE = hex('#23272d'),
+  SIDE_LOW = hex('#14171b'),
+  UNDER = hex('#2b2f36'),
+  INK = hex('#07080b');
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 const inside = (g: Glyph, x: number, y: number) => {
@@ -181,7 +181,7 @@ function draw(cv: HTMLCanvasElement, top: number, fall: number, jolt: number) {
   for (let y = 0; y < ay + 2; y++)
     for (let x = AX - 3; x <= AX + 3; x++) {
       const c = chain(x - AX, y - ay);
-      if (c) put(x + 1, y, BRASS[c + 1]!);
+      if (c) put(x + 1, y, IRON[c + 1]!);
     }
   for (const [word, y0] of [
     [DEEP, top + 1],
@@ -214,8 +214,8 @@ function draw(cv: HTMLCanvasElement, top: number, fall: number, jolt: number) {
   stamp(
     2,
     (x, y) =>
-      !is(2, x, y - 1) || !is(2, x - 1, y) ? BRASS[0]! : !is(2, x + 1, y) || !is(2, x, y + 1) ? BRASS[2]! : BRASS[1]!,
-    () => RUST,
+      !is(2, x, y - 1) || !is(2, x - 1, y) ? IRON[0]! : !is(2, x + 1, y) || !is(2, x, y + 1) ? IRON[2]! : IRON[1]!,
+    () => UNDER,
   );
   outline();
   cv.width = W;

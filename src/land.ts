@@ -2,7 +2,6 @@
 import type { Flag, Pt, RGB, Vec3 } from './types';
 import { N, H, noise2, rng, type GameMap } from './map';
 import { RI, DRESS, PROPS, PROP_LIGHT, LM_LIGHT, build } from './models';
-import { rgb } from './render';
 import type { Shape } from './geom';
 /** A square of ground: where its corners start, how many it has, and the box around it. */
 export interface Tile {
@@ -37,6 +36,8 @@ export interface PropLight extends Pt {
   c: RGB;
   i: number;
 }
+/** Scenery has no color of its own to give off. */
+const WHITE: RGB = [1, 1, 1];
 const ss = (a: number, b: number, v: number) => {
   v = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return v * v * (3 - 2 * v);
@@ -231,7 +232,7 @@ export function scatter(map: GameMap, land: Land, avoid: Pt[]) {
   const put = (k: string, x: number, z: number, s: number, rot: number, y?: number) => {
     out.push({ k, x, y: y ?? Math.max(-0.05, land.height(x, z) - 0.05), z, s, rot, seed: R() });
     const l = PROP_LIGHT[k];
-    if (l) lights.push({ x, y: (y || 0) + 1.1 * s + (k === 'chimney' ? 1.8 : 0), z, r: l[1], c: rgb(l[0]), i: l[2] });
+    if (l) lights.push({ x, y: (y || 0) + 1.1 * s + (k === 'chimney' ? 1.8 : 0), z, r: l[0], c: WHITE, i: l[1] });
   };
   for (const p of map.pillars) {
     if (!map.blocked(p.x, p.z)) continue;
@@ -244,8 +245,8 @@ export function scatter(map: GameMap, land: Land, avoid: Pt[]) {
     if (L.k === 'lm_eye')
       for (const k of ['lm_lids', 'lm_iris'])
         out.push({ k, x: L.x, y: 0, z: L.z, s: L.s, rot: 0, seed: 0, big: 1, part: 1 });
-    for (const [x, y, z, r, col, i] of LM_LIGHT[L.k])
-      lights.push({ x: L.x + x * L.s, y: y * L.s, z: L.z + z * L.s, r: r * L.s, c: rgb(col), i });
+    for (const [x, y, z, r, i] of LM_LIGHT[L.k])
+      lights.push({ x: L.x + x * L.s, y: y * L.s, z: L.z + z * L.s, r: r * L.s, c: WHITE, i });
   }
   let c = 0,
     g = 0;

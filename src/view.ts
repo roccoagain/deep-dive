@@ -16,41 +16,33 @@ import type {
 } from './types';
 import { H } from './map';
 import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
-import { rgb, glyph, PPU, setView, type Batch, type CopyOpts, type Renderer } from './render';
+import { rgb, glyph, PPU, setView, INK, ROLE, type Batch, type CopyOpts, type Renderer } from './render';
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
 import { ITEMS, TIERS, ELITES } from './data';
 import { CULL_REACH, prey } from './divers';
 import { ZONE_R, CHARGE_TIME, TAU, TRIO, clamp, type Sim } from './sim';
 
+// Red is out to hurt you, white is you and your crew, cyan is there to be used, gold is loot and green heals. See INK.
 const C = {
-  fire: rgb('#ff9a3a'),
-  hot: rgb('#fff0a8'),
-  red: rgb('#ff3b4e'),
-  ice: rgb('#a8ecff'),
-  volt: rgb('#ffe95a'),
-  cyan: rgb('#6ff2ee'),
-  lime: rgb('#b9f04a'),
+  red: rgb(INK.red),
   white: [1, 1, 1],
-  gold: rgb('#ffcf3a'),
-  pink: rgb('#ff5ac0'),
-  violet: rgb('#a472ff'),
-  lav: rgb('#cdb8ff'),
-  smoke: rgb('#3a4358'),
-  dust: rgb('#8d8a80'),
-  toxic: rgb('#ef5ad0'),
-  green: rgb('#6be08a'),
-  dark: rgb('#0a1020'),
-  blood: rgb('#d8404a'),
+  soft: rgb(INK.soft),
+  cyan: rgb(INK.cyan),
+  gold: rgb(INK.gold),
+  green: rgb(INK.green),
+  hot: rgb('#fff3cf'),
+  ice: rgb('#dbe6ee'),
+  smoke: rgb('#3c4047'),
+  dust: rgb('#85888c'),
+  dark: rgb(INK.dark),
 } satisfies Record<string, RGB>;
-/** An attack's color by name; red unless it says otherwise. */
-const tint = (k: string): RGB => (C as Record<string, RGB>)[k] || C.red;
-/** Ramp and outline of each elite. */
+/** The accent and role of each elite. */
 const ELR: Record<EliteId, [RampId, number]> = {
-  boiling: ['orange', 5],
-  frigid: ['ice', 6],
-  voltaic: ['yellow', 7],
-  abyssal: ['hostile', 8],
+  boiling: ['orange', ROLE.elite],
+  frigid: ['ice', ROLE.elite + 1],
+  voltaic: ['yellow', ROLE.elite + 2],
+  abyssal: ['hostile', ROLE.elite + 3],
 };
 const SPIT: [RampId, number] = ['pink', 0.34];
 /** Ramp and size of the round shots. */
@@ -289,6 +281,8 @@ export class View {
   eyeHit = 0;
   lookX = 0;
   lookY = 0;
+  /** The last sonar, and how long ago it went out. */
+  ping: (Pt & { t: number }) | null = null;
   private _d: Pt = { x: 0, z: 0 };
   constructor(rend: Renderer) {
     this.r = rend;
@@ -317,7 +311,7 @@ export class View {
       sc.lights = [];
       for (const p of dress) {
         const l = PROP_LIGHT[p.k];
-        if (l) sc.lights.push({ x: p.x, y: 1.1 * p.s, z: p.z + 0.5, r: l[1], c: rgb(l[0]), i: l[2] });
+        if (l) sc.lights.push({ x: p.x, y: 1.1 * p.s, z: p.z + 0.5, r: l[0], c: C.white, i: l[1] });
       }
     }
     for (const k in this.pb) r.drop(this.pb[k]);
@@ -328,6 +322,7 @@ export class View {
     this.props = sc.props;
     this.plights = sc.lights;
     this.p.length = this.ch.length = this.gfx.length = this.fl.length = this.arcs.length = this.cry.length = 0;
+    this.ping = null;
     r.cam.x = S.p.x;
     r.cam.z = S.p.z;
     r.gasClean = false;
@@ -490,15 +485,15 @@ export class View {
         case 'hit': {
           const col =
             e.kind === 'cut' && !e.crit
-              ? C.lav
+              ? C.soft
               : e.kind === 'gas'
-                ? C.lime
+                ? C.green
                 : e.kind === 'rust'
-                  ? C.fire
+                  ? C.soft
                   : e.kind === 'back' && !e.crit
-                    ? C.pink
+                    ? C.white
                     : e.crit
-                      ? C.gold
+                      ? C.hot
                       : C.white;
           if (!e.al) this.num(e.x, (e.y || 1) + 0.7, e.z, e.v, col, e.crit && e.v > 20);
           if (!e.dot) {
@@ -506,7 +501,7 @@ export class View {
               v: 7,
               u: 4,
               life: 0.28,
-              cs: [C.hot, C.fire, C.white],
+              cs: [C.hot, C.soft, C.white],
               add: 1,
               s: 2,
               s2: 1,
@@ -535,7 +530,7 @@ export class View {
             v: e.boss ? 12 : 6,
             u: 5,
             life: 0.7,
-            cs: [C.white, C.blood, C.pink],
+            cs: [C.white, C.red, C.red],
             s: 3,
             s2: 1,
             g: -1,
@@ -547,13 +542,13 @@ export class View {
             this.shake(9);
             this.stop = 0.16;
             for (let i = 0; i < 5; i++)
-              this.g(3, e.x + rr(-2, 2), e.z + rr(-2, 2), 9 + i * 3, i % 2 ? C.gold : C.white, 0.5 + i * 0.16);
+              this.g(3, e.x + rr(-2, 2), e.z + rr(-2, 2), 9 + i * 3, i % 2 ? C.white : C.white, 0.5 + i * 0.16);
             this.flash(e.x, 2, e.z, 22, C.hot, 1.6, 0.7);
           }
           break;
         }
         case 'blast': {
-          const c = e.col === 'toxic' ? C.toxic : C.fire;
+          const c = e.col === 'toxic' ? C.red : C.white;
           this.g(12, e.x, e.z, e.r * 2.2, c, 0.22);
           this.g(3, e.x, e.z, e.r * 2.3, C.hot, 0.26);
           this.g(11, e.x, e.z, e.r * 2, C.dark, 0.8);
@@ -585,40 +580,40 @@ export class View {
         }
         case 'dash':
           if (e.kind === 'skewer') {
-            this.g(3, e.x, e.z, 3, C.lav, 0.2);
+            this.g(3, e.x, e.z, 3, C.soft, 0.2);
             break;
           }
           for (let i = 0; i < 12; i++)
             this.part(e.x + rr(-0.4, 0.4), rr(0.2, 1.3), e.z + rr(-0.4, 0.4), {
               vx: p.vx * -0.1,
               vz: p.vz * -0.1,
-              c: C.cyan,
+              c: C.soft,
               add: 1,
               s: 3,
               s2: 1,
               life: 0.4,
             });
-          this.g(3, e.x, e.z, 3.5, C.cyan, 0.25);
+          this.g(3, e.x, e.z, 3.5, C.soft, 0.25);
           break;
         case 'hatch':
-          this.burst(e.x, 0.4, e.z, 9, { v: 3, u: 4, life: 0.4, cs: [C.pink, C.white], s: 3, s2: 1, g: 9 });
-          this.g(3, e.x, e.z, 2.4, C.pink, 0.22);
+          this.burst(e.x, 0.4, e.z, 9, { v: 3, u: 4, life: 0.4, cs: [C.white, C.white], s: 3, s2: 1, g: 9 });
+          this.g(3, e.x, e.z, 2.4, C.white, 0.22);
           break;
         case 'sling':
           this.burst(e.x + Math.sin(e.a) * 0.8, 1, e.z + Math.cos(e.a) * 0.8, 3, {
             v: 3,
             u: 2,
             life: 0.2,
-            c: C.violet,
+            c: C.soft,
             s: 3,
           });
           break;
         case 'sic':
-          this.g(3, e.x, e.z, 4.5, C.pink, 0.35);
+          this.g(3, e.x, e.z, 4.5, C.white, 0.35);
           this.g(3, e.x, e.z, 2.4, C.white, 0.25);
           break;
         case 'pop':
-          this.burst(e.x, 0.5, e.z, 10, { v: 8, u: 6, life: 0.5, cs: [C.pink, C.hot], add: 1, s: 4, s2: 1 });
+          this.burst(e.x, 0.5, e.z, 10, { v: 8, u: 6, life: 0.5, cs: [C.white, C.hot], add: 1, s: 4, s2: 1 });
           this.debris(e.x, 0.3, e.z, 4, 'teal', 0.7, 6);
           break;
         case 'crash':
@@ -648,7 +643,7 @@ export class View {
                 [at(1, 0.75), at(2.2, 0.4)],
                 [at(2.2, 0.4), at(2.8, -0.35)],
               ];
-            this.arcs.push({ seg, c: C.pink, life: 0.12, t: 0, w: 4 }, { seg, c: C.white, life: 0.08, t: 0, w: 2 });
+            this.arcs.push({ seg, c: C.white, life: 0.12, t: 0, w: 4 }, { seg, c: C.white, life: 0.08, t: 0, w: 2 });
           }
           if (e.n) {
             this.hold(0.018);
@@ -662,7 +657,7 @@ export class View {
             B2: Vec3 = [e.b.x, 1, e.b.z];
           this.arcs.push(
             { seg: [[A, B2]], c: C.white, life: 0.18, t: 0, w: 8 },
-            { seg: [[A, B2]], c: C.red, life: 0.26, t: 0, w: 3 },
+            { seg: [[A, B2]], c: C.soft, life: 0.26, t: 0, w: 3 },
           );
           // both edges of what it reaches
           const l = Math.hypot(B2[0] - A[0], B2[2] - A[2]) || 1,
@@ -676,12 +671,12 @@ export class View {
                   [B2[0] - X * 0.6 + Z * s, 1, B2[2] - Z * 0.6 - X * s],
                 ],
               ],
-              c: C.red,
+              c: C.soft,
               life: 0.2,
               t: 0,
               w: 3,
             });
-          this.burst(e.b.x, 1, e.b.z, 14, { v: 6, u: 3, life: 0.25, cs: [C.white, C.red], add: 1, s: 3 });
+          this.burst(e.b.x, 1, e.b.z, 14, { v: 6, u: 3, life: 0.25, cs: [C.white, C.soft], add: 1, s: 3 });
           this.kick(Math.atan2(X, Z), e.n ? 0.28 : 0.12);
           if (e.n) {
             this.hold(0.05 + 0.008 * Math.min(4, e.n));
@@ -696,9 +691,9 @@ export class View {
         case 'hooked':
           this.stop = this.al ? this.stop : Math.max(this.stop, 0.07);
           this.shake(4);
-          this.g(3, e.x, e.z, 4.5, C.red, 0.22);
+          this.g(3, e.x, e.z, 4.5, C.soft, 0.22);
           this.flash(e.x, 1, e.z, 6, C.white, 1.2, 0.14);
-          this.burst(e.x, 1, e.z, 14, { v: 7, u: 4, life: 0.4, cs: [C.red, C.white], s: 4, g: 8 });
+          this.burst(e.x, 1, e.z, 14, { v: 7, u: 4, life: 0.4, cs: [C.soft, C.white], s: 4, g: 8 });
           break;
         case 'quake':
           this.reland(S);
@@ -709,11 +704,11 @@ export class View {
           this.burst(e.x, 0.6, e.z, 40, { v: 8, u: 5, life: 1, cs: [C.smoke, C.white], s: 7, s2: 14, k: 0.6 });
           break;
         case 'heave':
-          this.g(3, e.x, e.z, 3.6, C.fire, 0.25);
-          this.burst(e.x, 0.4, e.z, 14, { v: 4, u: 5, life: 0.5, cs: [C.fire, C.hot], add: 1, s: 4, s2: 1 });
+          this.g(3, e.x, e.z, 3.6, C.soft, 0.25);
+          this.burst(e.x, 0.4, e.z, 14, { v: 4, u: 5, life: 0.5, cs: [C.soft, C.hot], add: 1, s: 4, s2: 1 });
           break;
         case 'huddle':
-          this.g(4, e.x, e.z, 7, C.cyan, 0.35);
+          this.g(4, e.x, e.z, 7, C.soft, 0.35);
           this.g(3, e.x, e.z, 3.6, C.white, 0.25);
           break;
         case 'mark':
@@ -725,12 +720,12 @@ export class View {
                   [e.x + Math.sin(a) * 3.4, 0.1, e.z + Math.cos(a) * 3.4],
                 ],
               ],
-              c: C.red,
+              c: C.soft,
               life: 0.4,
               t: 0,
               w: 5,
             });
-          this.g(3, e.x, e.z, 6.8, C.red, 0.34);
+          this.g(3, e.x, e.z, 6.8, C.soft, 0.34);
           break;
         case 'cull':
           for (const a of [0.785, -0.785])
@@ -742,14 +737,14 @@ export class View {
                     [e.x + Math.sin(a) * 3.8, w > 5 ? 0.1 : 0.6, e.z + Math.cos(a) * 3.8],
                   ],
                 ],
-                c: w > 5 ? C.red : C.white,
+                c: w > 5 ? C.soft : C.white,
                 life: w > 5 ? 0.4 : 0.2,
                 t: 0,
                 w,
               });
           this.g(11, e.x, e.z, 7, C.dark, 0.9);
-          this.flash(e.x, 1, e.z, 11, C.red, 1.6, 0.24);
-          this.burst(e.x, 0.3, e.z, 30, { v0: 3, v: 10, u: 5, life: 0.5, cs: [C.red, C.pink, C.white], add: 1, s: 4 });
+          this.flash(e.x, 1, e.z, 11, C.soft, 1.6, 0.24);
+          this.burst(e.x, 0.3, e.z, 30, { v0: 3, v: 10, u: 5, life: 0.5, cs: [C.soft, C.white, C.white], add: 1, s: 4 });
           this.shake(6);
           if (!this.al) this.stop = Math.max(this.stop, 0.07);
           break;
@@ -761,29 +756,29 @@ export class View {
           break;
         case 'shatter':
           this.g(3, e.x, e.z, 6, C.white, 0.24);
-          this.burst(e.x, 0.8, e.z, 26, { v: 11, u: 6, life: 0.6, cs: [C.ice, C.lime, C.white], s: 5, s2: 1, g: 14 });
+          this.burst(e.x, 0.8, e.z, 26, { v: 11, u: 6, life: 0.6, cs: [C.ice, C.green, C.white], s: 5, s2: 1, g: 14 });
           this.flash(e.x, 1, e.z, 9, C.ice, 1.5, 0.2);
           if (!this.al) this.stop = Math.max(this.stop, 0.08);
           this.shake(5);
           break;
         case 'molt':
-          this.g(3, e.x, e.z, 3.4, C.pink, 0.3);
-          this.burst(e.x, 0.5, e.z, 12, { v: 4, u: 5, life: 0.5, cs: [C.pink, C.white], add: 1, s: 4, g: 8 });
+          this.g(3, e.x, e.z, 3.4, C.white, 0.3);
+          this.burst(e.x, 0.5, e.z, 12, { v: 4, u: 5, life: 0.5, cs: [C.white, C.white], add: 1, s: 4, g: 8 });
           break;
         case 'riptide':
           for (let i = 0; i < 4; i++)
-            this.g(4, e.x, e.z, 8.6 - (i > 1 ? 0.8 : 0), i % 2 ? C.white : C.lav, 0.2 + i * 0.06, {
+            this.g(4, e.x, e.z, 8.6 - (i > 1 ? 0.8 : 0), i % 2 ? C.white : C.soft, 0.2 + i * 0.06, {
               rot: i * 1.57,
               y: 0.9,
               dir: 1,
             });
-          this.g(3, e.x, e.z, 7.6, C.cyan, 0.26);
+          this.g(3, e.x, e.z, 7.6, C.soft, 0.26);
           for (let i = 0; i < 26; i++) {
             const a = R() * TAU;
             this.part(e.x + Math.sin(a) * 1.6, rr(0.4, 1.4), e.z + Math.cos(a) * 1.6, {
               vx: Math.cos(a) * 11 + Math.sin(a) * 4,
               vz: -Math.sin(a) * 11 + Math.cos(a) * 4,
-              c: i % 3 ? C.ice : C.lav,
+              c: i % 3 ? C.ice : C.soft,
               s: 4,
               s2: 1,
               life: 0.32,
@@ -803,14 +798,14 @@ export class View {
                   [e.x + Math.sin(a) * d, 1.7, e.z + Math.cos(a) * d],
                 ],
               ],
-              c: i ? C.white : C.red,
+              c: i ? C.white : C.soft,
               life: 0.2,
               t: 0,
               w: 4,
             });
           }
-          this.flash(e.x, 1, e.z, 6, C.red, 1.2, 0.14);
-          this.burst(e.x, 1, e.z, 10, { v: 8, u: 4, life: 0.3, cs: [C.red, C.white], add: 1, s: 3 });
+          this.flash(e.x, 1, e.z, 6, C.soft, 1.2, 0.14);
+          this.burst(e.x, 1, e.z, 10, { v: 8, u: 4, life: 0.3, cs: [C.soft, C.white], add: 1, s: 3 });
           if (!this.al) this.stop = Math.max(this.stop, 0.045);
           this.shake(3);
           break;
@@ -819,23 +814,23 @@ export class View {
           const A: Vec3 = [e.a.x, rr(0.5, 1.5), e.a.z],
             B2: Vec3 = [e.b.x, rr(0.5, 1.5), e.b.z];
           this.arcs.push(
-            { seg: [[A, B2]], c: e.k % 3 ? C.lav : C.red, life: 0.26, t: 0, w: 5 },
+            { seg: [[A, B2]], c: e.k % 3 ? C.soft : C.soft, life: 0.26, t: 0, w: 5 },
             { seg: [[A, B2]], c: C.white, life: 0.12, t: 0, w: 2 },
           );
           this.ev.push({ x: e.b.x, z: e.b.z, rot: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), t: 0 });
-          this.flash(e.x, 1, e.z, 5, C.violet, 1, 0.1);
-          this.burst(e.x, 1, e.z, 6, { v: 7, u: 3, life: 0.25, cs: [C.lav, C.white], add: 1, s: 3 });
+          this.flash(e.x, 1, e.z, 5, C.soft, 1, 0.1);
+          this.burst(e.x, 1, e.z, 6, { v: 7, u: 3, life: 0.25, cs: [C.soft, C.white], add: 1, s: 3 });
           this.shake(1.8);
           break;
         }
         case 'evisend':
-          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 5 + i * 4, i % 2 ? C.white : C.red, 0.24 + i * 0.1);
-          this.flash(e.x, 1, e.z, 11, C.red, 1.6, 0.25);
+          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 5 + i * 4, i % 2 ? C.white : C.soft, 0.24 + i * 0.1);
+          this.flash(e.x, 1, e.z, 11, C.soft, 1.6, 0.25);
           if (!this.al) this.stop = Math.max(this.stop, 0.1);
           this.shake(6);
           break;
         case 'ripe':
-          this.g(3, e.x, e.z, e.r * 3 + 2.4, C.lav, 0.3);
+          this.g(3, e.x, e.z, e.r * 3 + 2.4, C.soft, 0.3);
           break;
         case 'cut':
           if (e.end) {
@@ -850,7 +845,7 @@ export class View {
         case 'slice': {
           const A: Vec3 = [e.a.x, 0.9, e.a.z],
             B: Vec3 = [e.b.x, 0.9, e.b.z];
-          this.arcs.push({ seg: [[A, B]], c: C.violet, life: e.big ? 0.3 : 0.2, t: 0, w: e.big ? 5 : 3 });
+          this.arcs.push({ seg: [[A, B]], c: C.soft, life: e.big ? 0.3 : 0.2, t: 0, w: e.big ? 5 : 3 });
           const n = Math.ceil(Math.hypot(A[0] - B[0], A[2] - B[2]) * (e.big ? 3 : 2));
           for (let i = 0; i <= n; i++) {
             const u = i / n;
@@ -862,7 +857,7 @@ export class View {
                 vx: rr(-1.5, 1.5),
                 vz: rr(-1.5, 1.5),
                 vy: rr(0, 2),
-                c: i % 3 ? C.lav : C.white,
+                c: i % 3 ? C.soft : C.white,
                 add: 1,
                 s: 4,
                 s2: 1,
@@ -871,7 +866,7 @@ export class View {
               },
             );
           }
-          this.flash(e.x, 1, e.z, e.big ? 6 : 4, C.violet, 0.9, 0.16);
+          this.flash(e.x, 1, e.z, e.big ? 6 : 4, C.soft, 0.9, 0.16);
           if (e.n) {
             this.stop = Math.max(this.stop, e.big ? 0.05 : 0.03);
             this.shake(e.big ? 4 : 2.5);
@@ -880,16 +875,16 @@ export class View {
         }
         case 'deflect':
           this.part(e.x, 1, e.z, { s: 9, s2: 2, sh: 5, c: C.white, add: 1, life: 0.14 });
-          this.burst(e.x, 1, e.z, 4, { v: 6, u: 3, life: 0.25, c: C.lav, add: 1, s: 2 });
+          this.burst(e.x, 1, e.z, 4, { v: 6, u: 3, life: 0.25, c: C.soft, add: 1, s: 2 });
           this.shake(1);
           break;
         case 'tide':
-          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 5 + i * 4, i % 2 ? C.red : C.violet, 0.3 + i * 0.14);
-          this.flash(e.x, 1, e.z, 10, C.violet, 1.5, 0.4);
+          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 5 + i * 4, i % 2 ? C.soft : C.soft, 0.3 + i * 0.14);
+          this.flash(e.x, 1, e.z, 10, C.soft, 1.5, 0.4);
           this.shake(4);
           break;
         case 'punch':
-          this.g(4, e.x + Math.cos(e.a) * 0.2 * e.side, e.z - Math.sin(e.a) * 0.2 * e.side, 4.7, C.gold, 0.11, {
+          this.g(4, e.x + Math.cos(e.a) * 0.2 * e.side, e.z - Math.sin(e.a) * 0.2 * e.side, 4.7, C.white, 0.11, {
             rot: e.a,
             y: 1,
             dir: e.side,
@@ -901,9 +896,9 @@ export class View {
           this.kick(e.a, 0.26);
           break;
         case 'slam': {
-          const c = e.foe ? C.red : C.cyan;
+          const c = e.foe ? C.red : C.soft;
           this.g(11, e.x, e.z, e.r * 2.4, C.dark, 1.1);
-          this.g(3, e.x, e.z, e.r * 2.5, e.foe ? C.fire : C.white, 0.32);
+          this.g(3, e.x, e.z, e.r * 2.5, e.foe ? C.red : C.white, 0.32);
           this.g(12, e.x, e.z, e.r * 2, c, 0.2);
           this.burst(e.x, 0.2, e.z, 14 + e.r * 4, {
             v0: 3,
@@ -940,12 +935,12 @@ export class View {
           break;
         case 'maelstrom':
           this.shake(3);
-          this.flash(e.x, 1, e.z, 11, C.cyan, 1, 0.4);
+          this.flash(e.x, 1, e.z, 11, C.soft, 1, 0.4);
           break;
         case 'flask':
-          this.g(3, e.x, e.z, 4.3, C.lime, 0.22);
-          this.flash(e.x, 0.8, e.z, 4.6, C.lime, 0.7, 0.18);
-          this.burst(e.x, 0.4, e.z, 9, { v: 6, u: 5, life: 0.4, cs: [C.lime, C.ice, C.white], s: 2, g: 12 });
+          this.g(3, e.x, e.z, 4.3, C.green, 0.22);
+          this.flash(e.x, 0.8, e.z, 4.6, C.green, 0.7, 0.18);
+          this.burst(e.x, 0.4, e.z, 9, { v: 6, u: 5, life: 0.4, cs: [C.green, C.ice, C.white], s: 2, g: 12 });
           break;
         case 'gust': {
           for (let i = 0; i < 46; i++) {
@@ -954,7 +949,7 @@ export class View {
             this.part(e.x + Math.sin(a) * 0.6, rr(0.3, 1.5), e.z + Math.cos(a) * 0.6, {
               vx: Math.sin(a) * s,
               vz: Math.cos(a) * s,
-              c: i % 3 ? C.ice : C.lime,
+              c: i % 3 ? C.ice : C.green,
               s: 3,
               s2: 1,
               life: 0.42,
@@ -969,11 +964,11 @@ export class View {
         }
         case 'dissolve':
         case 'reform':
-          this.burst(e.x, 1, e.z, 22, { v: 5, u: 3, life: 0.6, cs: [C.lime, C.green], s: 4, s2: 1, sh: 1, d: 3 });
-          this.flash(e.x, 1, e.z, 7, C.lime, 1, 0.3);
+          this.burst(e.x, 1, e.z, 22, { v: 5, u: 3, life: 0.6, cs: [C.green, C.green], s: 4, s2: 1, sh: 1, d: 3 });
+          this.flash(e.x, 1, e.z, 7, C.green, 1, 0.3);
           break;
         case 'leak':
-          this.flash(e.x, 1, e.z, 4, C.lime, 0.7, 0.3);
+          this.flash(e.x, 1, e.z, 4, C.green, 0.7, 0.3);
           break;
         case 'congeal': {
           const st = Math.max(1, Math.ceil(e.spots.length / 130));
@@ -987,31 +982,31 @@ export class View {
               t: -Math.hypot(s[0] - p.x, s[1] - p.z) * 0.012,
               life: 2.6 + R() * 0.25,
             });
-            if (i % 6 === 0) this.flash(s[0], 0.8, s[1], 4, C.lime, 0.8, 0.5);
+            if (i % 6 === 0) this.flash(s[0], 0.8, s[1], 4, C.green, 0.8, 0.5);
           });
           this.shake(5);
           this.stop = 0.06;
-          this.g(3, p.x, p.z, 24, C.lime, 0.5);
+          this.g(3, p.x, p.z, 24, C.green, 0.5);
           break;
         }
         case 'arc':
-          this.arc(e.a, e.b, C.volt);
-          this.flash(e.b[0], 1, e.b[2], 3.5, C.volt, 0.8, 0.12);
+          this.arc(e.a, e.b, C.white);
+          this.flash(e.b[0], 1, e.b[2], 3.5, C.white, 0.8, 0.12);
           break;
         case 'beam':
-          this.arcs.push({ seg: [[e.a, e.b]], c: C.gold, life: 0.14, t: 0, w: 3 });
-          this.flash(e.b[0], 1, e.b[2], 3, C.gold, 0.7, 0.12);
+          this.arcs.push({ seg: [[e.a, e.b]], c: C.white, life: 0.14, t: 0, w: 3 });
+          this.flash(e.b[0], 1, e.b[2], 3, C.white, 0.7, 0.12);
           break;
         case 'zap':
         case 'conch': {
-          const c = e.t === 'zap' ? C.volt : C.cyan;
+          const c = e.t === 'zap' ? C.white : C.soft;
           this.g(3, e.x, e.z, e.r * 2.2, c, 0.34);
           this.g(3, e.x, e.z, e.r * 1.4, C.white, 0.24);
           this.flash(e.x, 1, e.z, e.r * 2, c, 1, 0.2);
           if (e.t === 'zap')
             for (let i = 0; i < 7; i++) {
               const a = (i / 7) * TAU;
-              this.arc([e.x, 1, e.z], [e.x + Math.sin(a) * e.r, 0.4, e.z + Math.cos(a) * e.r], C.volt, 0.2);
+              this.arc([e.x, 1, e.z], [e.x + Math.sin(a) * e.r, 0.4, e.z + Math.cos(a) * e.r], C.white, 0.2);
             }
           this.quake(e.x, e.z, 3);
           break;
@@ -1023,7 +1018,7 @@ export class View {
             this.part(e.x + Math.sin(a) * d, rr(0.2, 1.4), e.z + Math.cos(a) * d, {
               vx: -Math.sin(a) * d * 3.4,
               vz: -Math.cos(a) * d * 3.4,
-              c: i % 2 ? C.violet : C.pink,
+              c: i % 2 ? C.soft : C.white,
               add: 1,
               s: 3,
               s2: 1,
@@ -1031,10 +1026,10 @@ export class View {
               d: 0,
             });
           }
-          this.g(3, e.x, e.z, e.r * 1.2, C.violet, 0.3);
+          this.g(3, e.x, e.z, e.r * 1.2, C.soft, 0.3);
           break;
         case 'net':
-          this.g(9, e.x, e.z, e.r * 2, C.cyan, 1.2);
+          this.g(9, e.x, e.z, e.r * 2, C.soft, 1.2);
           break;
         case 'hurt':
           this.shake(e.big ? 7 : 3.5);
@@ -1074,17 +1069,17 @@ export class View {
           this.burst(e.x, 0.5, e.z, 24, { v: 2, u: 5, life: 1.6, c: C.ice, s: 5, sh: 2, k: 0.5, g: -3 });
           break;
         case 'level':
-          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 5 + i * 3, C.gold, 0.4 + i * 0.15);
-          this.burst(e.x, 0.3, e.z, 26, { v: 2.5, u: 9, life: 0.9, cs: [C.gold, C.hot], add: 1, s: 3 });
-          this.flash(e.x, 1, e.z, 9, C.gold, 1.2, 0.5);
+          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 5 + i * 3, C.white, 0.4 + i * 0.15);
+          this.burst(e.x, 0.3, e.z, 26, { v: 2.5, u: 9, life: 0.9, cs: [C.white, C.hot], add: 1, s: 3 });
+          this.flash(e.x, 1, e.z, 9, C.white, 1.2, 0.5);
           break;
         case 'shield':
-          this.g(3, e.x, e.z, 5, C.gold, 0.4);
+          this.g(3, e.x, e.z, 5, C.white, 0.4);
           break;
         case 'revive':
           this.shake(8);
           this.flash(e.x, 1, e.z, 16, C.white, 2, 0.6);
-          for (let i = 0; i < 4; i++) this.g(3, e.x, e.z, 6 + i * 5, C.pink, 0.4 + i * 0.15);
+          for (let i = 0; i < 4; i++) this.g(3, e.x, e.z, 6 + i * 5, C.white, 0.4 + i * 0.15);
           break;
         case 'died':
           this.shake(9);
@@ -1114,20 +1109,20 @@ export class View {
             sh: 1,
             d: 3,
           });
-          this.g(3, e.x, e.z, e.r * 4 + 1, e.elite ? rgb(ELITES[e.elite].color) : C.red, 0.5);
+          this.g(3, e.x, e.z, e.r * 4 + 1, C.red, 0.5);
           if (e.boss) this.shake(8);
           break;
         case 'strike': {
           const z = e.z;
           if (z.shape === 'circle' && z.dmg) {
-            const c = tint(z.col);
+            const c = z.team === 'e' ? C.red : C.white;
             this.g(12, z.x, z.z, z.r * 2, c, 0.18);
             this.g(3, z.x, z.z, z.r * 2.2, c, 0.25);
             this.burst(z.x, 0.3, z.z, 6 + z.r * 3, { v: z.r * 2.4, u: 4, life: 0.4, cs: [c, C.white], add: 1, s: 3 });
             if (z.col === 'volt')
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * TAU;
-                this.arc([z.x, 1.2, z.z], [z.x + Math.sin(a) * z.r, 0.2, z.z + Math.cos(a) * z.r], C.volt, 0.2);
+                this.arc([z.x, 1.2, z.z], [z.x + Math.sin(a) * z.r, 0.2, z.z + Math.cos(a) * z.r], C.red, 0.2);
               }
             this.quake(z.x, z.z, 1.5 + z.r * 0.5);
           }
@@ -1153,9 +1148,9 @@ export class View {
             e.kind === 'hook'
               ? C.hot
               : e.kind === 'spit' || e.kind === 'lure'
-                ? C.pink
+                ? C.red
                 : e.kind === 'volt'
-                  ? C.volt
+                  ? C.red
                   : C.white;
           this.burst(e.x, 1, e.z, e.kind === 'hook' ? 2 : 5, { v: 4, u: 3, life: 0.22, c, add: 1, s: 2, s2: 1 });
           break;
@@ -1164,10 +1159,10 @@ export class View {
           this.burst(e.x, 1, e.z, 12, { v: 4, u: 4, life: 0.5, cs: [C.ice, C.white], s: 3, g: 10 });
           break;
         case 'rust':
-          this.burst(e.x, 1, e.z, 3, { v: 2, u: 3, life: 0.5, c: C.fire, s: 2, g: 8 });
+          this.burst(e.x, 1, e.z, 3, { v: 2, u: 3, life: 0.5, c: C.soft, s: 2, g: 8 });
           break;
         case 'execute':
-          this.g(3, e.x, e.z, 5, C.red, 0.3);
+          this.g(3, e.x, e.z, 5, C.soft, 0.3);
           break;
         case 'open':
           this.burst(e.x, 0.8, e.z, 20, { v: 3, u: 7, life: 0.7, cs: [C.gold, C.hot, C.cyan], add: 1, s: 3, g: 8 });
@@ -1175,7 +1170,7 @@ export class View {
           if (e.kind === 'barrel') this.debris(e.x, 0.4, e.z, 8, 'wood', 0.8, 4);
           break;
         case 'win':
-          this.burst(e.x, 0.8, e.z, 24, { v: 4, u: 7, life: 0.7, cs: [C.pink, C.white], add: 1, s: 3 });
+          this.burst(e.x, 0.8, e.z, 24, { v: 4, u: 7, life: 0.7, cs: [C.white, C.white], add: 1, s: 3 });
           break;
         case 'lose':
           this.burst(e.x, 0.8, e.z, 9, { v: 1.4, u: 3, life: 0.9, c: C.ice, s: 4, sh: 2, k: 0.5, g: -2 });
@@ -1197,8 +1192,8 @@ export class View {
         case 'phase':
           this.shake(9);
           this.stop = 0.12;
-          for (let i = 0; i < 5; i++) this.g(3, e.x, e.z, 8 + i * 7, C.pink, 0.5 + i * 0.18);
-          this.flash(e.x, 2, e.z, 24, C.pink, 1.6, 0.8);
+          for (let i = 0; i < 5; i++) this.g(3, e.x, e.z, 8 + i * 7, C.red, 0.5 + i * 0.18);
+          this.flash(e.x, 2, e.z, 24, C.red, 1.6, 0.8);
           break;
         case 'drop':
           this.flash(e.x, 1, e.z, 6, TC[e.tier], 1, 0.5);
@@ -1275,7 +1270,7 @@ export class View {
         c.w *= 0.5;
       }
       const u = 1 - c.t / c.life;
-      cb.add(c.x, c.y, c.z, 0, { s: c.s * Math.min(1, u * 3), walk: Math.round(c.a * 3) / 3, acc: c.r, id: 0 });
+      cb.add(c.x, c.y, c.z, 0, { s: c.s * Math.min(1, u * 3), walk: Math.round(c.a * 3) / 3, acc: c.r, id: ROLE.none });
       this.ch[k++] = c;
     }
     this.ch.length = k;
@@ -1315,14 +1310,14 @@ export class View {
     for (const c of this.cry) {
       c.t += dt;
       if (c.t > c.life) {
-        this.burst(c.x, 0.5, c.z, 5, { v: 4, u: 4, life: 0.45, cs: [C.lime, C.ice, C.white], s: 3, s2: 1, g: 10 });
+        this.burst(c.x, 0.5, c.z, 5, { v: 4, u: 4, life: 0.45, cs: [C.green, C.ice, C.white], s: 3, s2: 1, g: 10 });
         continue;
       }
       if (c.t > 0) {
         const g = Math.min(1, c.t / 0.16);
         cy.add(c.x, 0, c.z, c.rot, {
           s: c.s * (g < 1 ? g * 1.15 : 1),
-          id: 1,
+          id: ROLE.heal,
           flash: c.t < 0.06 || c.life - c.t < 0.05 ? 1 : 0,
         });
       }
@@ -1330,7 +1325,7 @@ export class View {
     }
     this.cry.length = k;
     if (this.cry.length)
-      for (let i = 0; i < this.cry.length; i += 9) r.light(this.cry[i].x, 0.8, this.cry[i].z, 3.2, C.lime, 0.5);
+      for (let i = 0; i < this.cry.length; i += 9) r.light(this.cry[i].x, 0.8, this.cry[i].z, 3.2, C.green, 0.5);
   }
   setting(S: Sim, dt: number) {
     // props, their lights, drifting snow
@@ -1343,7 +1338,7 @@ export class View {
     this.areas(S);
     for (const p of this.props)
       if (!p.big && Math.abs(p.x - cx) < hw && p.z > cz - hh && p.z < cz + hh + 3) {
-        this.pb[p.k].add(p.x, p.y, p.z, p.rot, { s: p.s, seed: p.seed, id: 1 });
+        this.pb[p.k].add(p.x, p.y, p.z, p.rot, { s: p.s, seed: p.seed, id: ROLE.prop });
       }
     for (const l of this.plights) r.light(l.x, l.y, l.z, l.r, l.c, l.i * (0.9 + 0.1 * Math.sin(this.t * 3 + l.x)));
     const W = r.aw / PPU + 4,
@@ -1355,7 +1350,7 @@ export class View {
         y = 5 - ((this.t * (0.25 + a * 0.4) + b * 7) % 5.2);
       const x = ((((a * W * 7 + this.t * 0.3 + Math.sin(this.t * 0.7 + i) * 0.3 - cx) % W) + W) % W) - W / 2 + cx,
         z = ((((b * Hh * 5 - cz) % Hh) + Hh) % Hh) - Hh / 2 + cz;
-      r.parts.put(x, y, z, i % 7 === 0 ? 2 : 1, 0, 0, 0, 0, 0.68, 0.66, 0.66, 0.24 + a * 0.4);
+      r.parts.put(x, y, z, i % 7 === 0 ? 2 : 1, 0, 0, 0, 0, 0.6, 0.62, 0.65, 0.2 + a * 0.35);
     }
     if (['vents', 'shelf', 'kelp', 'ruins'].includes(S.biome))
       if (R() < dt * 9) {
@@ -1382,11 +1377,11 @@ export class View {
       L = S.map.lm;
     if (!L) return;
     const p = S.p,
-      near = Math.hypot(p.x - L.x, p.z - L.z);
+      near = Math.hypot(p.x - L.x, p.z - L.z),
+      foe = L.k === 'lm_eye' && S.enemies.find(e => e.type === 'gazer' && !e.dead);
     if (L.k === 'lm_eye') {
       // sleeps until someone comes close, then watches them. When it is the boss, its lids are its guard.
-      const foe = S.enemies.find(e => e.type === 'gazer' && !e.dead),
-        slain = S.map.lair && S.beacon.state === 'done',
+      const slain = S.map.lair && S.beacon.state === 'done',
         want = foe ? (foe.shut ? 0 : 1) : near < 15 && !slain ? 1 : 0;
       this.eyeHit = foe && foe.flash > 0 && Math.floor(this.t * 22) % 2 ? 0.5 : 0;
       this.eye = this.eye + (want - this.eye) * (1 - Math.exp(-(foe ? 9 : want ? 2.2 : 1.1) * dt));
@@ -1397,7 +1392,7 @@ export class View {
       this.lookX = this.lookX + (Math.sin(a) * k * 0.55 - this.lookX) * (1 - Math.exp(-5 * dt));
       this.lookY = this.lookY + ((Math.cos(a) * k > 0 ? -0.3 : 0.28) * k - this.lookY) * (1 - Math.exp(-5 * dt));
       this.lid = this.eye * blink;
-      if (this.lid > 0.3) r.light(L.x, 2.4 * L.s, L.z + 4.4 * L.s, 8 * L.s, C.pink, 1.1 * this.lid);
+      if (this.lid > 0.3) r.light(L.x, 2.4 * L.s, L.z + 4.4 * L.s, 8 * L.s, C.red, 1.1 * this.lid);
     }
     if (L.k === 'lm_vent') {
       const t = this.t % 11,
@@ -1412,7 +1407,7 @@ export class View {
               vz: rr(-0.6, 0.6) * (1 + on * 2),
               g: hot ? 3.5 * on : -0.6,
               d: 0.4,
-              c: hot ? C.fire : C.smoke,
+              c: hot ? C.soft : C.smoke,
               s: 3 + ((R() * (hot ? 3 : 6)) | 0),
               s2: hot ? 1 : 10,
               sh: hot ? 0 : 2,
@@ -1422,7 +1417,7 @@ export class View {
             });
           }
       }
-      if (on) r.light(L.x, 6, L.z + 2, 13, C.fire, 1.5 * on);
+      if (on) r.light(L.x, 6, L.z + 2, 13, C.soft, 1.5 * on);
     }
     for (const q of this.props)
       if (q.big) {
@@ -1433,7 +1428,7 @@ export class View {
           q.y + (iris ? this.lookY * 0.64 * q.s : 0),
           q.z - (iris ? this.lookY * 0.77 * q.s : 0),
           0,
-          { s: q.s, id: 1, pa: q.k === 'lm_lids' ? this.lid : 0, flash: L.k === 'lm_eye' ? this.eyeHit : 0 },
+          { s: q.s, id: foe ? ROLE.boss : ROLE.prop, pa: q.k === 'lm_lids' ? this.lid : 0, flash: L.k === 'lm_eye' ? this.eyeHit : 0 },
         );
       }
   }
@@ -1463,16 +1458,14 @@ export class View {
         if (k < 0.1 || M.blocked(x, z)) continue;
         const y = 0.15 + (i % 4) * 0.35,
           l = 0.5 + k * 0.9;
-        r.beams.put(x - D.x * l * 1.5, y, z - D.z * l * 1.5, i % 3 ? 1 : 2, x, y, z, 0, 0.72, 0.97, 1, 0.4 + 0.5 * k);
+        r.beams.put(x - D.x * l * 1.5, y, z - D.z * l * 1.5, i % 3 ? 1 : 2, x, y, z, 0, 0.62, 0.67, 0.72, 0.3 + 0.4 * k);
       }
     }
     for (const s of M.sites || []) {
       if (Math.abs(s.x - cx) > 22 || Math.abs(s.z - cz) > 18) continue;
       if (s.kind === 'spring') {
-        const q = 6 + Math.sin(this.t * 2) * 0.15;
-        r.ground.put(s.x, 0.07, s.z, 0, q, q, 0, 10, 1, 0.75, 0.35, 0.9);
-        r.ground.put(s.x, 0.06, s.z, this.t * 0.3, 4.4, 4.4, 0, 4, 1, 0.6, 0.25, 0.35);
-        r.light(s.x, 1.2, s.z, 9, C.fire, 1.1);
+        r.field(s.x, s.z, 3 + Math.sin(this.t * 2) * 0.08, C.green, 0.55, 1, 1);
+        r.light(s.x, 1.2, s.z, 9, C.green, 1.1);
         if (R() < 0.5) {
           const a = R() * TAU,
             d = R() * 2.6;
@@ -1480,7 +1473,7 @@ export class View {
             vy: rr(1.5, 3),
             g: -0.5,
             d: 0.3,
-            c: R() < 0.4 ? C.gold : C.ice,
+            c: R() < 0.4 ? C.green : C.ice,
             s: 3,
             s2: 5,
             sh: 2,
@@ -1490,9 +1483,9 @@ export class View {
           });
         }
       } else if (s.kind === 'market' && !s.shut) r.light(s.x, 2.4, s.z, 8, C.gold, 0.8);
-      else if (s.kind === 'garden') r.light(s.x, 1.8, s.z, 8, C.pink, 0.7);
+      else if (s.kind === 'garden') r.light(s.x, 1.8, s.z, 8, C.cyan, 0.7);
       else if (s.kind === 'nest') r.light(s.x, 1.8, s.z, 8, C.red, 0.8);
-      else if (s.kind === 'vault') r.light(s.x, 2, s.z, 8, C.green, 0.8);
+      else if (s.kind === 'vault') r.light(s.x, 2, s.z, 8, C.gold, 0.8);
     }
     if (M.door && S.quakeT < 12 && S.quakeT > 0 && R() < 0.35)
       this.part(M.door.x + rr(-3, 3), 2.2, M.door.z + rr(-3, 3), {
@@ -1522,7 +1515,7 @@ export class View {
           vx: rr(-0.4, 0.4),
           g: -0.5,
           d: 0.3,
-          c: b > a ? C.pink : C.lime,
+          c: b > a ? C.red : C.green,
           s: 2 + ((R() * 3) | 0),
           s2: 4,
           sh: R() < 0.6 ? 2 : 0,
@@ -1544,7 +1537,7 @@ export class View {
           bl = Math.floor(this.t * 4) % 2;
         this.B(p.cls, 40).add(p.x, 0, p.z, q32(p.rot), {
           s: 1,
-          id: me ? 4 : 2,
+          id: me ? ROLE.me : ROLE.crew,
           rise: 0.44,
           hide: p.cls === 'anchor' ? 1 : 0,
           acc: RI.steel,
@@ -1571,7 +1564,10 @@ export class View {
       }
       if (p.dead) continue;
       S.as(p, () => this.actor(S, dt));
-      if (me) continue;
+      if (me) {
+        if (!(p.mist > 0)) r.ground.put(p.x, 0.07, p.z, 0, 1.7, 1.7, 0, 10, 1, 1, 1, 0.8);
+        continue;
+      }
       if (Math.abs(p.x - r.cam.x) > 20 || Math.abs(p.z - r.cam.z) > 16) continue;
       r.ground.put(p.x, 0.07, p.z, 0, 1.9, 1.9, 0, 10, c[0], c[1], c[2], 0.85);
       r.light(p.x, 1.6, p.z, 5.5, [0.8, 0.9, 0.85], 0.45);
@@ -1590,7 +1586,7 @@ export class View {
     if (p.dead) return;
     const o: CopyOpts = {
       s: 1,
-      id: p === S.me ? 4 : 2, // 4 marks you, so your silhouette stands out
+      id: p === S.me ? ROLE.me : ROLE.crew,
       walk: p.walk * 1.35,
       mv: clamp(p.moving / 5, 0, 1),
       flash: p.flash > 0.08 ? 1 : 0,
@@ -1660,7 +1656,7 @@ export class View {
         end = p.combo === 0,
         q = quick(1 - Math.max(0, p.swingT) / (end ? 0.34 : 0.25)),
         side = p.swingDir || 1;
-      if (on) sweep(q.trail, side, end ? 8.2 : 7, C.lav);
+      if (on) sweep(q.trail, side, end ? 8.2 : 7, C.soft);
       o.pa =
         p.parry > 0
           ? 0.5
@@ -1675,7 +1671,7 @@ export class View {
       }
       this.ghosts(p, o, dt);
       if (p.evis) {
-        r.light(p.x, 1.5, p.z, 9, C.violet, 0.7);
+        r.light(p.x, 1.5, p.z, 9, C.soft, 0.7);
         return;
       }
     } else {
@@ -1701,7 +1697,7 @@ export class View {
       }
     }
     if (p.dash && p.cls !== 'marlin') {
-      this.part(p.x, 0.9, p.z, { c: C.cyan, s: 9, s2: 3, sh: 1, life: 0.22, a: 0.5 });
+      this.part(p.x, 0.9, p.z, { c: C.soft, s: 9, s2: 3, sh: 1, life: 0.22, a: 0.5 });
     }
     if (p.cls === 'anchor') {
       // every step lands
@@ -1742,18 +1738,18 @@ export class View {
       q32(p.cls === 'marlin' && p.parry > 0 ? this.t * 30 : p.rot + twist),
       o,
     );
-    if (p.shield > 0) r.ground.put(p.x, 0.9, p.z, 0, 2.6, 2.6, 0, 10, 1, 0.85, 0.35, 1);
+    if (p.shield > 0) r.ground.put(p.x, 0.9, p.z, 0, 2.6, 2.6, 0, 10, 1, 1, 1, 1);
     if (S.n('lure')) {
       const x = p.x + Math.sin(p.lureA) * 1.6,
         z = p.z + Math.cos(p.lureA) * 1.6;
-      this.B('it_lure', 24).add(x, 1.7, z, p.lureA, { s: 0.9, id: 2 });
-      r.light(x, 1.7, z, 4, C.gold, 0.7);
+      this.B('it_lure', 24).add(x, 1.7, z, p.lureA, { s: 0.9, id: ROLE.crew });
+      r.light(x, 1.7, z, 4, C.white, 0.7);
     }
     if (S.n('segment') && p.coil >= 1 && R() < 0.25)
       this.arc(
         [p.x + rr(-0.6, 0.6), rr(0.2, 1.8), p.z + rr(-0.6, 0.6)],
         [p.x + rr(-0.6, 0.6), rr(0.2, 1.8), p.z + rr(-0.6, 0.6)],
-        C.volt,
+        C.white,
         0.08,
         1,
       );
@@ -1764,7 +1760,7 @@ export class View {
         w.state === 'out' ? 0.35 : w.y,
         w.z,
         w.state === 'out' ? w.r0 || 0 : (w.r0 = (this.t * 18) % TAU),
-        { id: 2 },
+        { id: ROLE.crew },
       );
       const n = 12;
       for (let i = 0; i < n; i++) {
@@ -1788,8 +1784,8 @@ export class View {
       }
     }
     if (p.pool) {
-      r.ground.put(p.pool.x, 0.12, p.pool.z, 0, 15, 15, Math.min(1, p.pool.t * 4), 8, 0.25, 0.8, 0.85, 1);
-      r.light(p.pool.x, 1, p.pool.z, 9, C.cyan, 0.7);
+      r.ground.put(p.pool.x, 0.12, p.pool.z, 0, 15, 15, Math.min(1, p.pool.t * 4), 8, 0.8, 0.85, 0.9, 1);
+      r.light(p.pool.x, 1, p.pool.z, 9, C.soft, 0.7);
       if (R() < 0.8) {
         const a = R() * TAU,
           d = rr(3, 7);
@@ -1811,13 +1807,13 @@ export class View {
     if (p.heave > 0 && R() < 0.6)
       this.part(p.x + rr(-0.4, 0.4), rr(0.2, 1.4), p.z + rr(-0.4, 0.4), {
         vy: 1.5,
-        c: C.fire,
+        c: C.soft,
         add: 1,
         s: 5,
         s2: 1,
         life: 0.3,
       });
-    if (p.huddle > 0) r.ground.put(p.x, 0.08, p.z, 0, 3.6, 3.6, 0, 10, ...C.cyan, 0.8);
+    if (p.huddle > 0) r.ground.put(p.x, 0.08, p.z, 0, 3.6, 3.6, 0, 10, ...C.soft, 0.8);
     if (p.cls === 'mako') {
       const h = p.hook;
       if (h) {
@@ -1841,7 +1837,7 @@ export class View {
             1,
           );
         }
-        this.B('gaffhook', 8).add(h.x, 1, h.z, a, { s: 1.1, id: 2 });
+        this.B('gaffhook', 8).add(h.x, 1, h.z, a, { s: 1.1, id: ROLE.crew });
         r.light(h.x, 1, h.z, 5, C.white, 0.8);
       }
       if (p.gaff && p.gaff.t > 0.22) {
@@ -1849,7 +1845,7 @@ export class View {
           L = 5 + 7.5 * u,
           X = Math.sin(p.aim),
           Z = Math.cos(p.aim),
-          c = u >= 1 ? C.gold : C.red;
+          c = u >= 1 ? C.white : C.soft;
         if (p === S.me) {
           r.beams.put(p.x + X, 0.1, p.z + Z, 2, p.x + X * L, 0.1, p.z + Z * L, 0, c[0], c[1], c[2], 0.8);
           r.ground.put(p.x + X * L, 0.1, p.z + Z * L, 0, 1.6, 1.6, 0, 10, c[0], c[1], c[2], 1);
@@ -1859,10 +1855,10 @@ export class View {
       const g = p.echo;
       if (g) {
         if (Math.floor(this.t * 24) % 2)
-          this.B('mako', 40).add(g.x, 0, g.z, q32(g.a), { s: 1, id: 2, ramp: RI.cyan, flash: 0.2 });
-        r.light(g.x, 1, g.z, 5, C.cyan, 0.9);
-        if (g.t > 0) r.ground.put(g.x, 0.07, g.z, 0, 2.6, 2.6, 0, 10, ...C.cyan, 0.9);
-        else this.part(g.x, 1, g.z, { c: C.cyan, s: 12, s2: 3, sh: 1, life: 0.3, a: 0.6 });
+          this.B('mako', 40).add(g.x, 0, g.z, q32(g.a), { s: 1, id: ROLE.crew, ramp: RI.cyan, flash: 0.2 });
+        r.light(g.x, 1, g.z, 5, C.soft, 0.9);
+        if (g.t > 0) r.ground.put(g.x, 0.07, g.z, 0, 2.6, 2.6, 0, 10, ...C.soft, 0.9);
+        else this.part(g.x, 1, g.z, { c: C.soft, s: 12, s2: 3, sh: 1, life: 0.3, a: 0.6 });
       }
     } else if (p.cls === 'brood') {
       for (const c of p.crabs || []) {
@@ -1870,7 +1866,7 @@ export class View {
         if (Math.abs(c.x - r.cam.x) > 19 || Math.abs(c.z - r.cam.z) > 16) continue;
         this.B('crabling', 40).add(c.x, c.y, c.z, q16(c.rot), {
           s: (c.big ? 1.25 : 0.8) * g,
-          id: 2,
+          id: ROLE.crew,
           walk: c.walk,
           mv: Math.min(1, Math.hypot(c.vx, c.vz) / 3),
           pa: c.bite,
@@ -1886,9 +1882,9 @@ export class View {
           p.focus.r * 3 + 1,
           0,
           10,
-          C.pink[0],
-          C.pink[1],
-          C.pink[2],
+          C.white[0],
+          C.white[1],
+          C.white[2],
           0.9,
         );
     }
@@ -1903,7 +1899,7 @@ export class View {
         if (g.t < 0.16)
           this.B(p.cls, 40).add(g.x, 0, g.z, q32(g.rot), {
             s: 1,
-            id: 2,
+            id: ROLE.crew,
             pa: 0.3,
             ramp: g.t < 0.05 ? RI.white : RI.violet,
             flash: g.t < 0.05 ? 1 : 0.3,
@@ -1930,16 +1926,16 @@ export class View {
       if (Math.floor(g.t * 60 + i) % 2 && g.t > 0.1) return;
       this.B(p.cls, 40).add(g.x, 0, g.z, q32(g.rot), {
         s: 1 - g.t * 0.9,
-        id: 0,
+        id: ROLE.none,
         pa: g.pa,
         ramp: g.t < 0.08 ? RI.ice : p.links > 0 ? RI.crimson : RI.violet,
         flash: 0.5,
       });
     });
     if (p.parry > 0) {
-      r.ground.put(p.x, 0.9, p.z, 0, 3.8, 3.8, 0, 10, 0.8, 0.72, 1, 1);
-      r.ground.put(p.x, 0.5, p.z, this.t * 14, 3.4, 3.4, 0.55, 4, 0.8, 0.72, 1, 1);
-      r.light(p.x, 1, p.z, 4.5, C.violet, 0.9);
+      r.ground.put(p.x, 0.9, p.z, 0, 3.8, 3.8, 0, 10, 1, 1, 1, 1);
+      r.ground.put(p.x, 0.5, p.z, this.t * 14, 3.4, 3.4, 0.55, 4, 1, 1, 1, 1);
+      r.light(p.x, 1, p.z, 4.5, C.soft, 0.9);
     }
   }
   // Mako's cue: Cull is ready and an enemy it would kill is in reach. Once for each, and again after Cull is spent.
@@ -1985,7 +1981,7 @@ export class View {
             s: 1 + 0.12 * Math.sin(this.t * 20),
             acc: RI[this.rockRamp(S)],
             ramp: RI[this.rockRamp(S)],
-            id: 3,
+            id: ROLE.foe,
           });
         continue;
       }
@@ -2018,7 +2014,7 @@ export class View {
         lz: R1.z * rk * 0.34,
         squash: Math.hypot(R1.x, R1.z) * rk * 0.14,
         s,
-        id: e.boss || e.part ? (el ? el[1] : 15) : el ? el[1] : 3,
+        id: el ? el[1] : e.boss || e.part ? ROLE.boss : ROLE.foe,
         acc: RI[el ? el[0] : EN_RAMP[e.type]],
         ramp: fz ? RI.ice : -1,
         walk: e.walk,
@@ -2067,7 +2063,7 @@ export class View {
         r.ground.put(e.x, 0.08, e.z, 0, e.r * 3 + 1.4, e.r * 3 + 1.4, 0, 10, ...C.red, 1);
       }
       if (e.toxin > 3 && R() < 0.1)
-        this.part(e.x + rr(-0.4, 0.4), 1.3, e.z, { vy: 1.6, c: C.lime, s: 3, sh: 2, k: 0.4, life: 0.6 });
+        this.part(e.x + rr(-0.4, 0.4), 1.3, e.z, { vy: 1.6, c: C.green, s: 3, sh: 2, k: 0.4, life: 0.6 });
       if (el && R() < 0.16)
         this.part(e.x + rr(-e.r, e.r), rr(0.3, 1.6), e.z + rr(-e.r, e.r), {
           vy: 1.8,
@@ -2101,24 +2097,26 @@ export class View {
             0,
             0,
             1,
-            0.9,
-            0.4,
+            1,
+            1,
             1,
           );
         }
-      if (e.root > 0) r.ground.put(e.x, 0.1, e.z, 0, e.r * 3, e.r * 3, 1, 9, 0.4, 0.95, 0.93, 1);
-      if (e.type === 'jelly') r.light(e.x, 1.2, e.z, 4.5, C.cyan, 0.5 + e.pose[0]);
-      if (e.type === 'angler') r.light(e.x + Math.sin(e.rot) * 2.2, 2.5, e.z + Math.cos(e.rot) * 2.2, 8, C.gold, 1.1);
+      if (e.root > 0) r.ground.put(e.x, 0.1, e.z, 0, e.r * 3, e.r * 3, 1, 9, 0.8, 0.86, 0.92, 1);
+      if (e.type === 'jelly') r.light(e.x, 1.2, e.z, 4.5, C.red, 0.5 + e.pose[0]);
+      if (e.type === 'angler')
+        r.field(e.x + Math.sin(e.rot) * 2.2, e.z + Math.cos(e.rot) * 2.2, 1.6, C.red, 0.5, 1, 0);
+      if (e.type === 'angler') r.light(e.x + Math.sin(e.rot) * 2.2, 2.5, e.z + Math.cos(e.rot) * 2.2, 8, C.red, 1.1);
       if (e.type === 'diver') r.light(e.x + Math.sin(e.rot) * 0.5, 1.4, e.z + Math.cos(e.rot) * 0.5, 2.6, C.red, 0.6);
       if (e.type === 'chorister') {
-        r.light(e.x, 1.9, e.z, 4.5, C.gold, 0.6);
+        r.light(e.x, 1.9, e.z, 4.5, C.red, 0.6);
         for (const f of e.links || [])
-          if (!f.dead) r.beams.put(e.x, 1.8, e.z, 1, f.x, 1, f.z, 0, 1, 0.9, 0.5, 0.6 + 0.3 * Math.sin(this.t * 12));
+          if (!f.dead) r.beams.put(e.x, 1.8, e.z, 1, f.x, 1, f.z, 0, ...C.red, 0.6 + 0.3 * Math.sin(this.t * 12));
       }
       if (e.type === 'coil' || (e.part && e.i % 4 === 0))
-        r.light(e.x, 1.2, e.z, 4, C.volt, e.state === 'rush' ? 1 : 0.45);
+        r.light(e.x, 1.2, e.z, 4, C.red, e.state === 'rush' ? 1 : 0.45);
       if (e.type === 'bathyarch') {
-        r.light(e.x, 3, e.z + 2, 11, C.pink, 0.9);
+        r.light(e.x, 3, e.z + 2, 11, C.red, 0.9);
         this.arms(e);
       }
       if (!e.boss && !e.part && e.hp < e.maxHp && e.spawnT <= 0) {
@@ -2126,7 +2124,7 @@ export class View {
           h = (e.type === 'shellback' ? 2.9 : 2.1) * s,
           f = clamp(e.hp / e.maxHp, 0, 1);
         r.beams.put(e.x - w - 0.06, h, e.z, 4, e.x + w + 0.06, h, e.z, 0, 0.04, 0.05, 0.1, 1);
-        r.beams.put(e.x - w, h, e.z, 2, e.x - w + 2 * w * f, h, e.z, 0, el ? 1 : 0.95, el ? 0.75 : 0.3, 0.32, 1);
+        r.beams.put(e.x - w, h, e.z, 2, e.x - w + 2 * w * f, h, e.z, 0, ...C.red, 1);
       }
     }
   }
@@ -2143,7 +2141,7 @@ export class View {
         const h = 5.5 * Math.sin(Math.PI * Math.sqrt(post));
         for (let i = 0; i < 9 && h > 0.1; i++) {
           const k = i / 8;
-          T.add(a.x + Math.sin(k * 4 + a.x) * 0.5 * k, h * k - 0.3, a.z, 0, { s: 1.5 - k, acc, id: 15 });
+          T.add(a.x + Math.sin(k * 4 + a.x) * 0.5 * k, h * k - 0.3, a.z, 0, { s: 1.5 - k, acc, id: ROLE.boss });
         }
         continue;
       }
@@ -2154,7 +2152,7 @@ export class View {
         T.add(a.x + dx * d, y, a.z + dz * d, a.rot, {
           s: 1.45 - k * 1.0,
           acc,
-          id: 15,
+          id: ROLE.boss,
           flash: e.flash > 0 && Math.floor(this.t * 22) % 2 ? 0.5 : 0,
         });
       }
@@ -2167,90 +2165,82 @@ export class View {
       if (Math.abs(s.x - r.cam.x) > 19 || Math.abs(s.z - r.cam.z) > 16) continue;
       switch (s.kind) {
         case 'urchinshot':
-          this.B('it_urchin', 24).add(s.x, 0.9, s.z, this.t * 11, { s: 0.6, id: 2 });
+          this.B('it_urchin', 24).add(s.x, 0.9, s.z, this.t * 11, { s: 0.6, id: ROLE.crew });
           break;
         case 'wave':
-          r.ground.put(s.x - Math.sin(s.a) * 1.5, 0.9, s.z - Math.cos(s.a) * 1.5, s.a, 5, 5, 0.62, 4, 0.8, 0.72, 1, 1);
-          r.light(s.x, 1, s.z, 4, C.violet, 0.8);
+          r.ground.put(s.x - Math.sin(s.a) * 1.5, 0.9, s.z - Math.cos(s.a) * 1.5, s.a, 5, 5, 0.62, 4, 1, 1, 1, 1);
+          r.light(s.x, 1, s.z, 4, C.soft, 0.8);
           break;
         case 'harpoon':
-          this.B('bolt', 40).add(s.x, 1, s.z, s.a, { s: 0.8, acc: RI.gold, id: 2 });
-          if (R() < 0.6) this.part(s.x, 1, s.z, { c: C.gold, add: 1, s: 3, life: 0.3 });
+          this.B('bolt', 40).add(s.x, 1, s.z, s.a, { s: 0.8, acc: RI.white, id: ROLE.crew });
+          if (R() < 0.6) this.part(s.x, 1, s.z, { c: C.white, add: 1, s: 3, life: 0.3 });
           break;
         case 'bolt':
-          this.B('bolt', 40).add(s.x, 1, s.z, s.a, { acc: RI.red, id: 15 });
+          this.B('bolt', 40).add(s.x, 1, s.z, s.a, { acc: RI.red, id: ROLE.shot });
           r.light(s.x, 1, s.z, 4, C.red, 0.8);
           break;
         case 'piranha':
-          this.B('fish', 60).add(s.x, 0.9, s.z, s.a, { acc: RI.sky, id: 2, seed: s.age });
+          this.B('fish', 60).add(s.x, 0.9, s.z, s.a, { acc: RI.sky, id: ROLE.crew, seed: s.age });
           break;
         case 'flask':
-          this.B('flaskp', 20).add(s.x, s.y, s.z, this.t * 12, { id: 2 });
-          r.light(s.x, s.y, s.z, 3, C.lime, 0.7);
-          if (R() < 0.7) this.part(s.x, s.y, s.z, { c: C.lime, s: 3, s2: 1, life: 0.3 });
+          this.B('flaskp', 20).add(s.x, s.y, s.z, this.t * 12, { id: ROLE.heal });
+          r.light(s.x, s.y, s.z, 3, C.green, 0.7);
+          if (R() < 0.7) this.part(s.x, s.y, s.z, { c: C.green, s: 3, s2: 1, life: 0.3 });
           break;
         default: {
           const k = SHOT[s.kind] || SPIT,
             pu = 1 + 0.14 * Math.sin(this.t * 18 + s.x);
-          this.B('shot', 420).add(s.x, 0.95, s.z, 0, { s: k[1] * 2 * pu, acc: RI[k[0]], id: s.team === 'e' ? 15 : 2 });
+          this.B('shot', 420).add(s.x, 0.95, s.z, 0, { s: k[1] * 2 * pu, acc: RI[k[0]], id: s.team === 'e' ? ROLE.shot : ROLE.crew });
           if (li++ < 14 && s.team === 'e')
             r.light(
               s.x,
               1,
               s.z,
               2.3,
-              s.kind === 'volt' ? C.volt : s.kind === 'ember' ? C.fire : s.kind === 'frost' ? C.ice : C.pink,
+              s.kind === 'volt' ? C.red : s.kind === 'ember' ? C.red : s.kind === 'frost' ? C.red : C.red,
               0.5,
             );
         }
       }
     }
   }
+  // Attacks about to land: the floor floods red until they do.
   zones(S: Sim) {
-    const g = this.r.ground;
+    const r = this.r,
+      g = r.ground;
     for (const z of S.zones) {
-      const c = tint(z.col),
-        pr = clamp(z.t / z.dur, 0, 1);
+      const c = z.team === 'e' ? C.red : C.white,
+        pr = clamp(z.t / z.dur, 0, 1),
+        k = 0.5 + 0.3 * pr;
       if (z.shape === 'circle') {
         if (z.fired && z.linger) {
           const f = Math.min(1, (z.linger - z.lt) * 1.5);
-          g.put(z.x, 0.1, z.z, 0, z.r * 2.2, z.r * 2.2, f, z.col === 'volt' ? 6 : 5, 1, 1, 1, 1);
-          if (R() < 0.08) this.r.light(z.x, 0.5, z.z, z.r * 2.6, c, 0.8);
-        } else if (z.dur > 0.05) g.put(z.x, 0.06, z.z, 0, z.r * 2, z.r * 2, pr, 0, c[0], c[1], c[2], 1);
+          g.put(z.x, 0.1, z.z, 0, z.r * 2.2, z.r * 2.2, f, 5, c[0], c[1], c[2], 1);
+          r.field(z.x, z.z, z.r, c, 0.6 * f, 1, 3);
+        } else if (z.dur > 0.05) r.field(z.x, z.z, z.r, c, k, pr, 3 + pr);
       } else if (z.shape === 'line') {
         if (z.fired && z.linger) {
           g.put(z.x, 1, z.z, z.rot, z.w, z.len, 1, 107, c[0], c[1], c[2], 1);
+          r.field(z.x, z.z, z.w * 0.9, c, 0.6, 1, 3, z.rot, z.len);
           for (let i = 1; i < 4; i++)
-            this.r.light(z.x + Math.sin(z.rot) * i * 5, 1, z.z + Math.cos(z.rot) * i * 5, 4.5, C.pink, 0.7);
+            r.light(z.x + Math.sin(z.rot) * i * 5, 1, z.z + Math.cos(z.rot) * i * 5, 4.5, c, 0.7);
         } else {
-          const x = z.track && !z.track.dead ? z.track.x : z.x,
-            zz = z.track && !z.track.dead ? z.track.z : z.z;
-          g.put(
-            x,
-            0.07,
-            zz,
-            z.track ? (z.track.la ?? z.rot) : z.rot,
-            z.w,
-            z.len,
-            pr,
-            z.thin ? 101 : 100,
-            C.red[0],
-            C.red[1],
-            C.red[2],
-            1,
-          );
+          const at = z.track && !z.track.dead ? z.track : z,
+            rot = z.track?.la ?? z.rot;
+          if (z.thin) g.put(at.x, 0.07, at.z, rot, z.w, z.len, pr, 101, c[0], c[1], c[2], 1);
+          else r.field(at.x, at.z, z.w / 2, c, k, pr, 3 + pr, rot, z.len);
         }
       }
     }
   }
-  stuff(S: Sim) {
+  stuff(S: Sim, dt: number) {
     const r = this.r,
       B = S.beacon;
     for (const t of S.things) {
       if (Math.abs(t.x - r.cam.x) > 20 || Math.abs(t.z - r.cam.z) > 18) continue;
       if (t.used && t.kind === 'barrel') continue;
       const near = S.nearThing === t && !t.used;
-      const id = near ? 10 : 9;
+      const id = t.used ? ROLE.prop : near ? ROLE.near : ROLE.thing;
       t.op = (t.op || 0) + ((t.used ? 1 : 0) - (t.op || 0)) * 0.2;
       const rot =
         t.kind === 'trio' || t.kind === 'beacon' || t.kind === 'gate'
@@ -2261,7 +2251,7 @@ export class View {
       const o: CopyOpts = { id, pa: t.op, hide: t.used ? 1 : 0, seed: t.id % 7 };
       if (t.kind === 'gate') {
         o.acc = t.dest === 'surface' ? RI.sky : RI[GATE[t.biome!]];
-        r.light(t.x, 1.6, t.z + 1, 8, t.dest === 'surface' ? C.ice : C.violet, 1);
+        r.light(t.x, 1.6, t.z + 1, 8, t.dest === 'surface' ? C.cyan : C.cyan, 1);
       }
       this.B(t.kind, 24).add(t.x, 0, t.z, rot, o);
       if (t.kind === 'trio' && !t.used)
@@ -2272,7 +2262,7 @@ export class View {
             1.15 + (sel ? 0.25 : 0) + Math.sin(this.t * 2 + i) * 0.05,
             t.z + TRIO[i][1],
             sel ? this.t * 2 : Math.sin(this.t + i) * 0.4,
-            { s: sel ? 1.15 : 0.85, id: sel ? 10 : 11 + ITEMS[t.items![i]].t },
+            { s: sel ? 1.15 : 0.85, id: sel ? ROLE.near : ROLE.tier + ITEMS[t.items![i]].t },
           );
           if (sel) {
             r.ground.put(t.x + TRIO[i][0], 0.16, t.z + TRIO[i][1], this.t, 2, 2, 0, 10, 1, 0.85, 0.35, 1);
@@ -2280,16 +2270,16 @@ export class View {
           }
         }
       if (t.kind === 'swap' && !t.used)
-        this.B(`it_${t.item!}`, 24).add(t.x, 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: 11 + ITEMS[t.item!].t });
+        this.B(`it_${t.item!}`, 24).add(t.x, 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: ROLE.tier + ITEMS[t.item!].t });
       if (!t.used) {
         if (t.kind === 'chest') r.light(t.x, 1, t.z + 0.6, 3, C.cyan, 0.55);
-        if (t.kind === 'big') r.light(t.x, 1, t.z + 0.8, 4, C.green, 0.7);
-        if (t.kind === 'legend') r.light(t.x, 1.4, t.z, 7, C.red, 1);
+        if (t.kind === 'big') r.light(t.x, 1, t.z + 0.8, 4, C.cyan, 0.7);
+        if (t.kind === 'legend') r.light(t.x, 1.4, t.z, 7, C.cyan, 1);
         if (t.kind === 'trio') r.light(t.x, 1.2, t.z + 0.6, 4, C.cyan, 0.6);
-        if (t.kind === 'clam') r.light(t.x, 0.9, t.z, 3.4, C.pink, 0.6);
-        if (t.kind === 'altar') r.light(t.x, 1.2, t.z, 4.5, C.red, 0.8);
+        if (t.kind === 'clam') r.light(t.x, 0.9, t.z, 3.4, C.cyan, 0.6);
+        if (t.kind === 'altar') r.light(t.x, 1.2, t.z, 4.5, C.cyan, 0.8);
         if (t.kind === 'vent') {
-          r.light(t.x, 1, t.z, 5, C.fire, 0.8);
+          r.light(t.x, 1, t.z, 5, C.soft, 0.8);
           if (R() < 0.3)
             this.part(t.x + rr(-0.2, 0.2), 0.6, t.z, {
               vy: 2,
@@ -2316,28 +2306,28 @@ export class View {
     }
     for (const q of S.picks) {
       if (Math.abs(q.x - r.cam.x) > 19 || Math.abs(q.z - r.cam.z) > 16) continue;
-      if (q.kind === 'gold') this.B('coin', 260).add(q.x, q.y, q.z, this.t * 6 + q.x, { id: 0 });
+      if (q.kind === 'gold') this.B('coin', 260).add(q.x, q.y, q.z, this.t * 6 + q.x, { id: ROLE.gold });
       else {
         const t = ITEMS[q.id].t,
           c = TC[t];
         this.B(`it_${q.id}`, 24).add(q.x, q.y + 0.35 + Math.sin(this.t * 3) * 0.08, q.z, this.t * 2.2, {
           s: 1.05,
-          id: 11 + t,
+          id: ROLE.tier + t,
         });
         r.light(q.x, 1, q.z, 4.5, c, 0.9);
         r.beams.put(q.x, 0.2, q.z, 3, q.x, 3.6 + t, q.z, 0, c[0], c[1], c[2], 0.4);
         r.beams.put(q.x, 0.2, q.z, 1, q.x, 3.2 + t, q.z, 0, 1, 1, 1, 0.5);
-        r.ground.put(q.x, 0.06, q.z, 0, 1.5, 1.5, 0, 10, c[0], c[1], c[2], 1);
+        r.field(q.x, q.z, 1.1, c, 0.6, 1, 1);
       }
     }
-    const Z = r.L.uZone,
-      M = S.map.beacon;
-    if (B.state === 'charging' && !S.arena) Z.value = [M.x, M.z, ZONE_R, B.charge / CHARGE_TIME];
-    else if (B.state === 'over') Z.value = [M.x, M.z, ZONE_R, B.over / 20 || 0.001];
-    else Z.value[3] = 0;
-    const so = S.sonar;
-    if (so) r.L.uRing.value = [so.x, so.z, so.r, 1];
-    else r.L.uRing.value[3] = 0;
+    const M = S.map.beacon;
+    if (B.state === 'charging' && !S.arena) r.field(M.x, M.z, ZONE_R, C.cyan, 0.5, B.charge / CHARGE_TIME, 2);
+    else if (B.state === 'over') r.field(M.x, M.z, ZONE_R, C.red, 0.42, B.over / 20, 2);
+    // The simulation forgets the sonar once its front has gone by; what it drew takes longer to fade.
+    if (S.sonar) this.ping = { x: S.sonar.x, z: S.sonar.z, t: S.sonar.r / 34 };
+    else if (this.ping && (this.ping.t += dt) > 4.6) this.ping = null;
+    const q = this.ping;
+    r.L.uRing.value = q ? [q.x, q.z, q.t, 1] : [0, 0, 0, 0];
   }
   finish() {
     for (const k in this.b) this.b[k].flush();
@@ -2366,7 +2356,7 @@ export class View {
     this.events(S);
     r.push(p.x, p.z, 1);
     this.setting(S, dt);
-    this.stuff(S);
+    this.stuff(S, dt);
     this.zones(S);
     this.preyCue(S);
     this.foes(S, dt);
@@ -2412,21 +2402,19 @@ export class View {
     r.push(0, 0, 0);
     this.setting(S, dt);
     const put = (k: ClassId, x: number, z: number, s: number, on: boolean, i: number, face = 0) => {
-      const A = o.look[k],
-        hop = on ? Math.max(0, 0.26 - o.since) * 4 : 0,
+      const hop = on ? Math.max(0, 0.26 - o.since) * 4 : 0,
         sway = Math.sin(this.t * 1.1 + i);
       this.B(k, 40).add(x, Math.sin(Math.min(1, hop) * Math.PI) * 0.35, z, (title ? face : -0.38) + sway * 0.07, {
         s: s * (1 + 0.012 * Math.sin(this.t * 2.2 + i)),
-        id: 2,
+        id: ROLE.me,
         walk: 0,
         mv: 0,
         flash: on && o.since < 0.07 ? 1 : 0,
       });
       {
-        const q = title ? 0.5 : 1;
-        r.light(x - 1.9, 1.7, z + 1.5, title ? 3 : 4.6, rgb(A[0]), 1.2 * q);
-        r.light(x + 1.8, 0.7, z + 0.7, title ? 2.8 : 4.2, rgb(A[1]), 1.2 * q);
-        r.light(x, 3.4, z + 1.8, title ? 3.6 : 5, [1, 0.9, 0.74], 0.4 * q);
+        const q = title ? 0.32 : 0.55;
+        r.light(x - 1.9, 1.7, z + 1.5, title ? 3 : 4.6, C.white, q);
+        r.light(x + 1.8, 0.7, z + 0.7, title ? 2.8 : 4.2, C.white, q * 0.6);
       }
     };
     if (title)
@@ -2478,7 +2466,6 @@ export class View {
     this.stepFx(dt);
     L.uDark.value = title ? 1.05 : 0.8;
     L.uLamp.value[3] = 0;
-    L.uZone.value[3] = 0;
     L.uRing.value[3] = 0;
     L.uPress.value = 1;
     r.setGas(S.gas);

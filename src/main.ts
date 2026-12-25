@@ -2,7 +2,7 @@
 import type { ClassDef, ClassId, Enemy, GameEvent, Input, ItemId, ModId, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
 import { BROOD_MAX } from './divers';
-import { Renderer, type Sheet } from './render';
+import { INK, Renderer, type Sheet } from './render';
 import { View } from './view';
 import { Sim, CHARGE_TIME } from './sim';
 import {
@@ -640,7 +640,7 @@ function hud(dt: number) {
     $('prompt').hidden = !v;
     $('prompt').innerHTML = v;
   });
-  if (t && t.cost) put('af', p.gold >= t.cost, v => ($('prompt').style.borderColor = v ? '#d8ab58' : '#4a3a3c'));
+  if (t && t.cost) put('af', p.gold >= t.cost, v => ($('prompt').style.borderColor = v ? INK.gold : '#3e4248'));
   else put('af', null, () => ($('prompt').style.borderColor = ''));
   // pointer to the beacon or the way out
   const g = B.state === 'done' ? S.things.find(q => q.kind === 'gate') : S.things[0];
@@ -712,17 +712,17 @@ let mapT = 0;
 const mc = $<HTMLCanvasElement>('map').getContext('2d')!,
   mi = mc.createImageData(N, N);
 const DOT: Record<Thing['kind'], string> = {
-  chest: '#6ff2ee',
-  big: '#6be08a',
-  legend: '#ff5a45',
-  trio: '#cfe3ea',
-  clam: '#f27fa5',
-  altar: '#d8404a',
-  swap: '#ff9a3a',
-  vent: '#ffb060',
-  barrel: '#9a6a41',
-  beacon: '#ffffff',
-  gate: '#c08aff',
+  chest: INK.cyan,
+  big: INK.cyan,
+  legend: INK.cyan,
+  trio: INK.cyan,
+  clam: INK.cyan,
+  altar: INK.cyan,
+  swap: INK.cyan,
+  vent: INK.soft,
+  barrel: '#7d858e',
+  beacon: INK.white,
+  gate: INK.white,
 };
 function drawMap() {
   const d = mi.data,
@@ -735,9 +735,9 @@ function drawMap() {
       continue;
     }
     const w = M.solid[k];
-    d[j] = w ? 38 : 104;
-    d[j + 1] = w ? 29 : 92;
-    d[j + 2] = w ? 38 : 88;
+    d[j] = w ? 34 : 92;
+    d[j + 1] = w ? 37 : 97;
+    d[j + 2] = w ? 41 : 103;
     d[j + 3] = 255;
   }
   mc.putImageData(mi, 0, 0);
@@ -745,29 +745,29 @@ function drawMap() {
     mc.fillStyle = c;
     mc.fillRect(Math.round(x + H - s / 2), Math.round(z + H - s / 2), s, s);
   };
-  for (const s of M.sites || []) if (S.reveal[M.idx(s.x, s.z)] && s.kind === 'spring') dot(s.x, s.z, '#ffb060', 6);
+  for (const s of M.sites || []) if (S.reveal[M.idx(s.x, s.z)] && s.kind === 'spring') dot(s.x, s.z, INK.green, 6);
   for (const t of S.things)
     if (t.seen && !t.used) {
       if (t.kind === 'beacon' || t.kind === 'gate') {
-        dot(t.x, t.z, '#07050a', 8);
+        dot(t.x, t.z, INK.dark, 8);
         dot(t.x, t.z, DOT[t.kind], 6);
       } else dot(t.x, t.z, DOT[t.kind], t.kind === 'barrel' ? 2 : 4);
     }
-  for (const q of S.picks) if (q.kind === 'item') dot(q.x, q.z, '#ffd24a', 3);
-  for (const e of S.enemies) if (e.boss && !e.hidden) dot(e.x, e.z, '#ff3b52', 6);
+  for (const q of S.picks) if (q.kind === 'item') dot(q.x, q.z, INK.gold, 3);
+  for (const e of S.enemies) if (e.boss && !e.hidden) dot(e.x, e.z, INK.red, 6);
   for (const q of S.team)
     if (q !== S.me && (!q.dead || q.down)) {
-      dot(q.x, q.z, '#07050a', 5);
-      dot(q.x, q.z, q.down ? (Math.floor(S.time * 4) % 2 ? '#ff3b52' : '#ffffff') : q.c.look[0], 3);
+      dot(q.x, q.z, INK.dark, 5);
+      dot(q.x, q.z, q.down ? (Math.floor(S.time * 4) % 2 ? INK.red : INK.white) : q.c.look[0], 3);
     }
-  dot(S.p.x, S.p.z, '#07050a', 6);
-  dot(S.p.x, S.p.z, '#ffcf52', 4);
+  dot(S.p.x, S.p.z, INK.dark, 6);
+  dot(S.p.x, S.p.z, INK.white, 4);
 }
 
 function onEvent(e: GameEvent) {
   sfx(e);
   if (e.t === 'down' && e.who !== S.me)
-    return toast(`<span style="color:#ff8a94">${e.who.name} is down.</span><p>Stand close to revive.</p>`, 3200);
+    return toast(`<span style="color:#ff8a96">${e.who.name} is down.</span><p>Stand close to revive.</p>`, 3200);
   if (e.t === 'gone') return toast(`<span>${e.who.name} is out until the next stage.</span>`, 3200);
   if (e.t === 'scout') return toast(`<span>${e.who.name} found the beacon.</span><p>It is on your map.</p>`, 3200);
   if (e.al) return;
@@ -808,7 +808,7 @@ function onEvent(e: GameEvent) {
       break;
     case 'quake':
       toast(
-        '<span style="color:#8fe6a0;font-size:26px">The rock splits open.</span><p>A sealed cave is on your map. The chest inside is free.</p>',
+        `<span style="color:${INK.green};font-size:26px">The rock splits open.</span><p>A sealed cave is on your map. The chest inside is free.</p>`,
         5600,
       );
       break;
