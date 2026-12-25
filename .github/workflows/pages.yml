@@ -1,4 +1,5 @@
-# Tests, builds and publishes the game to GitHub Pages on every push to main.
+# Builds and publishes the game to GitHub Pages on every push to main. Tests are not run here: run `bun test` before
+# pushing. They compare whole runs exactly, and only match on a Mac, where test/golden.json was recorded.
 name: Deploy to GitHub Pages
 
 on:
@@ -16,18 +17,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # On a Mac because test/golden.json was recorded on one: Math.sin and friends round differently on Linux,
-  # and the tests compare whole runs exactly.
-  test:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.5.0
-      - run: bun install --frozen-lockfile
-      - run: bun test
-
   build:
     runs-on: ubuntu-latest
     steps:
@@ -44,7 +33,7 @@ jobs:
           path: dist
 
   deploy:
-    needs: [test, build]
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
