@@ -1,4 +1,5 @@
 // All sound is synthesized here: short effects keyed to game events, and music that thickens as the fight does.
+import { Music, makeRoom } from './music';
 import type { BiomeId, EventOf, EventType, GameEvent } from './types';
 // All of these are made together by startAudio; until then only the ac checks run.
 let ac!: AudioContext,
@@ -8,8 +9,11 @@ let ac!: AudioContext,
   sfxG: GainNode,
   musG: GainNode,
   noise: AudioBuffer,
-  echo: DelayNode,
-  lp: BiquadFilterNode;
+  echo: DelayNode;
+/** Each effect plays a touch higher or lower every time, so repeats do not sound stamped out. */
+let bend = 1;
+/** The mood asked for last, for when the sound starts later. */
+let now: [BiomeId, number, boolean] = ['shelf', 0.12, false];
 const last: Record<string, number> = {};
 /** at: seconds from now. a: attack time. */
 interface ToneOpts {
@@ -44,11 +48,17 @@ export function startAudio() {
   allyG.gain.value = 0.28;
   allyG.connect(sfxG);
   curG = sfxG;
-  lp = ac.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 900;
-  musG.connect(lp);
-  lp.connect(master);
+  musG.connect(master);
+  // the music mostly lives in the room; effects only send their echoes there
+  const room = makeRoom(ac),
+    wet = ac.createGain(),
+    send = ac.createGain();
+  wet.gain.value = 1.1;
+  send.gain.value = 0.3;
+  musG.connect(wet);
+  wet.connect(room);
+  send.connect(room);
+  room.connect(master);
   echo = ac.createDelay(1);
   echo.delayTime.value = 0.33;
   const fb = ac.createGain();
@@ -60,12 +70,14 @@ export function startAudio() {
   el.connect(fb);
   fb.connect(echo);
   el.connect(master);
+  el.connect(send);
   noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   setVol('sfx', vol.sfx);
   setVol('music', vol.music);
-  nextT = ac.currentTime + 0.1;
+  music = new Music(ac, musG);
+  music.set(...now);
   setInterval(tick, 60);
 }
 function tone(f0: number, f1: number, t: number, v: number, type: OscillatorType = 'square', o: ToneOpts = {}) {
@@ -73,8 +85,8 @@ function tone(f0: number, f1: number, t: number, v: number, type: OscillatorType
     g = ac.createGain(),
     s = ac.createOscillator();
   s.type = type;
-  s.frequency.setValueAtTime(Math.max(20, f0), n);
-  s.frequency.exponentialRampToValueAtTime(Math.max(20, f1), n + t);
+  s.frequency.setValueAtTime(Math.max(20, f0 * bend), n);
+  s.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * bend), n + t);
   g.gain.setValueAtTime(0, n);
   g.gain.linearRampToValueAtTime(v, n + (o.a || 0.003));
   g.gain.exponentialRampToValueAtTime(0.0008, n + t);
@@ -100,8 +112,8 @@ function hiss(
   s.buffer = noise;
   b.type = type;
   b.Q.value = q;
-  b.frequency.setValueAtTime(f0, n);
-  b.frequency.exponentialRampToValueAtTime(Math.max(30, f1), n + t);
+  b.frequency.setValueAtTime(f0 * bend, n);
+  b.frequency.exponentialRampToValueAtTime(Math.max(30, f1 * bend), n + t);
   g.gain.setValueAtTime(v, n);
   g.gain.exponentialRampToValueAtTime(0.0008, n + t);
   s.connect(b);
@@ -363,6 +375,7 @@ export function sfx(e: GameEvent | { t: 'ui'; al?: undefined }) {
   const f = S[e.t as keyof typeof S] as ((e: unknown) => unknown) | undefined;
   if (!f) return;
   curG = e.al && !LOUD.has(e.t) ? allyG : sfxG;
+  bend = e.t === 'ui' ? 1 : r(0.94, 1.06);
   try {
     f(e);
   } catch {}
@@ -372,125 +385,13 @@ const LOUD = new Set<EventType>(['down', 'raised', 'gone', 'died', 'kill']);
 export const ui = () => sfx({ t: 'ui' });
 
 // ---------- music ----------
-let nextT = 0,
-  step = 0,
-  heat = 0,
-  target = 0,
-  boss = false,
-  seed = 0;
-const mid = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
-/** Root note and scale of each biome's music. */
-const SC: Record<BiomeId, [root: number, scale: number[]]> = {
-  shelf: [38, [0, 3, 5, 7, 10]],
-  wreck: [36, [0, 2, 3, 7, 8]],
-  vents: [37, [0, 1, 5, 7, 8]],
-  whale: [33, [0, 3, 5, 7, 10]],
-  hadal: [35, [0, 1, 4, 5, 7]],
-  kelp: [40, [0, 2, 4, 7, 9]],
-  ruins: [38, [0, 2, 3, 7, 9]],
-  glass: [36, [0, 2, 6, 7, 11]],
-};
-let key = SC.shelf;
+let music: Music | null = null;
 export function mood(biome: BiomeId, h: number, b: boolean) {
-  key = SC[biome] || SC.shelf;
-  target = h;
-  boss = b;
-}
-const rnd = (i: number) => {
-  const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5;
-  return x - Math.floor(x);
-};
-function mt(
-  f: number,
-  t: number,
-  v: number,
-  type: OscillatorType,
-  at: number,
-  o: { det?: number; a?: number; echo?: 1 } = {},
-) {
-  const n = at,
-    g = ac.createGain(),
-    s = ac.createOscillator();
-  s.type = type;
-  s.frequency.value = f;
-  if (o.det) s.detune.value = o.det;
-  g.gain.setValueAtTime(0, n);
-  g.gain.linearRampToValueAtTime(v, n + (o.a || 0.01));
-  g.gain.exponentialRampToValueAtTime(0.0006, n + t);
-  s.connect(g);
-  g.connect(musG);
-  if (o.echo) g.connect(echo);
-  s.start(n);
-  s.stop(n + t + 0.05);
-}
-function mh(f: number, t: number, v: number, at: number, type: BiquadFilterType = 'highpass') {
-  const g = ac.createGain(),
-    s = ac.createBufferSource(),
-    b = ac.createBiquadFilter();
-  s.buffer = noise;
-  b.type = type;
-  b.frequency.value = f;
-  g.gain.setValueAtTime(v, at);
-  g.gain.exponentialRampToValueAtTime(0.0006, at + t);
-  s.connect(b);
-  b.connect(g);
-  g.connect(musG);
-  s.start(at, Math.random() * 0.5);
-  s.stop(at + t + 0.02);
-}
-function kick(at: number, v: number) {
-  const g = ac.createGain(),
-    s = ac.createOscillator();
-  s.frequency.setValueAtTime(130, at);
-  s.frequency.exponentialRampToValueAtTime(38, at + 0.16);
-  g.gain.setValueAtTime(v, at);
-  g.gain.exponentialRampToValueAtTime(0.0008, at + 0.26);
-  s.connect(g);
-  g.connect(musG);
-  s.start(at);
-  s.stop(at + 0.3);
+  now = [biome, h, b];
+  music?.set(biome, h, b);
 }
 function tick() {
-  if (ac.state !== 'running') {
-    nextT = ac.currentTime + 0.1;
-    return;
-  }
-  heat += (target - heat) * 0.04;
-  lp.frequency.setTargetAtTime(500 + heat * 4200, ac.currentTime, 0.3);
-  const bpm = boss ? 132 : 104,
-    sl = 60 / bpm / 4;
-  if (nextT < ac.currentTime - 0.5) nextT = ac.currentTime + 0.05;
-  while (nextT < ac.currentTime + 0.2) {
-    const s = step % 16,
-      bar = Math.floor(step / 16),
-      t = nextT,
-      [root, sc] = key,
-      ch = [0, 0, 3, 1][bar % 4],
-      n = (d: number) => {
-        const k = d + ch,
-          o = Math.floor(k / 5);
-        return root + sc[((k % 5) + 5) % 5] + 12 * o;
-      };
-    if (s === 0 && bar % 2 === 0)
-      for (const d of [0, 2, 4])
-        for (const de of [-7, 7]) mt(mid(n(d) + 12), sl * 34, 0.05, 'sawtooth', t, { a: 1.2, det: de });
-    if (
-      heat > 0.15 &&
-      (s % 8 === 0 || (heat > 0.4 && s % 4 === 2 && rnd(s + (bar % 4)) > 0.35) || (boss && s % 2 === 0))
-    )
-      mt(mid(n(0)), sl * 1.8, 0.22, 'triangle', t);
-    if (heat > 0.1 && rnd((step % 64) + 900) > 0.74 - heat * 0.3)
-      mt(mid(n(Math.floor(rnd(step % 64) * 6)) + 36), sl * 3, 0.04 + heat * 0.02, 'triangle', t, { echo: 1 });
-    if (heat > 0.32) {
-      if (s % 8 === 0 || (boss && s % 4 === 0) || (heat > 0.7 && s === 10)) kick(t, 0.5);
-      if (heat > 0.5 && s % 8 === 4) mh(1700, 0.13, 0.13, t, 'bandpass');
-      if (heat > 0.42 && s % 2 === 0) mh(7000, 0.035, 0.035 + (s % 4 === 2 ? 0.025 : 0), t);
-    }
-    if (boss && s % 4 === 3) mt(mid(n(Math.floor(rnd((step % 32) + 50) * 5)) + 24), sl * 1.4, 0.06, 'square', t);
-    if (bar % 8 === 7 && s === 15) seed = Math.random() * 100;
-    step++;
-    nextT += sl;
-  }
+  if (ac.state === 'running') music?.advance(ac.currentTime + 0.25);
 }
 export function pauseAudio(p: boolean) {
   if (!ac) return;
