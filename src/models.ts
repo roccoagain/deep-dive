@@ -100,7 +100,7 @@ export interface PartOpts {
   flat?: Flag;
   /** Glow, 0 to 1. */
   em?: number;
-  /** 1: gone when pose z is up. 2: only there then. */
+  /** 1: gone when pose z is up. 2: only there when it is 1. 3: only there when it is 2. */
   hide?: number;
   sway?: number;
   /** What it turns around, and which way. */
@@ -369,7 +369,10 @@ export type ModelId =
 export const MODELS: Record<ModelId, Model> = {
   // Drowned knight: great helm, stacked pauldrons, chain across the chest, torn cape.
   anchor: () => {
-    const arm: PartOpts = { piv: [0, 1, 0], ax: Y, pose: [1.5, 0], hide: 1 },
+    const arm: PartOpts = { piv: [0, 1, 0], ax: Y, pose: [1.5, 0], hide: 3 },
+      // at rest: the anchor over one shoulder, tipped upright by pose b as it goes up there
+      rest: PartOpts = { piv: [0.52, 1.5, 0], ax: X, pose: [0, 1], walk: [0.045, 0], idle: [0.012, 0], hide: 1 },
+      free: PartOpts = { piv: [-0.58, 1.28, 0], ax: X, walk: [0.55, 0], idle: [0.03, 0], hide: 1 },
       D = Math.SQRT1_2;
     return [
       ...limb('iron', 'steel', 'steel', 'iron', 0.24, 1.32),
@@ -558,6 +561,13 @@ export const MODELS: Record<ModelId, Model> = {
           [0.66, 1.5, -0.14],
         ] as const
       ).map(q => P(cyl(0.025, 0.055, 0.06, 7), 'cream', { at: q })),
+      P(cap(0.13, 0.2, 10), 'navy', { at: [0.64, 1.1, 0.16], rot: [1.0, 0, 0], ...rest }),
+      P(cyl(0.12, 0.16, 0.28, 10), 'steel', { at: [0.6, 1.12, 0.4], rot: [0.9, 0, 0.15], ...rest }),
+      P(sph(0.16, 10, 7), 'brass', { at: [0.54, 1.27, 0.56], ...rest }),
+      ...group(anchorParts(rest, 0.92), [0.54, 1.2, 0.68], [PI + 0.62, 0, 0]),
+      P(cap(0.13, 0.24, 10), 'navy', { at: [-0.62, 1.06, 0], rot: [0, 0, -0.12], ...free }),
+      P(cyl(0.13, 0.18, 0.28, 10), 'steel', { at: [-0.65, 0.84, 0.05], rot: [-0.25, 0, -0.08], ...free }),
+      P(sph(0.16, 10, 7), 'brass', { at: [-0.66, 0.66, 0.1], ...free }),
       // arms with weapon: swing about the spine (pose a), fists shown while the anchor is thrown
       P(cap(0.13, 0.22, 10), 'navy', { at: [0.6, 1.06, 0.1], rot: [0.7, 0, 0], ...arm }),
       P(cyl(0.16, 0.12, 0.28, 10), 'steel', { at: [0.58, 0.96, 0.34], rot: [1.3, 0, 0], ...arm }),

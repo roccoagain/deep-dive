@@ -197,7 +197,7 @@ void main() {
     n = rotA(n, aAxis, a);
   }
   p.yz += aPose.zw * iPose.x;
-  if (aMat.z > 1.5 ? iPose.z < .5 : (aMat.z > .5 && iPose.z > .5)) p = vec3(0., -50., 0.);
+  if (aMat.z > 2.5 ? iPose.z < 1.5 : aMat.z > 1.5 ? abs(iPose.z - 1.) > .5 : (aMat.z > .5 && iPose.z > .5)) p = vec3(0., -50., 0.);
   p *= iScl.x;
   ${tumble}
   float r = iPos.w, c = cos(r), s = sin(r);

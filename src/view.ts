@@ -94,11 +94,11 @@ const GATE: Record<BiomeId, RampId> = {
 
 // Title screen places: x, z, facing. Anchor needs clear ground in front of him.
 const LINEUP: Record<ClassId, Vec3> = {
-  anchor: [-0.42, 0.1, -0.12],
-  plume: [-2.6, 0.1, 0.3],
-  marlin: [0.72, -1.75, -0.1],
-  brood: [1.72, 0.1, -0.3],
-  mako: [-1.6, -1.75, 0.2],
+  anchor: [-0.36, -0.55, -0.08],
+  plume: [-2.7, 0.2, 0.3],
+  marlin: [0.85, 0.6, -0.15],
+  brood: [1.95, 0.1, -0.35],
+  mako: [-1.6, 0.6, 0.2],
 };
 
 // A teammate's fight across the map stays quiet.
@@ -252,6 +252,8 @@ export class View {
   b: Record<string, Batch> = {};
   /** The last footfall drawn for each heavy walker. */
   steps = new WeakMap<Player, number>();
+  /** How long since each Anchor last used the anchor. */
+  rest = new WeakMap<Player, number>();
   pb: Record<string, Batch> = {};
   p: Particle[] = [];
   ch: Chunk[] = [];
@@ -1644,7 +1646,12 @@ export class View {
     } else if (p.inv > 0.4 && Math.floor(this.t * 16) % 2 && !p.dash) return;
     if (p.cull) return;
     if (p.cls === 'anchor') {
-      o.hide = p.weapon ? 1 : 0;
+      const busy = p.weapon || p.queued || p.swingT > 0 || p.pool,
+        rest = busy ? 0 : (this.rest.get(p) ?? 1) + dt;
+      this.rest.set(p, rest);
+      // held a moment after a swing, then heaved up onto the shoulder
+      o.hide = p.weapon ? 1 : rest < 0.12 ? 2 : 0;
+      o.pb = Math.max(0, 1 - (rest - 0.12) / 0.2) ** 2;
       const st = Math.max(0, p.swingT);
       if (p.weapon) o.pa = p.pose[0];
       else if (p.queued || st > 0) {
@@ -2406,7 +2413,6 @@ export class View {
         id: 2,
         walk: 0,
         mv: 0,
-        pa: k === 'anchor' ? 0.12 : 0,
         flash: on && o.since < 0.07 ? 1 : 0,
       });
       {
