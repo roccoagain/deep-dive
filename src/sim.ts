@@ -262,9 +262,9 @@ export class Sim {
       gold: 0,
       items: {},
       itemOrder: [],
-      cd: [0, 0, 0, 0, 0],
-      ch: [1, 1, 1, 1, 1],
-      maxCh: [1, 1, 1, 1, 1],
+      cd: [0, 0, 0, 0],
+      ch: [1, 1, 1, 1],
+      maxCh: [1, 1, 1, 1],
       inv: 0,
       sinceHurt: 99,
       shot: 0,
@@ -292,8 +292,6 @@ export class Sim {
       dealt: 0,
       flow: new Int16Array(0),
       noheal: 0,
-      swift: 0,
-      veil: 0,
       gasT: 0,
       comboT: 0,
       swingDir: 0,
@@ -301,21 +299,16 @@ export class Sim {
       queued: null,
       hurry: 1,
       heave: 0,
-      brace: 0,
-      soak: 0,
       fist: false,
       mist: 0,
       mt: 0,
-      gey: null,
       parry: 0,
       links: 0,
       linkT: 0,
       linkCd: 0,
       resets: 0,
       evis: 0,
-      cross: null,
       focus: null,
-      frenzy: 0,
       huddle: 0,
       grey: 0,
       gaff: null,
@@ -439,7 +432,6 @@ export class Sim {
       p.links = p.linkT = p.evis = 0;
       p.gaff = p.hook = p.echo = p.cull = null;
       clearKit(p);
-      p.swift = p.veil = 0;
       p.focus = null;
       if (p.crabs)
         for (const c of p.crabs) {
@@ -671,7 +663,7 @@ export class Sim {
     S.regen = 1 + 0.2 * l;
     S.block = hyper(0.115, n('scales'));
     S.cdr = Math.pow(0.89, n('chamber'));
-    p.maxCh[c.keys[0]] = 1 + n('spare');
+    p.maxCh[1] = 1 + n('spare');
   }
   modSafe(k: ModStat) {
     return this.mods ? this.mod(k) : 1;
@@ -784,10 +776,6 @@ export class Sim {
     let d = (raw * this.diff.hurt * 100) / (100 + S.armor);
     if (!o.dot) d = Math.max(1, d - S.flat);
     if (p.cls === 'anchor' && p.pool) d *= 0.7;
-    if (p.brace > 0) {
-      p.soak = (p.soak || 0) + d * 0.6;
-      d *= 0.4;
-    }
     d *= 1 - huddled(p);
     const full = p.hp > p.maxHp * 0.9;
     if (p.shield > 0) {
@@ -839,7 +827,7 @@ export class Sim {
         p.weapon = p.dash = p.pool = p.queued = null;
         p.gaff = p.hook = p.echo = p.cull = null;
         clearKit(p);
-        p.grey = p.swift = p.veil = 0;
+        p.grey = 0;
         p.evis = p.links = p.linkT = p.parry = p.mist = p.swingT = 0;
         const alone = !this.alive().length,
           by = src
@@ -1852,8 +1840,6 @@ export class Sim {
     if (p.flash > 0) p.flash -= dt;
     if (p.slow > 0) p.slow -= dt;
     if (p.noheal > 0) p.noheal -= dt;
-    if (p.swift > 0) p.swift -= dt;
-    if (p.veil > 0) p.veil -= dt;
     for (const b of Object.values(p.buffs)) {
       if (b.t > 0 && (b.t -= dt) <= 0) {
         b.n = 0;
@@ -1876,7 +1862,7 @@ export class Sim {
         if (p.dead) return;
       }
     }
-    for (let i = 1; i < 5; i++)
+    for (let i = 1; i < 4; i++)
       if (p.ch[i] < p.maxCh[i]) {
         const hold = i === 1 && p.weapon;
         if (!hold) p.cd[i] -= dt;
@@ -1895,12 +1881,7 @@ export class Sim {
       mz /= ml;
     }
     const K = SKILLS[p.cls];
-    let spd =
-      S.spd *
-      (p.slow > 0 ? 0.6 : 1) *
-      (p.brain ? p.hurry || 1 : 1) *
-      (p.swift > 0 ? 1.45 : 1) *
-      (p.heave > 0 ? 1.35 : 1);
+    let spd = S.spd * (p.slow > 0 ? 0.6 : 1) * (p.brain ? p.hurry || 1 : 1) * (p.heave > 0 ? 1.35 : 1);
     spd *= K.speed ? K.speed(this, p) : 1;
     if (p.dash) {
       const d = p.dash;
@@ -1955,9 +1936,9 @@ export class Sim {
     p.rot += angDiff(p.aim, p.rot) * (1 - Math.exp(-p.c.heft[2] * dt));
     for (let i = 0; i < 3; i++) p.pose[i] *= Math.exp(-9 * dt);
     if (v > 2 && this.gas.total > 0) this.gas.push(p.x, p.z, 1.2, p.vx * 0.12, p.vz * 0.12);
-    stepKit(this, p, dt);
+    stepKit(p, dt);
     K.update(this, p, I, dt);
-    for (let i = 1; i < 5; i++) {
+    for (let i = 1; i < 4; i++) {
       const key = NAMES[i]!,
         kept = I[`${key}T` as const] !== undefined;
       if (!I[key]) continue;
@@ -1973,7 +1954,7 @@ export class Sim {
           I[key] = false;
           if (p.ch[i] === p.maxCh[i]) p.cd[i] = this.cdOf(i);
           p.ch[i]--;
-          if (i === p.c.keys[2]) this.onUtil();
+          if (i === 2) this.onUtil();
           if (i === 3) this.onSpec();
         } else I[key] = false;
       } else if (!kept) I[key] = false;
@@ -1996,7 +1977,7 @@ export class Sim {
   }
   cdOf(i: number) {
     const p = this.p;
-    return p.c.cds[i] * p.s.cdr * (i === p.c.keys[0] ? Math.pow(0.85, this.n('spare')) : 1);
+    return p.c.cds[i] * p.s.cdr * (i === 1 ? Math.pow(0.85, this.n('spare')) : 1);
   }
   onUtil() {
     const k = this.n('net'),
@@ -2023,7 +2004,7 @@ export class Sim {
           e.kz += (p.z - e.z) * 3.6;
         }
       this.after(0.35, () => this.blast(p.x, p.z, 6, p.s.dmg * (2 + 3 * k), { proc: 0.5 }));
-      for (const i of [1, 2, 4]) p.ch[i] = p.maxCh[i];
+      for (const i of [1, 2]) p.ch[i] = p.maxCh[i];
     }
     k = this.n('plate');
     if (k) {

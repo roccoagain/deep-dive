@@ -40,7 +40,7 @@ export const PRESSURE: [from: number, name: string][] = [
 ];
 
 export const CLASSES: Record<ClassId, ClassDef> = {
-  // skills: attack, then four by index; keys: which index is the main skill (right-click), the second (E), the dash or guard (Space or Shift) and the ultimate (Q)
+  // skills: the attack, the main skill (right-click), the dash or guard (Space or Shift) and the ultimate (Q)
   anchor: {
     traits: [1, 3, 4],
     passive: ['Old iron', 'Go 4 s without being hurt and you mend 5% health a second until something hits you.'],
@@ -48,25 +48,23 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     tips: [
       'Heave skips the wind-up of your combo. Use it right after a swing lands.',
       'Throw the anchor past enemies. The recall drags the small ones back into your swing.',
-      'Brace before the big hit lands, not after. What you soak comes back out.',
       'Maelstrom, Heave, slam. The early collapse hits half again as hard.',
     ],
     name: 'Anchor',
     role: 'Juggernaut, heavy hits',
-    hp: 155,
+    hp: 165,
     spd: 5.8,
     heft: [5.5, 10, 11],
     dmg: 12,
-    armor: 14,
+    armor: 22,
     blurb: 'Swings a ship’s anchor. Slow to arrive, and very hard to get rid of.',
-    keys: [4, 1, 2, 3],
     skills: [
       [
         'Haymaker',
-        'Swing twice for 210%, then slam for 440%. The slam stuns and triggers items more. Each hit restores a little health.',
+        'Swing twice for 230%, then slam for 480%. The slam stuns and triggers items more. Each hit restores a little health.',
         [
-          ['Swing', 2.1],
-          ['Slam', 4.4],
+          ['Swing', 2.3],
+          ['Slam', 4.8],
         ],
       ],
       [
@@ -79,12 +77,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
         ],
       ],
       [
-        'Brace',
-        'For 2.5 s, take 60% less damage. Then it bursts out for 200%, up to 600% for what you soaked, and stuns.',
-        [
-          ['Least', 2],
-          ['Most', 6],
-        ],
+        'Heave',
+        'Shake off slows and run 35% faster for up to 4 s. Your next swing is the slam, 35% stronger. Swings that hit take 0.5 s off this.',
+        [['Slam', 6.48]],
       ],
       [
         'Maelstrom',
@@ -95,13 +90,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
           ['Slammed', 9],
         ],
       ],
-      [
-        'Heave',
-        'Shake off slows and run 35% faster for up to 4 s. Your next swing is the slam, 35% stronger. Swings that hit take 0.5 s off this.',
-        [['Slam', 5.94]],
-      ],
     ],
-    cds: [0, 5, 9, 13, 6],
+    cds: [0, 5, 6, 13],
   },
   plume: {
     traits: [2, 1, 2],
@@ -112,8 +102,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     look: ['#b9f04a', '#a472ff'],
     tips: [
       'Fight in corners and tunnels, where trapped gas gets thicker.',
-      'Geyser hits far harder on enemies that have been breathing gas a while. Cloud first, then Geyser.',
-      'Geyser, Congeal, Undertow: stun them in thick gas, harden it, shatter it.',
+      'Toxin makes everything hurt more, for the whole crew. Let them breathe before you hit hard.',
+      'Flask, Congeal, Undertow: thicken the gas, harden it, shatter it.',
     ],
     name: 'Plume',
     role: 'Mage, poison gas',
@@ -124,7 +114,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     armor: 0,
     blurb:
       'Bottles vent toxin. The gas really flows: it pools in corners, spills through gaps, and goes where you push it.',
-    keys: [1, 4, 2, 3],
     skills: [
       [
         'Spore flask',
@@ -136,9 +125,9 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       ],
       [
         'Undertow',
-        'A gust that shoves gas and enemies away for 160%. Shatters anything crystallized for 500%, and the shards hit others for 200%.',
+        'A gust that shoves gas and enemies away for 200%, stunning them. Shatters anything crystallized for 500%, and the shards hit others for 200%.',
         [
-          ['Gust', 1.6],
+          ['Gust', 2],
           ['Shatter', 5],
         ],
       ],
@@ -148,16 +137,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
         'All your gas hardens into crystal. Everything inside is frozen for 2.6 s and takes up to 700%, by gas thickness. Recharges Undertow.',
         [['At most', 7]],
       ],
-      [
-        'Geyser',
-        'The floor erupts after 0.6 s, stunning for 200% and leaving your thickest gas. Each stack of toxin adds 20%, up to 600%.',
-        [
-          ['Least', 2],
-          ['Most', 6],
-        ],
-      ],
     ],
-    cds: [0, 5, 9, 14, 7],
+    cds: [0, 4.5, 9, 14],
   },
   marlin: {
     traits: [4, 4, 1],
@@ -168,7 +149,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     look: ['#b79bff', '#5fd0ff'],
     tips: [
       'Third cut opens, next strike spends. Keep that rhythm and your cooldowns melt.',
-      'Crosscut comes back to where you are, not where you threw it. Skewer away and drag it through a crowd.',
+      'The finisher throws a crescent, so you can open enemies you cannot reach yet.',
       'Riptide and your cuts both work in the middle of a Skewer.',
       'Kills give Skewer straight back, even if an item gets there just before you do.',
       'Skewer goes through rock. Use it to cross walls and lose a crowd.',
@@ -181,14 +162,13 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     dmg: 12,
     armor: 0,
     blurb: 'One blade, no brakes. Every strike sets up the next, and standing still is the only mistake.',
-    keys: [1, 4, 2, 3],
     skills: [
       [
         'Quickcut',
-        'Two cuts for 100%, then a wide 190% finisher that throws a crescent.',
+        'Two cuts for 100%, then a wide 220% finisher that throws a crescent.',
         [
           ['Cut', 1],
-          ['Finisher', 1.9],
+          ['Finisher', 2.2],
           ['Opened', 2.2],
         ],
       ],
@@ -213,24 +193,19 @@ export const CLASSES: Record<ClassId, ClassDef> = {
           ['Final cut', 3],
         ],
       ],
-      [
-        'Crosscut',
-        'Throw a cutting edge along a line for 160%. Half a second later it flies back to you for 160% more, and opens what it hits.',
-        [['Each pass', 1.6]],
-      ],
     ],
-    cds: [0, 4, 6.5, 14, 7],
+    cds: [0, 4, 6.5, 14],
   },
   brood: {
     traits: [2, 1, 3],
     passive: [
       'Clutch',
-      'A crab hatches every 4 s until you have 5. Your kills often hatch one, up to 8. After 12 bites a crab molts: it grows and bites 70% harder.',
+      'A crab hatches every 4 s until you have 5. Your kills often hatch one, up to 8. After 8 bites a crab molts: it grows and bites 70% harder.',
     ],
     look: ['#ff8fb0', '#4fd0b0'],
     tips: [
       'Crabs use your items, so anything that triggers on a hit works on every bite.',
-      'Frenzy molts crabs twice as fast. Frenzy, wait, then Pop.',
+      'Molted crabs pop for nearly twice as much. Let them eat first, then Pop.',
       'Huddle leaves the crabs beside you. Use it when you are caught, not when you want damage.',
       'Crabs swarm whatever your shots hit. Aim at what you want gone first.',
     ],
@@ -242,17 +217,20 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     dmg: 12,
     armor: 0,
     blurb: 'Carries a clutch of eggs and a grudge. Never fights alone, even when diving alone.',
-    keys: [1, 4, 2, 3],
     skills: [
       [
         'Urchin sling',
-        'Sling urchins for 95%. Crabs swarm whatever you hit and bite it 30% harder. A crab bites for 56%, setting off items 30% as often.',
+        'Sling urchins for 95%. Crabs swarm whatever you hit and bite it 30% harder. A crab bites for 62%, setting off items 30% as often.',
         [
           ['Urchin', 0.95],
-          ['Bite', 0.56],
+          ['Bite', 0.62],
         ],
       ],
-      ['Sic', 'Every crab leaps to your cursor, landing for 125% each and stunning.', [['Each crab', 1.25]]],
+      [
+        'Sic',
+        'Every crab leaps to your cursor, landing for 125% each and stunning. One more hatches.',
+        [['Each crab', 1.25]],
+      ],
       [
         'Huddle',
         'Crabs rush back and shell around you for 3 s. You take 10% less damage for each one, up to 60%. One more hatches.',
@@ -266,17 +244,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
           ['Molted', 6.1],
         ],
       ],
-      [
-        'Frenzy',
-        'Two crabs hatch. For 4 s every crab bites 70% faster, and each bite counts twice toward molting.',
-        [],
-      ],
     ],
-    cds: [0, 5, 10, 12, 9],
+    cds: [0, 5, 10, 12],
   },
   mako: {
     traits: [3, 3, 3],
-    passive: ['Cold blood', 'Win back half of all damage taken after 2.5 s unhurt, or while cloaked.'],
+    passive: ['Cold blood', 'Win back half of all damage taken after 1.5 s unhurt.'],
     look: ['#ff4f6a', '#9fd0dc'],
     tips: [
       'A red X means Cull will kill it. Teammates leave marked elites to you for 3 s, so line up two.',
@@ -294,7 +267,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     dmg: 12,
     armor: 6,
     blurb: 'Works on commission. Smells blood in the water, and splits the take with the crew.',
-    keys: [1, 2, 4, 3],
     skills: [
       [
         'Gut',
@@ -313,19 +285,18 @@ export const CLASSES: Record<ClassId, ClassDef> = {
           ['Hook', 2.4],
         ],
       ],
-      ['Blackwater', 'Cloak yourself and your crew: untouchable for 1.1 s, faster for 2.4 s.', []],
+      [
+        'Backwash',
+        'Dash to your cursor, untouchable, leaving an echo behind. It rushes back to you, stunning for 180%. Each hit takes 1 s off Gaff.',
+        [['Echo', 1.8]],
+      ],
       [
         'Cull',
         'Leap to your cursor for 450%. Executes elites under half health and bosses under 15%, which refreshes Cull and pays every diver a bonus share.',
         [['Strike', 4.5]],
       ],
-      [
-        'Backwash',
-        'Dash to your cursor, leaving an echo behind. It rushes back to you, stunning for 180%. Each hit takes 1 s off Gaff.',
-        [['Echo', 1.8]],
-      ],
     ],
-    cds: [0, 4, 11, 14, 7],
+    cds: [0, 4, 5.5, 14],
   },
 };
 

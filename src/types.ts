@@ -95,8 +95,8 @@ export type ShotKind =
   | 'ember'
   | 'frost';
 export type HitKind = ShotKind | 'cut' | 'back' | 'gas' | 'rust' | 'arc';
-/** The four skills as inputs. Skill index 1 to 4, in this order. */
-export type SkillInput = 'alt' | 'util' | 'spec' | 'aux';
+/** The skills as inputs: 1 is the main one, 2 the dash or guard, 3 the ultimate. */
+export type SkillInput = 'alt' | 'util' | 'spec';
 
 // ---------- data tables ----------
 export interface DiffDef {
@@ -122,7 +122,6 @@ export interface ClassDef {
   dmg: number;
   armor: number;
   blurb: string;
-  keys: number[];
   skills: SkillInfo[];
   cds: number[];
 }
@@ -373,8 +372,6 @@ export interface Player extends Pt {
   flash: number;
   slow: number;
   noheal: number;
-  swift: number;
-  veil: number;
   gasT: number;
   swingT: number;
   comboT: number;
@@ -407,13 +404,10 @@ export interface Player extends Pt {
   weapon: Weapon | null;
   pool: (Pt & { t: number; tk: number; burst?: number }) | null;
   heave: number;
-  brace: number;
-  soak: number;
   fist: boolean;
   // Plume
   mist: number;
   mt: number;
-  gey: (Pt & { t: number }) | null;
   // Marlin
   parry: number;
   links: number;
@@ -421,12 +415,10 @@ export interface Player extends Pt {
   linkCd: number;
   resets: number;
   evis: number;
-  cross: (Pt & { t: number }) | null;
   // Brood
   crabs?: Crab[];
   hatchT?: number;
   focus: Enemy | null;
-  frenzy: number;
   huddle: number;
   // Mako
   grey: number;
@@ -782,8 +774,6 @@ export interface EventMap {
   throw: Pt;
   recall: Pt;
   catch: Pt;
-  brace: Pt;
-  bracepop: Pt & { k: number };
   heave: Pt;
   maelstrom: Pt;
   flask: Pt;
@@ -791,8 +781,6 @@ export interface EventMap {
   shatter: Pt & { r: number };
   dissolve: Pt;
   reform: Pt;
-  gey: Pt;
-  geyser: Pt;
   congeal: { spots: Vec3[] };
   cut: Pt & { a: number; dir: number; n: number; end: boolean };
   ripe: Pt & { r: number };
@@ -808,14 +796,12 @@ export interface EventMap {
   sling: Pt & { a: number };
   sic: Pt;
   huddle: Pt;
-  frenzy: Pt;
   pop: Pt;
   crash: Pt & { r: number; wall?: Flag };
   gut: Pt & { a: number; dir: number; n: number };
   gaff: Pt & { a: Pt; b: Pt };
   throwhook: Pt;
   hooked: Pt;
-  cloak: Pt;
   mark: Pt;
   cull: Pt & { kills: number };
   bounty: Pt & { n: number };

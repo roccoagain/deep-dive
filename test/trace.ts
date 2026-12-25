@@ -38,7 +38,7 @@ const flat = (o: Record<string, unknown>): string =>
 
 export const CLASS_IDS = ['anchor', 'plume', 'marlin', 'brood', 'mako'];
 const BIOMES = ['shelf', 'kelp', 'ruins', 'wreck', 'vents', 'glass', 'whale', 'hadal'];
-const PRESS = ['alt', 'util', 'spec', 'aux'];
+const PRESS = ['alt', 'util', 'spec'];
 
 export function trace(G: Game, cls: string, seed: number, steps: number) {
   const ix = CLASS_IDS.indexOf(cls),
@@ -46,7 +46,7 @@ export function trace(G: Game, cls: string, seed: number, steps: number) {
     S = new G.Sim({ cls, seed, diff: ['shallows', 'open', 'crush'][seed % 3], crew }),
     moba = new G.Moba(),
     R = G.rng(seed + 1000),
-    I: Record<string, unknown> = { mx: 0, mz: 0, ax: 0, az: 0, altT: 1, utilT: 1, specT: 1, auxT: 1 },
+    I: Record<string, unknown> = { mx: 0, mz: 0, ax: 0, az: 0, altT: 1, utilT: 1, specT: 1 },
     h = hasher(),
     marks: string[] = [],
     seen = new Set<string>(),
@@ -92,7 +92,7 @@ export function trace(G: Game, cls: string, seed: number, steps: number) {
       const t = moba.target || moba.foe || goal;
       I.altHold = i % 100 < 50;
       moba.drive(S, I, { x: t.x, z: t.z }, i % 50 < 10, i % 400 < 60, dt);
-      if (i % 25 === 0) I[PRESS[Math.floor(R() * 4)]!] = true;
+      if (i % 25 === 0) I[PRESS[Math.floor(R() * 3)]!] = true;
       if (i % 70 === 0) I.use = true;
       if (i % 600 === 0) I.sonar = true;
       me.hover = i % 3 ? { x: t.x, z: t.z } : null;

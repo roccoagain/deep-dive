@@ -147,18 +147,7 @@ const S: Sounds & { ui(): void } = {
   site: () => {
     tone(520, 780, 0.3, 0.12, 'triangle', { echo: 1 });
   },
-  brace: () => tone(300, 520, 0.2, 0.2, 'triangle', { echo: 1 }),
-  bracepop: e => boom(0.6 + 0.4 * e.k),
   heave: () => tone(120, 340, 0.25, 0.2, 'sawtooth'),
-  gey: () => hiss(200, 900, 0.55, 0.18, 1),
-  geyser: () => {
-    boom(0.7);
-    hiss(900, 3000, 0.6, 0.3, 0.9);
-  },
-  frenzy: () => {
-    tone(500, 900, 0.1, 0.16, 'square');
-    tone(700, 1200, 0.22, 0.14, 'square');
-  },
   huddle: () => {
     tone(260, 180, 0.18, 0.2, 'triangle');
     hiss(900, 400, 0.2, 0.16, 2);
@@ -300,7 +289,6 @@ const S: Sounds & { ui(): void } = {
     tone(300, 70, 0.22, 0.34, 'sawtooth');
     hiss(3400, 400, 0.14, 0.3);
   },
-  cloak: () => gate('cl', 0.1) && (hiss(300, 1600, 0.5, 0.26, 0.9), tone(520, 1040, 0.4, 0.07, 'sine', { echo: 1 })),
   // A blade drawn over a double heartbeat: must not be mistaken for Marlin's 'ripe' or a cooldown coming back.
   prey: () =>
     gate('prey', 0.25) &&

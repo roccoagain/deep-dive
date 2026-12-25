@@ -57,6 +57,8 @@ export function hatch(S: Sim, p: Player, x: number, z: number, n = 1) {
 const leap = (c: Crab, x: number, z: number, i: number) => {
   c.leap = { x0: c.x, z0: c.z, x1: x, z1: z, t: -0.03 * i, T: 0.3 + hyp(x - c.x, z - c.z) * 0.02 };
 };
+/** Bites until a crab molts. */
+const MOLT = 8;
 function stepCrabs(S: Sim, p: Player, dt: number) {
   const s = p.s,
     C = p.crabs || [],
@@ -117,13 +119,13 @@ function stepCrabs(S: Sim, p: Player, dt: number) {
       tz = t.z + Math.cos(c.a) * t.r * 0.8;
       c.cd -= dt * s.as;
       if (d < t.r + 0.85 && c.cd <= 0) {
-        c.cd = p.frenzy > 0 ? 0.36 : 0.62;
+        c.cd = 0.62;
         c.bite = 1;
-        if (!c.big && (c.fed = (c.fed || 0) + (p.frenzy > 0 ? 2 : 1)) >= 12) {
+        if (!c.big && (c.fed = (c.fed || 0) + 1) >= MOLT) {
           c.big = 1;
           S.emit('molt', { x: c.x, z: c.z });
         }
-        S.hit(t, s.dmg * 0.56 * (c.big ? 1.7 : 1) * (root(t) === p.focus ? 1.3 : 1), {
+        S.hit(t, s.dmg * 0.62 * (c.big ? 1.7 : 1) * (root(t) === p.focus ? 1.3 : 1), {
           proc: 0.3,
           from: c,
           dir: Math.atan2(t.x - c.x, t.z - c.z),
@@ -166,7 +168,7 @@ function stepCrabs(S: Sim, p: Player, dt: number) {
   });
 }
 
-// ----- Mako: a gaff that stabs or hooks, a cloak for the crew, and an execute that pays -----
+// ----- Mako: a gaff that stabs or hooks, a dash with an echo, and an execute that pays -----
 export const prey = (e: Enemy) => (e.elite || e.boss) && !e.owner && e.hp <= e.maxHp * (e.boss ? 0.15 : 0.5);
 /** How far from Mako the leap can land. */
 export const CULL_REACH = 9.5;
@@ -336,7 +338,7 @@ export interface SkillSet {
   /** Use the first skill's key without spending a charge. */
   altFree?(S: Sim, p: Player): boolean;
   update(S: Sim, p: Player, I: Input, dt: number): void;
-  /** By skill index, 1 to 4. */
+  /** By skill index, 1 to 3. */
   cast: Record<number, Cast>;
 }
 export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
@@ -396,6 +398,7 @@ export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
             r = b ? b.r * 0.6 : 1;
           leap(q, t.x + Math.sin(a) * r, t.z + Math.cos(a) * r, i);
         });
+        hatch(S, p, p.x, p.z);
         S.emit('sic', { x: t.x, z: t.z });
       },
       2(S, p) {
@@ -407,11 +410,6 @@ export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
           if (!c.leap && hyp(c.x - p.x, c.z - p.z) > 3) leap(c, p.x + S.R.range(-1, 1), p.z + S.R.range(-1, 1), 0);
         }
         S.emit('huddle', { x: p.x, z: p.z });
-      },
-      4(S, p) {
-        p.frenzy = 4;
-        hatch(S, p, p.x, p.z, 2);
-        S.emit('frenzy', { x: p.x, z: p.z });
       },
       3(S, p) {
         const C = p.crabs;
@@ -438,14 +436,14 @@ export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
     },
   },
   mako: {
-    dash: 4,
+    dash: 2,
     speed: (S, p) => (p.gaff ? 0.6 : 1),
     update(S, p, I, dt) {
       const s = p.s;
       if (p.swingT > 0) p.swingT -= dt * s.as;
       stepHook(S, p, dt);
       stepEcho(S, p, dt);
-      if (p.grey > 0 && (p.sinceHurt > 2.5 || p.swift > 0)) {
+      if (p.grey > 0 && p.sinceHurt > 1.5) {
         const v = Math.min(p.grey, p.maxHp * 0.2 * dt);
         p.grey -= v;
         S.heal(v, true);
@@ -498,20 +496,11 @@ export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
         p.gaff = { t: 0 };
         S.emit('windup', { x: p.x, z: p.z });
       },
-      2(S, p) {
-        for (const q of S.team)
-          if (!q.dead && hyp(q.x - p.x, q.z - p.z) < 8) {
-            q.inv = Math.max(q.inv, 1.1);
-            q.swift = 2.4;
-            q.veil = 1.1;
-            S.emit('cloak', { x: q.x, z: q.z });
-          }
-      },
-      4(S, p, I) {
+      2(S, p, I) {
         if (p.gaff || p.hook || p.cull) return 'wait';
         const d = Math.max(3, Math.min(7, hyp(I.ax - p.x, I.az - p.z)));
         p.echo = { x: p.x, z: p.z, t: 0.7, a: p.aim, hits: new Set<Enemy>() };
-        p.inv = Math.max(p.inv, d / 32 + 0.05);
+        p.inv = Math.max(p.inv, d / 32 + 0.3);
         p.dash = { t: d / 32, x: Math.sin(p.aim), z: Math.cos(p.aim), s: 32 };
         S.emit('dash', { x: p.x, z: p.z, kind: 'backwash' });
       },

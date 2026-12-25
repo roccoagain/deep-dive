@@ -16,7 +16,7 @@ const RANGE: Record<ClassId, number> = {
   },
   D: Pt = { x: 0, z: 0 };
 // The skill that gets each diver somewhere faster.
-const RUN: Partial<Record<ClassId, SkillInput>> = { marlin: 'util', mako: 'aux', anchor: 'aux' };
+const RUN: Partial<Record<ClassId, SkillInput>> = { marlin: 'util', mako: 'util', anchor: 'util' };
 // Personality: wander, nerve, loyalty, each 0 to 1 (five steps on the sliders).
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
@@ -26,7 +26,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z),
     [wan, nerve, loyal] = B.tr as [number, number, number];
   I.mx = I.mz = 0;
-  I.fire = I.alt = I.util = I.spec = I.aux = false;
+  I.fire = I.alt = I.util = I.spec = false;
   I.altHold = (B.grip = (B.grip || 0) - dt) > 0;
   if (B.map !== M)
     Object.assign(B, {
@@ -361,8 +361,8 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     I.mx = dx;
     I.mz = dz;
     if (can(0.035)) {
-      if (p.cls === 'mako' && p.ch[4] > 0) {
-        I.aux = true;
+      if (p.cls === 'mako' && p.ch[2] > 0) {
+        I.util = true;
         I.ax = p.x + dx * 6;
         I.az = p.z + dz * 6;
       } else if (p.cls === 'anchor' || p.cls === 'plume' || (p.cls === 'brood' && crabs > 3)) I.util = true;
@@ -413,21 +413,18 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
       if (p.weapon ? p.weapon.t > 1.4 : td > 4.5 && td < 11) {
         if (can(0.05)) I.alt = true;
       }
-      if (td < 5 && (near > 2 || big || hurt) && can(0.03)) I.util = true;
-      if (td < 6 && !(p.heave > 0) && can(0.05)) I.aux = true;
+      if (td < 6 && !(p.heave > 0) && can(0.05)) I.util = true;
       if ((near > 2 || big) && td < 6 && can(0.03)) I.spec = true;
       break;
     case 'plume':
       if (p.ch[1] > 0 && T.crystal > S.time && td < 7 && can(0.12)) I.alt = true;
       if (td < 4.5 && can(0.04)) I.alt = true;
       if (hurt && td < 5 && can(0.03)) I.util = true;
-      if (td < 10 && (T.toxin > 6 || near > 2) && can(0.05)) I.aux = true;
       if ((near > 3 || big) && S.gas.total > 60 && can(0.02)) I.spec = true;
       break;
     case 'brood':
       if ((near > 2 || big) && crabs > 2 && can(0.03)) I.alt = true;
       if (hurt && td < 5 && can(0.04)) I.util = true;
-      if ((near > 1 || big) && crabs > 2 && can(0.04)) I.aux = true;
       if ((near > 3 || big) && crabs > 5 && can(0.02)) I.spec = true;
       break;
     case 'mako': {
@@ -446,13 +443,8 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
           I.altHold = true;
         } else if (td < 5 && can(0.04)) I.alt = true;
       }
-      if (
-        ((inc && hurt) || near > 3 || S.team.some(q => !q.dead && q !== p && q.hp < q.maxHp * 0.4 && dist(q, p) < 8)) &&
-        can(0.03)
-      )
+      if (p.ch[2] > 0 && !p.gaff && td < 7 && near > 1 && can(0.03)) {
         I.util = true;
-      if (p.ch[4] > 0 && !p.gaff && td < 7 && near > 1 && can(0.03)) {
-        I.aux = true;
         I.ax = T.x + (T.x - p.x) * 0.4;
         I.az = T.z + (T.z - p.z) * 0.4;
       }
@@ -474,7 +466,6 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
           through(T);
       }
       if (td < T.r + 3 && (near > 1 || big || inc) && can(0.06)) I.alt = true;
-      if (td < 8 && (near > 1 || big) && !p.dash && can(0.05)) I.aux = true;
       if ((near > 3 || big) && td < 7 && can(0.02)) I.spec = true;
       break;
     }

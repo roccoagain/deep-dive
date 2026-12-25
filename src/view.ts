@@ -103,12 +103,7 @@ const LINEUP: Record<ClassId, Vec3> = {
 
 // A teammate's fight across the map stays quiet.
 const FAR = new Set<EventType>([
-  'brace',
-  'bracepop',
   'heave',
-  'gey',
-  'geyser',
-  'frenzy',
   'huddle',
   'shot',
   'hit',
@@ -135,7 +130,6 @@ const FAR = new Set<EventType>([
   'gaff',
   'throwhook',
   'hooked',
-  'cloak',
   'mark',
   'cull',
   'riptide',
@@ -672,82 +666,13 @@ export class View {
           this.debris(e.x, 0.8, e.z, 26, this.rockRamp(S), 1.2, 9);
           this.burst(e.x, 0.6, e.z, 40, { v: 8, u: 5, life: 1, cs: [C.smoke, C.white], s: 7, s2: 14, k: 0.6 });
           break;
-        case 'brace':
-          this.g(3, e.x, e.z, 4.4, C.ice, 0.3);
-          this.flash(e.x, 1, e.z, 5, C.ice, 0.9, 0.25);
-          break;
-        case 'bracepop':
-          this.g(3, e.x, e.z, 10.5, C.white, 0.3);
-          this.g(12, e.x, e.z, 9, C.red, 0.22);
-          this.g(11, e.x, e.z, 8, C.dark, 1);
-          this.burst(e.x, 0.6, e.z, 24 + e.k * 40, {
-            v0: 4,
-            v: 11 + e.k * 6,
-            u: 4,
-            life: 0.5,
-            cs: [C.ice, C.white, C.red],
-            s: 5,
-            s2: 1,
-            add: 1,
-          });
-          this.flash(e.x, 1, e.z, 9 + e.k * 5, C.ice, 1.3, 0.25);
-          this.quake(e.x, e.z, 4 + e.k * 5);
-          break;
         case 'heave':
           this.g(3, e.x, e.z, 3.6, C.fire, 0.25);
           this.burst(e.x, 0.4, e.z, 14, { v: 4, u: 5, life: 0.5, cs: [C.fire, C.hot], add: 1, s: 4, s2: 1 });
           break;
-        case 'gey':
-          this.g(4, e.x, e.z, 6.4, C.lime, 0.6);
-          break;
-        case 'geyser':
-          for (let i = 0; i < 70; i++) {
-            const a = R() * TAU,
-              d = Math.sqrt(R()) * 1.6;
-            this.part(e.x + Math.sin(a) * d, rr(0, 0.5), e.z + Math.cos(a) * d, {
-              vx: Math.sin(a) * rr(0, 4),
-              vz: Math.cos(a) * rr(0, 4),
-              vy: rr(5, 15),
-              g: 16,
-              d: 0.6,
-              c: i % 4 ? C.lime : C.hot,
-              s: rr(5, 10),
-              s2: 3,
-              sh: i % 3 ? 2 : 0,
-              k: 0.55,
-              life: rr(0.6, 1.2),
-              a: 0.9,
-            });
-          }
-          this.g(3, e.x, e.z, 8, C.lime, 0.3);
-          this.g(11, e.x, e.z, 6, C.dark, 1.2);
-          this.debris(e.x, 0.3, e.z, 9, this.rockRamp(S), 0.8, 6);
-          this.flash(e.x, 1.5, e.z, 11, C.lime, 1.5, 0.35);
-          this.quake(e.x, e.z, 6);
-          break;
-        case 'frenzy':
-          this.g(3, e.x, e.z, 7, C.red, 0.35);
-          this.burst(e.x, 0.5, e.z, 26, { v: 6, u: 5, life: 0.6, cs: [C.red, C.fire, C.pink], s: 4, s2: 1, add: 1 });
-          this.flash(e.x, 1, e.z, 7, C.red, 1.1, 0.3);
-          break;
         case 'huddle':
           this.g(4, e.x, e.z, 7, C.cyan, 0.35);
           this.g(3, e.x, e.z, 3.6, C.white, 0.25);
-          break;
-        case 'cloak':
-          this.g(3, e.x, e.z, 4.6, C.cyan, 0.34);
-          this.burst(e.x, 0.8, e.z, 18, {
-            v: 3,
-            u: 3,
-            life: 0.7,
-            cs: [C.cyan, C.ice],
-            s: 6,
-            s2: 2,
-            sh: 1,
-            a: 0.7,
-            d: 3,
-          });
-          this.flash(e.x, 1, e.z, 6, C.cyan, 0.9, 0.3);
           break;
         case 'mark':
           for (const a of [0.785, -0.785])
@@ -1630,20 +1555,7 @@ export class View {
     if (p.mist > 0) {
       return;
     }
-    if (p.veil > 0) {
-      o.ramp = Math.floor(this.t * 12) % 3 ? RI.ice : RI.cyan;
-      if (Math.floor(this.t * 30) % 2) return;
-      if (R() < 0.5)
-        this.part(p.x + rr(-0.4, 0.4), rr(0.2, 1.6), p.z + rr(-0.4, 0.4), {
-          vy: 1,
-          c: C.cyan,
-          s: 5,
-          s2: 2,
-          sh: 2,
-          k: 0.5,
-          life: 0.5,
-        });
-    } else if (p.inv > 0.4 && Math.floor(this.t * 16) % 2 && !p.dash) return;
+    if (p.inv > 0.4 && Math.floor(this.t * 16) % 2 && !p.dash) return;
     if (p.cull) return;
     if (p.cls === 'anchor') {
       const busy = p.weapon || p.queued || p.swingT > 0 || p.pool,
@@ -1777,60 +1689,9 @@ export class View {
       }
     }
   }
-  // What a diver has running: geysers, stances, crabs, hooks.
+  // What a diver has running: stances, crabs, hooks.
   gear(S: Sim, p: Player, dt: number) {
     const r = this.r;
-    if (p.gey) {
-      const g = p.gey,
-        k = 1 - g.t / 0.6;
-      r.ground.put(g.x, 0.08, g.z, 0, 6.4, 6.4, 0, 10, 0.72, 0.94, 0.3, 1);
-      r.ground.put(g.x, 0.09, g.z, 0, 6.4 * k, 6.4 * k, 0, 10, 1, 1, 0.7, 1);
-      r.light(g.x, 0.6, g.z, 7, C.lime, 0.4 + k);
-      if (R() < 0.7)
-        this.part(g.x + rr(-1.4, 1.4), 0.1, g.z + rr(-1.4, 1.4), {
-          vy: rr(2, 5),
-          c: C.lime,
-          s: 4,
-          s2: 6,
-          sh: 2,
-          k: 0.5,
-          life: 0.4,
-          a: 0.8,
-        });
-    }
-    if (p.cross && p.cross.t > 0) {
-      const c = p.cross;
-      c.t -= dt;
-      for (let i = 0; i < 3; i++)
-        this.part(c.x + rr(-0.6, 0.6), rr(0.6, 1.2), c.z + rr(-0.6, 0.6), {
-          c: i ? C.violet : C.white,
-          add: 1,
-          s: 6,
-          s2: 1,
-          sh: 1,
-          life: 0.2,
-        });
-      r.ground.put(c.x, 0.1, c.z, this.t * 16, 2.6, 2.6, 0, 10, ...C.lav, 1);
-      r.light(c.x, 1, c.z, 5, C.violet, 1);
-    }
-    if (p.brace > 0) {
-      r.ground.put(p.x, 0.9, p.z, 0, 3.4, 3.4, 0, 10, 0.65, 0.92, 1, 1);
-      r.ground.put(
-        p.x,
-        0.08,
-        p.z,
-        0,
-        9.2,
-        9.2,
-        0,
-        10,
-        1,
-        0.35,
-        0.3,
-        0.35 + 0.5 * Math.min(1, ((p.soak || 0) / p.maxHp) * 2.5),
-      );
-      r.light(p.x, 1.4, p.z, 5, C.ice, 0.8);
-    }
     if (p.heave > 0 && R() < 0.6)
       this.part(p.x + rr(-0.4, 0.4), rr(0.2, 1.4), p.z + rr(-0.4, 0.4), {
         vy: 1.5,
@@ -1840,9 +1701,6 @@ export class View {
         s2: 1,
         life: 0.3,
       });
-    if (p.frenzy > 0)
-      for (const c of p.crabs || [])
-        if (R() < 0.3) this.part(c.x, 0.5, c.z, { vy: 1.6, c: C.red, add: 1, s: 4, s2: 1, life: 0.3 });
     if (p.huddle > 0) r.ground.put(p.x, 0.08, p.z, 0, 3.6, 3.6, 0, 10, ...C.cyan, 0.8);
     if (p.cls === 'mako') {
       const h = p.hook;

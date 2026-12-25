@@ -5,7 +5,7 @@ import { G as GRID } from './gas';
 import { H } from './map';
 import { angDiff, TAU } from './sim';
 import { DIVERS, type SkillSet } from './divers';
-import { reach, segDist } from './kits';
+import { segDist } from './kits';
 const fwd = (p: Pt, a: number, d: number) => ({ x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d });
 const cone = (S: Sim, p: Player, r: number, arc: number, a = p.aim) =>
   S.enemies.filter(
@@ -80,7 +80,7 @@ function spend(S: Sim, p: Player, e: Enemy, n: Strike) {
   r.wd = 0;
   S.emit('spend', { x: r.x, z: r.z, r: r.r });
   if (!n.spent++) {
-    for (let i = 1; i < 5; i++) p.cd[i] = Math.max(0, p.cd[i] - 1);
+    for (let i = 1; i < 4; i++) p.cd[i] = Math.max(0, p.cd[i] - 1);
     if (p.linkT > 0) p.linkCd -= 1;
     S.heal(p.maxHp * 0.01 + 1, true);
   }
@@ -159,7 +159,7 @@ export const SKILLS: Record<ClassId, SkillSet> = {
         const n = { spent: 0 };
         const L = uniq(cone(S, p, end ? 3.3 : 2.8, end ? 2.7 : 2.1));
         for (const e of L) {
-          strike(S, p, e, s.dmg * (end ? 1.9 : 1), n, { proc: end ? 1 : 0.7, dir: S.dirTo(p, e), kb: end ? 6 : 3 });
+          strike(S, p, e, s.dmg * (end ? 2.2 : 1), n, { proc: end ? 1 : 0.7, dir: S.dirTo(p, e), kb: end ? 6 : 3 });
           if (end) S.wound(e);
         }
         S.emit('cut', { x: p.x, z: p.z, a: p.aim, dir: p.swingDir, n: L.length, end });
@@ -275,23 +275,6 @@ export const SKILLS: Record<ClassId, SkillSet> = {
           },
         };
         S.emit('dash', { x: p.x, z: p.z, kind: 'skewer' });
-      },
-      4(S, p, I) {
-        // a thrown edge that comes back to wherever you are by then
-        const a = { x: p.x, z: p.z },
-          b = reach(S, p, I, 9, 5);
-        p.pose[1] = 1;
-        const pass = (a: Pt, b: Pt, wound?: boolean) => {
-          const n = { spent: 0 },
-            L = cutLine(S, a, b, 1.1, r => p.s.dmg * (1.6 + (spend(S, p, r, n) ? OPEN : 0)));
-          if (wound) for (const r of L) S.wound(r);
-          S.emit('slice', { a, b, x: b.x, z: b.z, n: L.length, big: 1 });
-        };
-        pass(a, b);
-        p.cross = { ...b, t: 0.5 };
-        S.after(0.5, () => {
-          if (!p.dead) pass(b, { x: p.x, z: p.z }, true);
-        });
       },
       3(S, p, I) {
         // vanish, and cut everything near the cursor to ribbons
@@ -409,12 +392,12 @@ export const SKILLS: Record<ClassId, SkillSet> = {
               fn: () => {
                 const L = uniq(cone(S, p, 3.5, 2.5));
                 for (const e of L) {
-                  S.hit(e, s.dmg * 2.1, { proc: 1, dir: S.dirTo(p, e), kb: 6 });
-                  S.heal(p.maxHp * 0.006 + 1, true);
+                  S.hit(e, s.dmg * 2.3, { proc: 1, dir: S.dirTo(p, e), kb: 6 });
+                  S.heal(p.maxHp * 0.008 + 1, true);
                 }
                 if (L.length) {
                   S.emit('thud', { n: L.length });
-                  p.cd[4] -= 0.5;
+                  p.cd[2] -= 0.5;
                 }
                 S.gas.push(p.x, p.z, 3.5, Math.sin(p.aim) * 5, Math.cos(p.aim) * 5);
               },
@@ -429,8 +412,8 @@ export const SKILLS: Record<ClassId, SkillSet> = {
               at: 0.46,
               fn: () => {
                 const q = fwd(p, p.aim, 2.3),
-                  n = S.blast(q.x, q.z, 2.9, s.dmg * 4.4 * hv, { proc: 1.5, stun: hv > 1 ? 1 : 0.7, quiet: 1 });
-                S.heal(n * (p.maxHp * 0.011 + 1.5), true);
+                  n = S.blast(q.x, q.z, 2.9, s.dmg * 4.8 * hv, { proc: 1.5, stun: hv > 1 ? 1 : 0.7, quiet: 1 });
+                S.heal(n * (p.maxHp * 0.013 + 1.5), true);
                 S.emit('slam', { x: q.x, z: q.z, r: 2.9 });
                 const o = p.pool;
                 if (o && o.t < 3.4 && Math.hypot(q.x - o.x, q.z - o.z) < 5.5) {
@@ -551,11 +534,6 @@ export const SKILLS: Record<ClassId, SkillSet> = {
         S.emit('throw', { x: p.x, z: p.z });
       },
       2(S, p) {
-        p.brace = 2.5;
-        p.soak = 0;
-        S.emit('brace', { x: p.x, z: p.z });
-      },
-      4(S, p) {
         p.heave = 4;
         p.slow = 0;
         if (!p.queued) p.swingT = 0;
@@ -632,7 +610,7 @@ export const SKILLS: Record<ClassId, SkillSet> = {
             r.frozen = 0;
             S.emit('shatter', { x: r.x, z: r.z, r: r.r });
           }
-          S.hit(e, p.s.dmg * (ice ? 5 : 1.6), { proc: ice ? 1.2 : 0.8, dir: a, kb: 17, stun: ice ? 0.9 : 0.35 });
+          S.hit(e, p.s.dmg * (ice ? 5 : 2), { proc: ice ? 1.2 : 0.8, dir: a, kb: 17, stun: ice ? 0.9 : 0.6 });
           if (ice) S.blast(r.x, r.z, 3, p.s.dmg * 2, { proc: 0.4, quiet: 1 });
         }
         for (let i = 1; i <= 4; i++) S.gas.push(p.x + X * i * 2, p.z + Z * i * 2, 1.4 + i * 0.8, X * 15, Z * 15);
@@ -651,11 +629,6 @@ export const SKILLS: Record<ClassId, SkillSet> = {
         p.mt = 0;
         S.gas.add(0, p.x, p.z, 2.3, 1);
         S.emit('dissolve', { x: p.x, z: p.z });
-      },
-      4(S, p, I) {
-        p.gey = { ...reach(S, p, I, 11), t: 0.6 };
-        p.pose[1] = 1;
-        S.emit('gey', { x: p.gey.x, z: p.gey.z });
       },
       3(S, p) {
         const g = S.gas;

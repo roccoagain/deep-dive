@@ -87,7 +87,7 @@ let R!: Renderer,
   fade = 0,
   mapObj: GameMap | null = null;
 const keys: Record<string, boolean> = {},
-  I: Input = { mx: 0, mz: 0, ax: 0, az: 0, altT: 1, utilT: 1, specT: 1, auxT: 1 },
+  I: Input = { mx: 0, mz: 0, ax: 0, az: 0, altT: 1, utilT: 1, specT: 1 },
   buf: Partial<Record<Press, number>> = {};
 const mmss = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 
@@ -195,11 +195,9 @@ function makeIcons() {
 /** A little mouse with one button lit. */
 const mouseIcon = (right: boolean) =>
     `<svg class="mb" viewBox="0 0 9 11" role="img" aria-label="${right ? 'Right' : 'Left'}-click"><path fill="currentColor" d="M2 0h5v1h1v1h1v7H8v1H7v1H2v-1H1V9H0V2h1V1h1zM2 1v1H1v3h7V2H7V1zM1 6v3h1v1h5V9h1V6z" fill-rule="evenodd"/><path fill="currentColor" d="${right ? 'M5 1h2v1h1v3H5z' : 'M2 1h2v4H1V2h1z'}"/></svg>`,
-  /** What fires each place in a diver's keys: main skill, second, dash (or guard), ultimate. */
-  SLOT_CODE = [['M2'], ['KeyE'], ['Space', 'ShiftLeft', 'ShiftRight'], ['KeyQ']],
-  SLOT_NAME = [mouseIcon(true), 'E', 'Space', 'Q'],
-  keyOf = (c: ClassId, i: number) => (i ? SLOT_NAME[CLASSES[c].keys.indexOf(i)] : mouseIcon(false)),
-  order = (c: ClassId) => [0, ...CLASSES[c].keys],
+  /** What fires each skill, by index: attack, main skill, dash (or guard), ultimate. */
+  SKILL_CODE = [['M0'], ['M2'], ['Space', 'ShiftLeft', 'ShiftRight'], ['KeyQ']],
+  SKILL_KEY = [mouseIcon(false), mouseIcon(true), 'Space', 'Q'],
   TABS = ['Overview', 'Skills', 'Records'];
 let tab = 1,
   since = 9;
@@ -208,7 +206,7 @@ const mark = (t: string) =>
   esc(t)
     .replace(/(\d[\d.,]*%(?: damage)?|\d[\d.]* s\b)/g, '<em class="d">$1</em>')
     .replace(
-      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierce|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|cloak|cloaked|executes?|refreshes cull|bonus share|win back|shield|leak gas|braces?|toward molting|slam it|run 35% faster|less damage|echo|shocks|jumps?|jumping)\b/gi,
+      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierce|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|jumps?|jumping)\b/gi,
       '<em class="k">$1</em>',
     );
 function pickCls(i: number) {
@@ -225,10 +223,9 @@ function drawTab() {
   if (tab === 1)
     $('tab').innerHTML =
       `<div class="sr pv"><div><kbd>Passive</kbd><b>${c.passive[0]}</b><p>${mark(c.passive[1])}</p></div></div>` +
-      order(k)
-        .map(i => {
-          const s = c.skills[i];
-          return `<div class="sr"><div class="bx">${icon(k + i, 48)}</div><div><kbd>${keyOf(k, i)}</kbd><b>${s[0]}</b><p>${mark(s[1])}</p></div></div>`;
+      c.skills
+        .map((s, i) => {
+          return `<div class="sr"><div class="bx">${icon(k + i, 48)}</div><div><kbd>${SKILL_KEY[i]}</kbd><b>${s[0]}</b><p>${mark(s[1])}</p></div></div>`;
         })
         .join('');
   else if (tab === 0) {
@@ -417,7 +414,7 @@ function start() {
   for (const k in keys) keys[k] = false;
   buildSkills();
   toast(
-    `<div>WASD to move. Hold ${mouseIcon(false)} to attack.<br>Skills: ${mouseIcon(true)}, E, Space or Shift to dash or guard, Q for your ultimate.<br>F opens things, R is sonar.</div>`,
+    `<div>WASD to move. Hold ${mouseIcon(false)} to attack.<br>Skills: ${mouseIcon(true)}, Space or Shift to dash or guard, Q for your ultimate.<br>F opens things, R is sonar.</div>`,
     9000,
   );
   drawItems();
@@ -436,10 +433,10 @@ const put = <T>(k: string, v: T, f: (v: T) => void) => {
 };
 function buildSkills() {
   const c = S.p.cls;
-  $('br').innerHTML = CLASSES[c].keys
+  $('br').innerHTML = [1, 2, 3]
     .map(
       i =>
-        `<div class="sk" id="sk${i}"><div class="bx">${icon(c + i, 48)}<u></u><b></b><span class="n"></span></div>${keyOf(c, i)}</div>`,
+        `<div class="sk" id="sk${i}"><div class="bx">${icon(c + i, 48)}<u></u><b></b><span class="n"></span></div>${SKILL_KEY[i]}</div>`,
     )
     .join('');
 }
@@ -528,12 +525,11 @@ function hud(dt: number) {
   put('sh', Math.ceil(p.shield), v => ($('hps').style.width = Math.min(100, (v / p.maxHp) * 100) + '%'));
   put('lv', p.level, v => ($('lv').textContent = 'Level ' + v));
   put('xp', Math.floor((p.xp / S.xpNeed(p.level)) * 100), v => ($('xpf').style.width = v + '%'));
-  for (const i of p.c.keys) {
+  for (const i of [1, 2, 3]) {
     const ready = p.ch[i] > 0 || (i === 1 && !!p.weapon),
       act =
-        (i === 4 && (p.heave > 0 || p.frenzy > 0 || (p.cross && p.cross.t > 0) || p.echo)) ||
         (i === 3 && (p.pool || p.evis || p.cull)) ||
-        (i === 2 && (p.dash || p.mist > 0 || p.brace > 0 || p.huddle > 0 || p.veil > 0)) ||
+        (i === 2 && (p.dash || p.mist > 0 || p.heave > 0 || p.huddle > 0 || p.echo)) ||
         (i === 1 && (p.weapon || p.parry > 0));
     const cd = i ? S.cdOf(i) : 1,
       f = i && p.ch[i] < p.maxCh[i] && !(i === 1 && p.weapon) ? Math.ceil((p.cd[i] / cd) * 20) * 5 : 0;
@@ -860,7 +856,6 @@ const f1 = (v: number) => String(Math.round(v * 10) / 10),
       ['WASD', 'Move'],
       [mouseIcon(false), 'Attack'],
       [mouseIcon(true), 'Main skill'],
-      ['E', 'Second skill'],
       ['Space', 'or <kbd>Shift</kbd> Dash or guard'],
       ['Q', 'Ultimate'],
       ['F', 'Use'],
@@ -881,14 +876,13 @@ function drawPause() {
   $('plv').textContent = `Level ${p.level}, ${Math.floor((p.xp / S.xpNeed(p.level)) * 100)}% to next`;
   $('pabs').innerHTML =
     `<div class="ab pv"><div><header><b>${c.passive[0]}</b><em>Passive</em></header><p>${c.passive[1]}</p></div></div>` +
-    order(p.cls)
-      .map(i => {
-        const k = c.skills[i],
-          chips =
-            (k[2] || [])
-              .map(q => `<span>${q[0]} <b>${Math.round(q[1] * s.dmg).toLocaleString('en-US')}</b></span>`)
-              .join('') + (i && p.maxCh[i] > 1 ? `<span>Charges <b>${p.maxCh[i]}</b></span>` : '');
-        return `<div class="ab"><div class="bx">${icon(p.cls + i, 48)}</div><div><header><kbd>${keyOf(p.cls, i)}</kbd><b>${k[0]}</b><em>${i ? f1(S.cdOf(i)) + ' s cooldown' : 'Hold to attack'}</em></header><p>${mark(k[1])}</p>${chips ? `<div class="chips">${chips}</div>` : ''}</div></div>`;
+    c.skills
+      .map((k, i) => {
+        const chips =
+          (k[2] || [])
+            .map(q => `<span>${q[0]} <b>${Math.round(q[1] * s.dmg).toLocaleString('en-US')}</b></span>`)
+            .join('') + (i && p.maxCh[i] > 1 ? `<span>Charges <b>${p.maxCh[i]}</b></span>` : '');
+        return `<div class="ab"><div class="bx">${icon(p.cls + i, 48)}</div><div><header><kbd>${SKILL_KEY[i]}</kbd><b>${k[0]}</b><em>${i ? f1(S.cdOf(i)) + ' s cooldown' : 'Hold to attack'}</em></header><p>${mark(k[1])}</p>${chips ? `<div class="chips">${chips}</div>` : ''}</div></div>`;
       })
       .join('');
   $('pstats').innerHTML = [
@@ -1017,8 +1011,8 @@ const press = (k: Press) => {
 // A key or mouse button going down, by its code. M0 is the left button and M2 the right.
 const down = (c: string) => {
   keys[c] = true;
-  const slot = SLOT_CODE.findIndex(L => L.includes(c));
-  if (slot >= 0) press(NAMES[S.me.c.keys[slot]]);
+  const slot = SKILL_CODE.findIndex(L => L.includes(c));
+  if (slot > 0) press(NAMES[slot]);
   else if (c === 'KeyF') press('use');
   else if (c === 'KeyR') I.sonar = true;
 };
@@ -1127,7 +1121,7 @@ function tick(dt: number) {
     I.ax = w.x;
     I.az = w.z;
     I.fire = !!keys.M0;
-    I.altHold = SLOT_CODE[S.me.c.keys.indexOf(1)].some(k => keys[k]);
+    I.altHold = SKILL_CODE[1].some(k => keys[k]);
     S.me.hover = w;
     let sd = dt;
     if (V.stop > 0) {
