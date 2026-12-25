@@ -1,0 +1,887 @@
+// Shared shapes for the whole game. Types only: nothing here exists at run time.
+import type { GameMap } from './map';
+
+/** A yes or no that the simulation often writes as 1 or 0. */
+export type Flag = boolean | 0 | 1;
+/** A spot on the sea floor. */
+export interface Pt {
+  x: number;
+  z: number;
+}
+export type Vec3 = [x: number, y: number, z: number];
+export type RGB = [r: number, g: number, b: number];
+/** Seeded random numbers: call for 0 to 1, or use the helpers. */
+export interface Rng {
+  (): number;
+  range(a: number, b: number): number;
+  int(a: number, b: number): number;
+  pick<T>(a: readonly T[]): T;
+}
+/** Walking distance from one spot to every cell; -1 is unreachable. */
+export type Flow = Int16Array;
+
+// ---------- ids ----------
+export type ClassId = 'riveter' | 'anchor' | 'plume' | 'marlin' | 'volt' | 'brood' | 'mako';
+export type DiffId = 'shallows' | 'open' | 'crush';
+export type BossId = 'crab' | 'angler' | 'coil' | 'bathyarch';
+export type EnemyId =
+  | BossId
+  | 'skitter'
+  | 'dart'
+  | 'spitter'
+  | 'puffer'
+  | 'jelly'
+  | 'diver'
+  | 'lurker'
+  | 'chorister'
+  | 'shellback'
+  | 'coilseg';
+export type EliteId = 'boiling' | 'frigid' | 'voltaic' | 'abyssal';
+export type ItemId =
+  | 'bearings'
+  | 'flippers'
+  | 'coral'
+  | 'barnacle'
+  | 'poultice'
+  | 'rust'
+  | 'doubloon'
+  | 'bulkhead'
+  | 'blastcap'
+  | 'bell'
+  | 'knife'
+  | 'scales'
+  | 'eel'
+  | 'harpoon'
+  | 'leech'
+  | 'adrenal'
+  | 'spare'
+  | 'roe'
+  | 'urchin'
+  | 'chum'
+  | 'net'
+  | 'valve'
+  | 'chamber'
+  | 'sponge'
+  | 'eye'
+  | 'lung'
+  | 'conch'
+  | 'pearl'
+  | 'smoker'
+  | 'well'
+  | 'tooth'
+  | 'plate'
+  | 'lure'
+  | 'segment'
+  | 'crown';
+export type BiomeId = 'shelf' | 'kelp' | 'ruins' | 'wreck' | 'vents' | 'glass' | 'whale' | 'hadal';
+export type ModId = 'rich' | 'feeding' | 'quiet' | 'dark' | 'swift' | 'twin' | 'toll';
+export type SiteKind = 'vault' | 'market' | 'spring' | 'nest' | 'garden';
+export type ThingKind =
+  'chest' | 'big' | 'legend' | 'trio' | 'clam' | 'altar' | 'barrel' | 'swap' | 'vent' | 'beacon' | 'gate';
+export type ShotKind =
+  | 'rivet'
+  | 'flask'
+  | 'wave'
+  | 'urchinshot'
+  | 'harpoon'
+  | 'piranha'
+  | 'spine'
+  | 'deflect'
+  | 'spit'
+  | 'volt'
+  | 'lure'
+  | 'bubble'
+  | 'bolt'
+  | 'ember'
+  | 'frost';
+export type HitKind = ShotKind | 'cut' | 'gas' | 'rust' | 'arc';
+/** The four skills as inputs. Skill index 1 to 4, in this order. */
+export type SkillInput = 'alt' | 'util' | 'spec' | 'aux';
+
+// ---------- data tables ----------
+export interface DiffDef {
+  id: DiffId;
+  name: string;
+  d: number;
+  hurt: number;
+  blurb: string;
+}
+/** Name, text, and the damage numbers shown on the pause screen. */
+export type SkillInfo = [name: string, text: string, numbers: [label: string, mult: number][]];
+export interface ClassDef {
+  traits: number[];
+  passive: [name: string, text: string];
+  look: [string, string];
+  tips: string[];
+  name: string;
+  role: string;
+  hp: number;
+  spd: number;
+  dmg: number;
+  armor: number;
+  blurb: string;
+  keys: number[];
+  skills: SkillInfo[];
+  cds: number[];
+}
+export interface EnemyDef {
+  name: string;
+  sub?: string;
+  hp: number;
+  dmg: number;
+  spd: number;
+  r: number;
+  cost: number;
+  minC: number;
+  w: number;
+  fly?: Flag;
+  heavy?: Flag;
+  boss?: Flag;
+  part?: Flag;
+  trophy?: ItemId;
+}
+export interface EliteDef {
+  name: string;
+  hp: number;
+  dmg: number;
+  cost: number;
+  tier: number;
+  color: string;
+  d: string;
+}
+export interface ItemDef {
+  t: number;
+  n: string;
+  d: string;
+}
+export interface BiomeDef {
+  name: string;
+  depth: number;
+  blurb: string;
+  gas: number;
+}
+/** What a trench modifier can change. */
+export type ModStat =
+  'loot' | 'spawn' | 'elite' | 'gold' | 'dark' | 'legend' | 'swift' | 'bossLoot' | 'bosses' | 'price' | 'bossHp';
+export type ModDef = { name: string; d: string } & Partial<Record<ModStat, number>>;
+
+// ---------- the map ----------
+export interface Room extends Pt {
+  r: number;
+  /** Half depth of a square room, when it differs from r. */
+  rz?: number;
+  sq?: Flag;
+  lm?: Flag;
+  site?: SiteKind;
+}
+/** Two rooms and the half width of the tunnel between them. */
+export type Link = [a: Room, b: Room, w: number] & { shut?: boolean };
+/** ax, az, bx, bz, radius: a solid capsule around the landmark's center. */
+export type LandmarkWall = number[];
+export interface LandmarkDef {
+  k: string;
+  r: number;
+  walls: LandmarkWall[];
+}
+export interface Landmark extends LandmarkDef, Pt {
+  s: number;
+  far?: Flag;
+}
+export interface Site extends Pt {
+  kind: SiteKind;
+  room: Room;
+  link: Link;
+  r: number;
+  shut?: boolean;
+  met?: boolean;
+}
+export interface Current {
+  a: Pt;
+  b: Pt;
+  X: number;
+  Z: number;
+  w: number;
+  l: number;
+}
+export interface Door extends Pt {
+  r: number;
+  cells: [cell: number, sdf: number][];
+  site: Site;
+}
+
+// ---------- input ----------
+/** Set to 1 for a player at the keyboard, whose presses are kept for a moment if the skill is not ready. */
+type Buffered = Partial<Record<`${SkillInput}T`, number>>;
+export interface Input extends Buffered, Partial<Record<SkillInput, boolean>> {
+  mx: number;
+  mz: number;
+  ax: number;
+  az: number;
+  fire?: boolean;
+  altHold?: boolean;
+  use?: boolean;
+  sonar?: boolean;
+  show?: boolean;
+  foe?: Enemy | null;
+}
+
+// ---------- divers ----------
+export interface Stats {
+  dmg: number;
+  as: number;
+  spd: number;
+  crit: number;
+  armor: number;
+  flat: number;
+  regen: number;
+  block: number;
+  cdr: number;
+}
+export interface Dash {
+  t: number;
+  x: number;
+  z: number;
+  s: number;
+  ghost?: Flag;
+  cut?: Flag;
+  tick?(dt: number): void;
+  end?(): void;
+}
+/** Anchor's anchor, once thrown. */
+export interface Weapon extends Pt {
+  state: 'fly' | 'out' | 'back';
+  y: number;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  t: number;
+  T: number;
+  early?: boolean;
+  hits?: Set<Enemy>;
+  r0?: number;
+}
+/** One of Brood's crabs. */
+export interface Crab extends Pt {
+  y: number;
+  vx: number;
+  vz: number;
+  rot: number;
+  cd: number;
+  a: number;
+  walk: number;
+  age: number;
+  bite: number;
+  tT?: number;
+  t?: Enemy | null;
+  fed?: number;
+  big?: Flag;
+  fx?: number;
+  fz?: number;
+  leap?: { x0: number; z0: number; x1: number; z1: number; t: number; T: number } | null;
+}
+/** Volt's ball lightning. */
+export interface Ball extends Pt {
+  vx: number;
+  vz: number;
+  t: number;
+  tk: number;
+  n?: number;
+  near?: number;
+  stop?: Flag;
+}
+export interface Hook extends Pt {
+  vx: number;
+  vz: number;
+  d: number;
+  max: number;
+  t: number;
+  e?: Enemy;
+  back?: Flag;
+}
+/** An after-image, drawn by the view. */
+export interface Ghost extends Pt {
+  rot: number;
+  pa?: number;
+  t: number;
+}
+export interface Wander extends Pt {
+  th?: Thing;
+}
+/** What a crewmate is thinking. */
+export interface Brain {
+  /** Personal offset, 0 to 1, so mates do not act in step. */
+  ph: number;
+  /** Wander, nerve, loyalty: 0 to 1. */
+  tr: number[];
+  map: GameMap | null;
+  mode: 'with' | 'roam';
+  wait: number;
+  stops: number;
+  dest: Wander | null;
+  last: Wander | null;
+  T: Enemy | null;
+  t: number;
+  hide: boolean;
+  gather: number;
+  react: number;
+  help: number;
+  way: Pt | null;
+  wayT: number;
+  wayF: Flow | null;
+  flow: Flow | null;
+  sx: number;
+  sz: number;
+  px: Pt | null;
+  still: number;
+  ang: number;
+  gap: number;
+  swap: number;
+  walk: boolean;
+  pause: number;
+  gl: number;
+  glT: number;
+  grip: number;
+  dir: number;
+  markT: number;
+  mood: string;
+}
+export interface Player extends Pt {
+  cls: ClassId;
+  c: ClassDef;
+  s: Stats;
+  name?: string;
+  brain?: Brain;
+  I?: Input;
+  vx: number;
+  vz: number;
+  /** Last spot that was clear of walls. */
+  fx?: number;
+  fz?: number;
+  r: number;
+  rot: number;
+  aim: number;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  level: number;
+  xp: number;
+  gold: number;
+  items: Partial<Record<ItemId, number>>;
+  itemOrder: ItemId[];
+  /** Cooldown, charges and most charges, by skill index. */
+  cd: number[];
+  ch: number[];
+  maxCh: number[];
+  buffs: Record<'adrenal' | 'valve', { n: number; t: number }>;
+  dealt: number;
+  flow: Flow;
+  // timers and stances: running while above 0
+  inv: number;
+  sinceHurt: number;
+  flash: number;
+  slow: number;
+  noheal: number;
+  swift: number;
+  veil: number;
+  gasT: number;
+  swingT: number;
+  comboT: number;
+  // drawing
+  pose: number[];
+  walk: number;
+  moving: number;
+  swingDir: number;
+  gh?: Ghost[];
+  // going down
+  dead: boolean;
+  down: boolean;
+  downT: number;
+  rev: number;
+  helped: boolean;
+  // items
+  conch: number;
+  coil: number;
+  lureT: number;
+  lureA: number;
+  // shared by several divers
+  shot: number;
+  combo: number;
+  side: boolean;
+  dash: Dash | null;
+  queued: { at: number; fn(): void } | null;
+  hover?: Pt | null;
+  hurry: number;
+  // Riveter
+  scrap: number;
+  spin: number;
+  over: number;
+  steam: number;
+  mag: (Pt & { x0: number; z0: number; t: number; T: number; on?: Flag }) | null;
+  // Anchor
+  weapon: Weapon | null;
+  pool: (Pt & { t: number; tk: number; burst?: number }) | null;
+  heave: number;
+  brace: number;
+  soak: number;
+  fist: boolean;
+  // Plume
+  mist: number;
+  mt: number;
+  gey: (Pt & { t: number }) | null;
+  // Marlin
+  parry: number;
+  links: number;
+  linkT: number;
+  linkCd: number;
+  resets: number;
+  evis: number;
+  cross: (Pt & { t: number }) | null;
+  // Volt
+  balls: Ball[];
+  fuses: Enemy[];
+  storm: number;
+  stT: number;
+  stR: number;
+  surge: number;
+  wire: { a: Pt; b: Pt; t: number; hit: Map<Enemy, number>; shock(e: Enemy): void } | null;
+  // Brood
+  crabs?: Crab[];
+  hatchT?: number;
+  focus: Enemy | null;
+  frenzy: number;
+  huddle: number;
+  // Mako
+  grey: number;
+  gaff: { t: number } | null;
+  hook: Hook | null;
+  echo: (Pt & { t: number; a: number; hits: Set<Enemy> }) | null;
+  cull: (Pt & { t: number }) | null;
+}
+
+// ---------- enemies ----------
+export interface TentacleArm extends Pt {
+  rot: number;
+  t: number;
+  len: number;
+  dl: number;
+  z0?: Zone;
+}
+/** Enough of an enemy to fire a shot or be blamed for a wound. */
+export interface Attacker extends Pt {
+  r: number;
+  dmg: number;
+  type: EnemyId;
+  elite: EliteId | null;
+  dead?: boolean;
+  hp?: number;
+}
+export interface Enemy extends Attacker {
+  id: number;
+  def: EnemyDef;
+  hp: number;
+  maxHp: number;
+  boss: boolean;
+  dead: boolean;
+  /** Set on the segments of a long boss: hits count against the owner. */
+  owner?: Enemy;
+  part?: Flag;
+  y: number;
+  vx: number;
+  vz: number;
+  /** Knockback. */
+  kx: number;
+  kz: number;
+  fx?: number;
+  fz?: number;
+  rot: number;
+  scale: number;
+  speed: number;
+  seed: number;
+  value: number;
+  reward: number;
+  bounty: number;
+  event?: boolean;
+  capped?: Flag;
+  // behavior
+  state: string;
+  st: number;
+  cd: number;
+  awake: boolean;
+  los: boolean;
+  losT: number;
+  hidden: Flag;
+  mul: number;
+  hold: number;
+  tg?: Player;
+  tgT: number;
+  tick: number;
+  bit: Flag;
+  /** Direction locked in for an attack. */
+  la?: number;
+  n: number;
+  last?: string;
+  q?: Pt;
+  o?: Pt;
+  sub?: number;
+  t0: number;
+  zone?: Zone;
+  dust: number;
+  // conditions
+  stun: number;
+  frozen: number;
+  chill: number;
+  root: number;
+  shielded: number;
+  toxin: number;
+  toxT: number;
+  crystal: number;
+  dots: { dps: number; t: number; own: Player }[];
+  gv: number;
+  gn: number;
+  // marks left by divers
+  rivets: number;
+  rivetT: number;
+  scrT: number;
+  scrBy?: Player;
+  /** Until when the enemy counts as being worked on by you. */
+  sMe: number;
+  cutT: number;
+  cutBy?: Player;
+  wd: Flag;
+  wdT: number;
+  vc: number;
+  vcT: number;
+  vcLock: number;
+  fuse: number;
+  preyT: number;
+  // drawing
+  spawnT: number;
+  flash: number;
+  walk: number;
+  pose: number[];
+  poseHold?: Flag;
+  links?: Enemy[];
+  eliteT: number;
+  burstT: number;
+  // The Long Coil
+  segs?: Enemy[];
+  trail?: (Pt & { h?: Flag })[];
+  i: number;
+  tail?: boolean;
+  st0?: number;
+  under?: Flag;
+  tr: number;
+  bitT: number;
+  // The Bathyarch
+  home?: Pt;
+  arms?: TentacleArm[];
+  phase: number;
+}
+
+// ---------- attacks ----------
+/** Items already used in this chain of hits. */
+export type Chain = Partial<Record<ItemId, number>>;
+export interface HitOpts {
+  proc?: number;
+  chain?: Chain;
+  nocrit?: Flag;
+  dir?: number;
+  stun?: number;
+  kb?: number;
+  kind?: HitKind;
+  dot?: Flag;
+  /** The part that was struck, when it is not the one that takes the damage. */
+  at?: Enemy;
+  /** Where the hit came from, when not from the diver. */
+  from?: Pt;
+}
+export interface BlastOpts extends HitOpts {
+  quiet?: Flag;
+  col?: string;
+}
+export interface Shot extends Pt {
+  team: 'p' | 'e';
+  kind: ShotKind;
+  own: Player;
+  y: number;
+  a: number;
+  spd: number;
+  vx: number;
+  vz: number;
+  rot: number;
+  dmg: number;
+  r: number;
+  age: number;
+  life: number;
+  pierce: number;
+  proc: number;
+  hits: Set<Enemy> | null;
+  chain?: Chain;
+  kb?: number;
+  stun?: number;
+  homing?: number;
+  target?: Enemy | null;
+  accel?: number;
+  min?: number;
+  curve?: number;
+  ghost?: Flag;
+  yank?: Flag;
+  wound?: Flag;
+  focus?: Flag;
+  rivet?: Flag;
+  src?: Attacker | null;
+  onWall?: ((s: Shot) => void) | null;
+  // lobbed
+  lob?: number;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  land?(s: Shot): void;
+}
+export type ShotSpec = Pick<Shot, 'x' | 'z' | 'a' | 'spd' | 'life' | 'kind'> & Partial<Shot>;
+/** A telegraphed attack on the ground. */
+export interface Zone extends Pt {
+  shape: 'circle' | 'ring' | 'line' | 'cone';
+  team: 'p' | 'e';
+  col: string;
+  rot: number;
+  t: number;
+  dur: number;
+  dmg: number;
+  r: number;
+  r0: number;
+  w: number;
+  len: number;
+  arc: number;
+  /** How long it stays after striking, and how long it has. */
+  linger: number;
+  lt: number;
+  tk: number;
+  every?: number;
+  spin?: number;
+  src?: Enemy;
+  follow?: Enemy;
+  track?: Enemy;
+  fired?: boolean;
+  orphan?: Flag;
+  mute?: Flag;
+  thin?: Flag;
+  onFire?(z: Zone): void;
+}
+export type ZoneSpec = Pick<Zone, 'shape' | 'x' | 'z'> & Partial<Zone>;
+
+// ---------- things on the floor ----------
+/** Chests, traders, the beacon and the ways out. Which extras are set depends on the kind. */
+export interface Thing extends Pt {
+  id: number;
+  kind: ThingKind;
+  r: number;
+  used: boolean;
+  seen: boolean;
+  rot: number;
+  sealed?: boolean;
+  locked?: boolean;
+  cost?: number;
+  tries?: number;
+  uses?: number;
+  items?: ItemId[];
+  item?: ItemId;
+  dest?: 'next' | 'deeper' | 'surface';
+  biome?: BiomeId;
+  mods?: ModId[];
+  /** How far open it is drawn. */
+  op?: number;
+}
+export interface Falling extends Pt {
+  y: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  t: number;
+}
+export type Pickup = Falling & ({ kind: 'gold'; v: number } | { kind: 'item'; id: ItemId; solo?: boolean });
+/** Rivets whose host just died. */
+export interface Wreck extends Pt {
+  rivets: number;
+  t: number;
+  dead?: undefined;
+  scrT?: number;
+  scrBy?: Player;
+}
+export interface Grave extends Pt {
+  r: number;
+  t: number;
+}
+export interface Spoil extends Grave {
+  paid: number;
+}
+/** Spends credits on enemies over time. */
+export interface Director {
+  m: number;
+  cr: number;
+  t: number;
+  lo: number;
+  hi: number;
+  w: { c: Card; s: Pt; el: EliteId | null; n: number } | null;
+}
+export interface Card {
+  id: EnemyId;
+  cost: number;
+}
+export interface Beacon {
+  state: 'idle' | 'charging' | 'done' | 'over';
+  charge: number;
+  over: number;
+  overN: number;
+  t: number;
+  inside?: boolean;
+  nIn?: number;
+  nUp?: number;
+  bosses?: Enemy[];
+  lastBoss?: Enemy;
+  paid?: boolean;
+}
+
+// ---------- events ----------
+type Who = Pt & { who: Player };
+/** Everything the simulation announces, and what comes with it. */
+export interface EventMap {
+  stage: { biome: BiomeId; mods: ModId[] };
+  site: Pt & { kind: SiteKind };
+  quake: Pt;
+  scout: { who: Player };
+  found: Pt & { kind: ThingKind };
+  sonar: {};
+  // divers
+  hurt: Pt & { v: number; big: boolean };
+  hurtdot: { v: number };
+  block: Pt;
+  heal: Pt & { v: number };
+  shield: Pt;
+  level: Pt;
+  ready: { i: number };
+  revive: Pt;
+  down: Who;
+  raised: Who;
+  gone: Who;
+  died: Pt;
+  won: {};
+  // hits and items
+  hit: Pt & { v: number; crit: boolean; y: number; dot?: Flag; kind?: HitKind };
+  clank: Pt;
+  execute: Pt;
+  rust: Pt;
+  freeze: Pt;
+  implode: Pt & { r: number };
+  conch: Pt & { r: number };
+  zap: Pt & { r: number };
+  net: Pt & { r: number };
+  arc: { a: Vec3; b: Vec3 };
+  beam: { a: Vec3; b: Vec3; col: string };
+  blast: Pt & { r: number; col?: string };
+  poof: Pt & { kind: ShotKind; wall?: Flag };
+  // enemies
+  spawn: Pt & { type: EnemyId; boss: boolean; elite: EliteId | null; r: number };
+  kill: Pt & { type: EnemyId; r: number; elite?: EliteId | null; boss?: boolean; scale?: number };
+  leak: Pt;
+  strike: { z: Zone };
+  slam: Pt & { r: number; foe?: Flag; big?: Flag };
+  armslam: Pt & { rot: number; len: number };
+  burst: Pt;
+  dust: Pt;
+  phase: Pt & { n: number };
+  blackout: {};
+  sfx: Partial<Pt> & { k: 'spit' | 'dart' | 'bolt' | 'swell' | 'roar' | 'chime' | 'beam' };
+  // the beacon
+  beacon: Pt;
+  boss: { types: EnemyId[] };
+  bossdown: {};
+  charged: Pt;
+  overcharge: Pt;
+  overpay: { n: number };
+  // things and items
+  gold: {};
+  poor: {};
+  open: Pt & { kind: ThingKind };
+  drop: Pt & { tier: number };
+  item: { id: ItemId };
+  swapped: { id: ItemId };
+  win: Pt;
+  lose: Pt;
+  altar: Pt;
+  // skills
+  shot: Pt & { kind: ShotKind; a: number; spin?: number };
+  dash: Pt & { kind: 'skewer' | 'backwash' };
+  windup: Pt;
+  refund: Pt;
+  detonate: Pt;
+  spray: Pt;
+  steam: Pt;
+  lob: Pt;
+  magnet: Pt;
+  clamp: Pt;
+  overclock: Pt;
+  swing: Pt & { a: number; dir: number };
+  punch: Pt & { a: number; side: number };
+  thud: { n: number };
+  throw: Pt;
+  recall: Pt;
+  catch: Pt;
+  brace: Pt;
+  bracepop: Pt & { k: number };
+  heave: Pt;
+  maelstrom: Pt;
+  flask: Pt;
+  gust: Pt & { a: number };
+  shatter: Pt & { r: number };
+  dissolve: Pt;
+  reform: Pt;
+  gey: Pt;
+  geyser: Pt;
+  congeal: { spots: Vec3[] };
+  cut: Pt & { a: number; dir: number; n: number; end: boolean };
+  ripe: Pt & { r: number };
+  spend: Pt & { r: number };
+  riptide: Pt;
+  deflect: Pt;
+  slice: Pt & { a: Pt; b: Pt; n: number; big?: Flag };
+  tide: Pt;
+  evis: Pt & { a: Pt; b: Pt; k: number };
+  evisend: Pt;
+  vbolt: Pt & { a: Vec3; b: Vec3; dud?: Flag; soft?: Flag };
+  primed: Pt & { r: number };
+  discharge: Pt & { n: number };
+  link: Pt & { a: Vec3; b: Vec3; soft?: Flag };
+  ball: Pt;
+  ballpop: Pt & { r: number };
+  surge: Pt;
+  storm: Pt;
+  sky: Pt & { k: number };
+  wire: Pt & { a: Pt; b: Pt };
+  hatch: Pt;
+  molt: Pt;
+  sling: Pt & { a: number };
+  sic: Pt;
+  huddle: Pt;
+  frenzy: Pt;
+  pop: Pt;
+  crash: Pt & { r: number; wall?: Flag };
+  gut: Pt & { a: number; dir: number; n: number };
+  gaff: Pt & { a: Pt; b: Pt };
+  throwhook: Pt;
+  hooked: Pt;
+  cloak: Pt;
+  mark: Pt;
+  cull: Pt & { kills: number };
+  bounty: Pt & { n: number };
+  /** Cull can now execute something. Raised by the view, for its sound; the simulation never sends it. */
+  prey: Pt;
+}
+export type EventType = keyof EventMap;
+/** An event as it sits in the queue. al: a teammate did it, not you. */
+export type EventOf<K extends EventType> = { t: K; al?: Flag } & EventMap[K];
+export type GameEvent = { [K in EventType]: EventOf<K> }[EventType];
+/** Events with nothing to say take no second argument. */
+export type EmitArgs<K extends EventType> = {} extends EventMap[K] ? [] : [data: EventMap[K]];

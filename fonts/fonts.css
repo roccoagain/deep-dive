@@ -1,0 +1,10 @@
+@font-face {
+  font-family: Jersey;
+  src: url(./jersey15.woff2) format('woff2');
+  font-display: block;
+}
+@font-face {
+  font-family: Pixelify;
+  src: url(./pixelify.woff2) format('woff2');
+  font-display: block;
+}

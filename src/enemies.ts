@@ -1,0 +1,846 @@
+// Enemy and boss behavior. Each AI gets the sim, the enemy, a slowed dt for its decisions, and the real dt.
+import type { Enemy, EnemyId, Pt, TentacleArm } from './types';
+import type { Sim } from './sim';
+import { TAU, angDiff, clamp } from './sim';
+const D: Pt = { x: 0, z: 0 };
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
+const face = (e: Enemy, a: number, k: number, dt: number) => {
+  e.rot += angDiff(a, e.rot) * (1 - Math.exp(-k * dt));
+};
+function go(S: Sim, e: Enemy, spd: number, dt: number) {
+  // toward the player, around walls
+  const v = spd * e.mul * dt;
+  if (e.los) {
+    const a = e.boss ? S.dirTo(e, S.p) : S.lead(e, e.def.spd, 0.32);
+    D.x = Math.sin(a);
+    D.z = Math.cos(a);
+  } else S.map.flowDir(S.playerFlow, e.x, e.z, D);
+  e.x += D.x * v;
+  e.z += D.z * v;
+  if (D.x || D.z) face(e, Math.atan2(D.x, D.z), 9, dt);
+}
+const set = (e: Enemy, s: string, t = 0) => {
+  e.state = s;
+  e.st = t;
+};
+// Keep a preferred distance, circling when in range.
+function hover(S: Sim, e: Enemy, near: number, far: number, dt: number) {
+  const d = dist(e, S.p);
+  if (!e.los || d > far) return go(S, e, e.def.spd, dt);
+  const a = S.dirTo(e, S.p),
+    s = e.seed > 0.5 ? 1 : -1,
+    k = d < near ? -1 : 0;
+  const v = e.def.spd * e.mul * dt * 0.8;
+  e.x += (Math.sin(a) * k + Math.cos(a) * s * 0.6) * v;
+  e.z += (Math.cos(a) * k - Math.sin(a) * s * 0.6) * v;
+  face(e, a, 7, dt);
+}
+export function spawnExtras(S: Sim, e: Enemy) {
+  if (e.type === 'coil') {
+    const segs: Enemy[] = (e.segs = []);
+    e.trail = [];
+    for (let i = 0; i < 13; i++) {
+      const s = S.spawn('coilseg', e.x, e.z, { quiet: 1, spawnT: 0 });
+      s.owner = e;
+      s.dmg = e.dmg * 0.6;
+      s.r = i > 9 ? 0.7 : 0.95;
+      s.scale = i > 9 ? 0.55 + (12 - i) * 0.13 : 1;
+      s.i = i;
+      s.tail = i === 12;
+      segs.push(s);
+    }
+  }
+  if (e.type === 'bathyarch') {
+    e.home = { x: e.x, z: e.z };
+    e.arms = [];
+    e.phase = 1;
+  }
+}
+
+type Behavior = (S: Sim, e: Enemy, dt: number, rdt: number) => void;
+export const AI: Partial<Record<EnemyId, Behavior>> = {
+  skitter(S, e, dt, rdt) {
+    e.st += dt;
+    e.cd -= dt;
+    const d = dist(e, S.p);
+    if (e.state === 'wind') {
+      face(e, S.dirTo(e, S.p), 8, dt);
+      e.pose[0] = Math.min(1, e.st / 0.28);
+      if (e.st > 0.3) {
+        set(e, 'leap');
+        e.la = S.lead(e, 15, 0.7);
+        e.rot = e.la!;
+      }
+    } else if (e.state === 'leap') {
+      const v = 15 * e.mul * dt;
+      e.x += Math.sin(e.la!) * v;
+      e.z += Math.cos(e.la!) * v;
+      if (!e.bit && S.touch(e, 0.75)) e.bit = 1;
+      if (e.st > 0.3) {
+        set(e, 'idle');
+        e.cd = 0.5;
+        e.bit = 0;
+      }
+    } else {
+      go(S, e, e.def.spd * (e.cd > 0 ? 0.8 : 1), dt);
+      if (d < 4 && e.cd <= 0 && e.los) set(e, 'wind');
+    }
+  },
+  dart(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    const d = dist(e, S.p);
+    if (e.state === 'wind') {
+      if (e.st < 0.36) {
+        e.la = S.lead(e, 24, 0.8);
+        face(e, e.la!, 14, dt);
+      }
+      e.pose[0] = Math.min(1, e.st / 0.4);
+      if (e.st > 0.52) {
+        set(e, 'dash');
+        e.bit = 0;
+        S.emit('sfx', { k: 'dart' });
+      }
+    } else if (e.state === 'dash') {
+      const v = 24 * Math.max(0.3, e.mul) * dt;
+      e.x += Math.sin(e.la!) * v;
+      e.z += Math.cos(e.la!) * v;
+      e.rot = e.la!;
+      if (!e.bit && S.touch(e, 0.7)) e.bit = 1;
+      if (e.st > 0.42) {
+        set(e, 'idle');
+        e.cd = S.R.range(0.9, 1.6);
+        if (S.C > 1.35)
+          for (const o of [-1.9, 1.9, Math.PI]) S.enemyShot(e, e.la! + o, 5.5, 0.5, 'spit', { life: 2.2 });
+      }
+    } else {
+      hover(S, e, 5, 8, dt);
+      if (e.cd <= 0 && e.los && d < 9) {
+        set(e, 'wind');
+        S.zone({
+          shape: 'line',
+          x: e.x,
+          z: e.z,
+          rot: S.dirTo(e, S.p),
+          len: 10,
+          w: 0.7,
+          dur: 0.5,
+          dmg: 0,
+          src: e,
+          thin: 1,
+          track: e,
+        });
+      }
+    }
+  },
+  spitter(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    if (e.state === 'wind') {
+      face(e, S.dirTo(e, S.p), 8, dt);
+      e.pose[0] = Math.min(1, e.st / 0.4);
+      if (e.st > 0.5) {
+        const a = S.lead(e, 7.6);
+        for (const o of [-0.34, -0.17, 0, 0.17, 0.34]) S.enemyShot(e, a + o, 7.6, 0.85, 'spit');
+        if (S.C > 1.25)
+          S.after(0.28, () => {
+            if (!e.dead) for (const o of [-0.255, -0.085, 0.085, 0.255]) S.enemyShot(e, a + o, 6.4, 0.85, 'spit');
+          });
+        S.emit('sfx', { k: 'spit', x: e.x, z: e.z });
+        set(e, 'idle');
+        e.cd = S.R.range(1.6, 2.3);
+      }
+    } else {
+      hover(S, e, 5.5, 9.5, dt);
+      if (e.cd <= 0 && e.los && dist(e, S.p) < 11) set(e, 'wind');
+    }
+  },
+  puffer(S, e, dt) {
+    e.st += dt;
+    const d = dist(e, S.p);
+    if (e.state === 'swell') {
+      e.pose[0] = Math.min(1, e.st / 0.85);
+      e.poseHold = 1;
+      if (e.st > 0.9) {
+        S.zone({ shape: 'circle', x: e.x, z: e.z, r: 2.9, dur: 0, dmg: e.dmg * 1.3, src: e, orphan: 1, mute: 1 });
+        S.emit('blast', { x: e.x, z: e.z, r: 2.9, col: 'toxic' });
+        S.gas.add(1, e.x, e.z, 2.4, 0.7);
+        for (let i = 0; i < 9; i++) S.enemyShot(e, (i / 9) * TAU, 6.2, 0.5, 'bubble', { life: 2 });
+        e.reward = 0;
+        e.capped = 1;
+        S.kill(e);
+      }
+    } else {
+      go(S, e, e.def.spd, dt);
+      if (d < 2.4) {
+        set(e, 'swell');
+        S.zone({ shape: 'circle', x: e.x, z: e.z, r: 2.9, dur: 0.9, dmg: 0, src: e, mute: 1 });
+        S.emit('sfx', { k: 'swell' });
+      }
+    }
+  },
+  jelly(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    const d = dist(e, S.p);
+    if (e.state === 'wind') {
+      e.pose[0] = Math.min(1, e.st / 0.8);
+      if (e.st > 0.85) {
+        set(e, 'idle');
+        e.cd = 2.4;
+        e.pose[1] = 1;
+        const k = 9 + Math.min(5, S.stage);
+        for (let i = 0; i < k; i++) {
+          const a = (i / k) * TAU + e.seed * 6;
+          S.enemyShot(e, a, 5.8, 0.8, 'volt', { life: 3 });
+          if (S.C > 1.8)
+            S.after(0.4, () => {
+              if (!e.dead) S.enemyShot(e, a + Math.PI / k, 5.8, 0.8, 'volt', { life: 3 });
+            });
+        }
+      }
+    } else {
+      go(S, e, d > 3.5 ? e.def.spd : -e.def.spd * 0.4, dt);
+      if (e.cd <= 0 && d < 7 && e.los) {
+        set(e, 'wind');
+        S.zone({ shape: 'circle', x: e.x, z: e.z, r: 3.1, dur: 0.85, dmg: e.dmg, src: e, col: 'volt' });
+      }
+    }
+  },
+  diver(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    if (e.state === 'aim') {
+      if (e.st < 0.8) {
+        e.la = S.lead(e, 30, 0.9);
+        if (e.zone) e.zone.rot = e.la!;
+      }
+      face(e, e.la!, 12, dt);
+      e.pose[0] = 1;
+      if (e.st > 1.15) {
+        S.enemyShot(e, e.la!, 30, 1, 'bolt', {
+          r: 0.32,
+          life: 1.4,
+          onWall(b) {
+            for (let i = -2; i <= 2; i++)
+              S.enemyShot(
+                {
+                  x: b.x - Math.sin(b.a) * 0.8,
+                  z: b.z - Math.cos(b.a) * 0.8,
+                  r: 0,
+                  dmg: b.dmg,
+                  type: 'diver',
+                  elite: e.elite,
+                },
+                b.a + Math.PI + i * 0.5,
+                6,
+                0.4,
+                'spit',
+                { life: 2 },
+              );
+          },
+        });
+        S.emit('sfx', { k: 'bolt', x: e.x, z: e.z });
+        set(e, 'idle');
+        e.cd = S.R.range(1.8, 2.6);
+        e.pose[1] = 1;
+      }
+    } else {
+      hover(S, e, 8, 13, dt);
+      if (e.cd <= 0 && e.los && dist(e, S.p) < 16) {
+        set(e, 'aim');
+        e.zone = S.zone({
+          shape: 'line',
+          x: e.x,
+          z: e.z,
+          rot: S.dirTo(e, S.p),
+          len: 18,
+          w: 0.4,
+          dur: 1.15,
+          dmg: 0,
+          src: e,
+          follow: e,
+          thin: 1,
+          mute: 1,
+        });
+      }
+    }
+  },
+  lurker(S, e, dt) {
+    e.st += dt;
+    const p = S.p;
+    if (e.state === 'idle') set(e, 'under');
+    if (e.state === 'under') {
+      e.hidden = 1;
+      e.pose[2] = 1;
+      e.poseHold = 1;
+      S.map.flowDir(S.playerFlow, e.x, e.z, D);
+      if (e.los) {
+        const a = S.dirTo(e, p);
+        D.x = Math.sin(a);
+        D.z = Math.cos(a);
+      }
+      const v = e.def.spd * dt * (e.mul || 0),
+        d = dist(e, p);
+      if (d > 0.5) {
+        e.x += D.x * v;
+        e.z += D.z * v;
+      }
+      if ((e.dust = (e.dust || 0) - dt) <= 0) {
+        e.dust = 0.08;
+        S.emit('dust', { x: e.x, z: e.z });
+      }
+      if ((d < 0.9 || (e.st > 7 && d < 5)) && e.st > 1) {
+        set(e, 'rise');
+        S.zone({
+          shape: 'circle',
+          x: e.x,
+          z: e.z,
+          r: 1.9,
+          dur: 0.62,
+          dmg: e.dmg,
+          src: e,
+          onFire: () => {
+            e.hidden = 0;
+            e.poseHold = 0;
+            set(e, 'up');
+            e.rot = S.dirTo(e, p);
+            for (let i = 0; i < 10; i++) S.enemyShot(e, (i / 10) * TAU, 5.6, 0.5, 'spit', { life: 2.4 });
+            S.emit('burst', { x: e.x, z: e.z });
+          },
+        });
+      }
+    } else if (e.state === 'up') {
+      e.pose[2] = 0;
+      face(e, S.dirTo(e, p), 5, dt);
+      if (e.st > 0.8 && !e.bit) {
+        e.bit = 1;
+        for (const o of [-0.5, -0.25, 0, 0.25, 0.5]) S.enemyShot(e, S.lead(e, 8) + o, 8, 0.7, 'spit');
+        e.pose[0] = 1;
+      }
+      if (e.st > 2.1) {
+        e.bit = 0;
+        set(e, 'under');
+        S.emit('burst', { x: e.x, z: e.z });
+      }
+    }
+  },
+  chorister(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    hover(S, e, 9, 13, dt);
+    let c = 0;
+    e.links = [];
+    for (const f of S.enemies)
+      if (f !== e && !f.dead && !f.owner && f.type !== 'chorister' && c < 3 && dist(e, f) < 8.5) {
+        c++;
+        f.shielded = 0.3;
+        f.hp = Math.min(f.maxHp, f.hp + f.maxHp * (f.boss ? 0.004 : 0.03) * dt);
+        e.links.push(f);
+      }
+    e.pose[0] = c ? 0.8 : 0;
+  },
+  shellback(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    const d = dist(e, S.p);
+    if (e.state === 'wind') {
+      e.pose[0] = Math.min(1, e.st / 0.75);
+      if (e.st > 0.85) {
+        set(e, 'rest');
+        e.pose[1] = 1;
+        const q = e.q!;
+        S.emit('slam', { x: q.x, z: q.z, r: 3.2, foe: 1 });
+        for (let i = 0; i < 12; i++)
+          S.enemyShot(
+            { x: q.x, z: q.z, r: 0, dmg: e.dmg, type: e.type, elite: e.elite },
+            (i / 12) * TAU,
+            6,
+            0.45,
+            'spit',
+            { life: 2.6 },
+          );
+        for (let i = 1; i <= 3; i++)
+          S.zone({
+            shape: 'circle',
+            x: q.x + Math.sin(e.rot) * i * 3,
+            z: q.z + Math.cos(e.rot) * i * 3,
+            r: 1.5,
+            dur: 0.16 * i,
+            dmg: e.dmg * 0.7,
+            src: e,
+          });
+      }
+    } else if (e.state === 'rest') {
+      if (e.st > 1.1) {
+        set(e, 'idle');
+        e.cd = 1.2;
+      }
+    } else {
+      go(S, e, e.def.spd, dt);
+      if (d < 4.4 && e.cd <= 0 && e.los) {
+        set(e, 'wind');
+        e.rot = S.dirTo(e, S.p);
+        e.q = { x: e.x + Math.sin(e.rot) * 2.4, z: e.z + Math.cos(e.rot) * 2.4 };
+        S.zone({ shape: 'circle', x: e.q!.x, z: e.q!.z, r: 3, dur: 0.85, dmg: e.dmg, src: e });
+      }
+    }
+  },
+
+  // ----- bosses -----
+  crab(S, e, dt) {
+    e.st += dt;
+    const p = S.p,
+      rage = e.hp < e.maxHp * 0.5,
+      k = rage ? 1.35 : 1,
+      d = dist(e, p);
+    switch (e.state) {
+      case 'idle': {
+        const a = S.dirTo(e, p),
+          s = e.seed > 0.5 ? 1 : -1;
+        face(e, a, 5, dt);
+        const v = e.def.spd * e.mul * dt;
+        e.x += (Math.cos(a) * s * 0.8 + Math.sin(a) * (d > 6 ? 0.8 : -0.1)) * v;
+        e.z += (-Math.sin(a) * s * 0.8 + Math.cos(a) * (d > 6 ? 0.8 : -0.1)) * v;
+        if (!e.los) go(S, e, e.def.spd * 1.5, dt);
+        if (e.st > 1.5 / k) {
+          e.seed = S.R();
+          const L = ['charge', 'leap', 'spray'].filter(x => x !== e.last);
+          const n = e.los ? S.R.pick(L) : 'leap';
+          e.last = n;
+          set(e, n);
+          e.n = 0;
+          if (n === 'charge') {
+            e.la = a;
+            S.zone({ shape: 'line', x: e.x, z: e.z, rot: a, len: 18, w: 3.6, dur: 0.85 / k, dmg: 0, src: e, mute: 1 });
+            S.emit('sfx', { k: 'roar' });
+          }
+          if (n === 'leap') {
+            const q = S.map.freeNear(p.x + p.vx * 0.3, p.z + p.vz * 0.3, 0.6);
+            e.q = q;
+            e.o = { x: e.x, z: e.z };
+            S.zone({
+              shape: 'circle',
+              x: q.x,
+              z: q.z,
+              r: 4.3,
+              dur: 1.05 / k,
+              dmg: e.dmg * 1.2,
+              src: e,
+              onFire() {
+                S.emit('slam', { x: q.x, z: q.z, r: 4.3, foe: 1, big: 1 });
+                const c = rage ? 18 : 12;
+                for (let i = 0; i < c; i++) S.enemyShot(e, (i / c) * TAU, 6.5, 0.55, 'spit');
+              },
+            });
+          }
+        }
+        break;
+      }
+      case 'charge':
+        if (e.st < 0.85 / k) {
+          e.rot = e.la!;
+          e.pose[0] = 1;
+        } else {
+          const v = 23 * dt,
+            bx = e.x,
+            bz = e.z;
+          e.x += Math.sin(e.la!) * v;
+          e.z += Math.cos(e.la!) * v;
+          if (!e.bit && S.touch(e, 0.9, 1.3)) e.bit = 1;
+          const c = { x: e.x, z: e.z };
+          const wall =
+            S.map.collide(c, 0.95) && S.map.blocked(e.x + Math.sin(e.la!) * 1.4, e.z + Math.cos(e.la!) * 1.4);
+          if (wall || e.st > 0.85 / k + 0.8) {
+            e.bit = 0;
+            if (wall) {
+              e.x = bx;
+              e.z = bz;
+              S.emit('slam', { x: e.x, z: e.z, r: 3, foe: 1, big: 1 });
+              set(e, 'dazed');
+            } else set(e, rage && !e.n++ ? 'again' : 'idle');
+          }
+        }
+        break;
+      case 'again':
+        e.la = S.dirTo(e, p);
+        set(e, 'charge');
+        S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la!, len: 18, w: 3.6, dur: 0.62, dmg: 0, src: e, mute: 1 });
+        break;
+      case 'dazed':
+        e.pose[1] = 0.6;
+        if (e.st > 1.5) set(e, 'idle');
+        break;
+      case 'leap': {
+        const T = 1.05 / k,
+          u = clamp(e.st / T, 0, 1);
+        e.x = e.o!.x + (e.q!.x - e.o!.x) * u;
+        e.z = e.o!.z + (e.q!.z - e.o!.z) * u;
+        e.y = Math.sin(u * Math.PI) * 5;
+        if (u >= 1) {
+          e.y = 0;
+          set(e, 'idle');
+        }
+        break;
+      }
+      case 'spray':
+        face(e, S.dirTo(e, p), 3, dt);
+        e.pose[1] = 1;
+        if (e.st > 0.35 + e.n * (0.3 / k)) {
+          const c = rage ? 6 : 5;
+          for (let i = 0; i < c; i++)
+            S.enemyShot(e, e.rot + (i - (c - 1) / 2) * 0.26 + (e.n % 2 ? 0.13 : 0), 6.2, 0.55, 'bubble', { r: 0.42 });
+          S.emit('sfx', { k: 'spit' });
+          if (++e.n >= (rage ? 7 : 5)) set(e, 'idle');
+        }
+        break;
+    }
+  },
+  angler(S, e, dt) {
+    e.st += dt;
+    const p = S.p,
+      rage = e.hp < e.maxHp * 0.5,
+      k = rage ? 1.3 : 1;
+    switch (e.state) {
+      case 'idle':
+        hover(S, e, 5, 8, dt);
+        if (e.st > 1.4 / k) {
+          const L = ['spiral', 'lunge', 'dark'].filter(x => x !== e.last),
+            n = S.R.pick(L);
+          e.last = n;
+          set(e, n);
+          e.n = 0;
+          if (n === 'dark') {
+            S.dark = 5;
+            S.emit('blackout');
+            e.hidden = 1;
+          }
+        }
+        break;
+      case 'spiral':
+        face(e, S.dirTo(e, p), 2, dt);
+        e.pose[1] = 1;
+        if (e.st > 0.5 && e.st - 0.5 > e.n * 0.1) {
+          e.n++;
+          const a = e.n * 0.37,
+            arms = rage ? 4 : 3;
+          for (let i = 0; i < arms; i++)
+            S.enemyShot(e, a + (i / arms) * TAU, 6, 0.5, 'lure', { curve: rage ? 0.25 : 0, life: 4 });
+          if (e.n % 5 === 0) S.emit('sfx', { k: 'chime' });
+        }
+        if (e.st > 3.6) set(e, 'idle');
+        break;
+      case 'lunge':
+        if (e.sub === undefined) {
+          e.sub = 0;
+          e.la = S.dirTo(e, p);
+          e.rot = e.la!;
+          e.bit = 0;
+          S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la!, len: 12, w: 3, dur: 0.6 / k, dmg: 0, src: e, mute: 1 });
+          e.t0 = e.st;
+        }
+        {
+          const u = e.st - e.t0;
+          if (u < 0.6 / k) {
+            e.pose[0] = 1;
+          } else if (u < 0.6 / k + 0.42) {
+            const v = 26 * dt;
+            e.x += Math.sin(e.la!) * v;
+            e.z += Math.cos(e.la!) * v;
+            if (!e.bit && S.touch(e, 0.8, 1.2)) e.bit = 1;
+          } else if (u > 0.6 / k + 0.6) {
+            delete e.sub;
+            if (++e.n >= (rage ? 4 : 3)) set(e, 'idle');
+          }
+        }
+        break;
+      case 'dark':
+        if (e.st > 0.5 && !e.n) {
+          e.n = 1;
+          for (let i = 0; i < (rage ? 5 : 3); i++) {
+            const s = S.spawnPoint(p, 7, 11);
+            if (s) S.spawn('dart', s.x, s.z, { reward: 0.05 });
+          }
+        }
+        if (e.st > 2.4 && e.n < 2) {
+          e.n = 2;
+          const s = S.spawnPoint(p, 6, 9);
+          if (s) {
+            e.x = s.x;
+            e.z = s.z;
+          }
+          e.hidden = 0;
+          e.rot = S.dirTo(e, p);
+          set(e, 'lunge');
+          e.n = rage ? 1 : 1;
+          delete e.sub;
+        }
+        break;
+    }
+  },
+  coil(S, e, dt, rdt) {
+    e.st += dt;
+    const p = S.p,
+      rage = e.hp < e.maxHp * 0.5,
+      d = dist(e, p);
+    const turn = (e.state === 'rush' ? 1.1 : 2.1) * dt;
+    if (e.st0 === undefined) {
+      e.st0 = 1;
+      set(e, 'chase');
+    }
+    let want = S.dirTo(e, p);
+    if (!e.los && !e.under) {
+      S.map.flowDir(S.playerFlow, e.x, e.z, D);
+      want = Math.atan2(D.x, D.z);
+    }
+    let sp = e.def.spd * (rage ? 1.15 : 1) * Math.max(0.45, e.hold || 1);
+    if (e.state === 'chase') {
+      want += Math.sin(e.st * 2.2) * 0.55;
+      if (e.st > 4.2) {
+        e.n = 0;
+        const n = S.R.pick(['dive', 'rush', 'spit'].filter(x => x !== e.last));
+        e.last = n;
+        set(e, n);
+        if (n === 'rush') S.emit('sfx', { k: 'roar' });
+      }
+    } else if (e.state === 'rush') {
+      sp *= 1.75;
+      e.pose[0] = 1;
+      if ((e.tr = (e.tr || 0) - dt) <= 0) {
+        e.tr = 0.14;
+        S.zone({
+          shape: 'circle',
+          x: e.x,
+          z: e.z,
+          r: 1.1,
+          dur: 0.35,
+          linger: rage ? 3.2 : 2.2,
+          dmg: e.dmg * 0.4,
+          col: 'volt',
+          src: e,
+          mute: 1,
+        });
+      }
+      if (e.st > 2.6) set(e, 'chase');
+    } else if (e.state === 'spit') {
+      sp *= 0.7;
+      if (e.st > 0.4 + e.n * 0.55) {
+        e.n++;
+        for (let i = -3; i <= 3; i++) S.enemyShot(e, S.dirTo(e, p) + i * 0.2, 7.4, 0.5, 'volt');
+        S.emit('sfx', { k: 'spit' });
+        if (e.n >= (rage ? 4 : 3)) set(e, 'chase');
+      }
+    } else if (e.state === 'dive') {
+      if (!e.under) {
+        e.under = 1;
+        S.emit('burst', { x: e.x, z: e.z });
+      }
+      sp *= 1.2;
+      if (e.st > 1.4 && !e.n) {
+        e.n = 1;
+        const q = { x: p.x + p.vx * 0.35, z: p.z + p.vz * 0.35 };
+        const f = S.map.freeNear(q.x, q.z, 0.3);
+        S.zone({
+          shape: 'circle',
+          x: f.x,
+          z: f.z,
+          r: 3.2,
+          dur: 0.8,
+          dmg: e.dmg * 1.3,
+          src: e,
+          onFire() {
+            e.x = f.x;
+            e.z = f.z;
+            e.under = 0;
+            e.trail!.length = 0;
+            e.rot = S.dirTo(e, p) + 2;
+            set(e, 'chase');
+            S.emit('slam', { x: f.x, z: f.z, r: 3.2, foe: 1, big: 1 });
+            for (const s of e.segs!) {
+              s.x = f.x;
+              s.z = f.z;
+            }
+            for (let i = 0; i < 10; i++) S.enemyShot(e, (i / 10) * TAU, 6, 0.5, 'volt');
+          },
+        });
+      }
+      if (e.st > 4) {
+        e.under = 0;
+        set(e, 'chase');
+      }
+    }
+    e.hidden = e.under ? 1 : 0;
+    e.rot += clamp(angDiff(want, e.rot), -turn * 1.5, turn * 1.5);
+    const nx = e.x + Math.sin(e.rot) * sp * dt,
+      nz = e.z + Math.cos(e.rot) * sp * dt;
+    if (!S.map.blocked(nx, nz) || e.under) {
+      e.x = nx;
+      e.z = nz;
+    } else {
+      const o = { x: nx, z: nz };
+      S.map.collide(o, 0.9);
+      e.x = o.x;
+      e.z = o.z;
+      e.rot += dt * 4;
+    }
+    e.bitT = (e.bitT || 0) - dt;
+    if (!e.under && e.bitT <= 0) {
+      if (d < e.r + 0.7) {
+        e.bitT = 0.8;
+        S.hurt(e.dmg, e);
+      } else
+        for (const s of e.segs!)
+          if (!s.hidden && dist(s, p) < s.r + 0.35) {
+            e.bitT = 0.9;
+            S.hurt(s.dmg, e);
+            break;
+          }
+    }
+    const T = e.trail!;
+    if (!T.length || Math.hypot(T[0].x - e.x, T[0].z - e.z) > 0.3) {
+      T.unshift({ x: e.x, z: e.z, h: e.under });
+      if (T.length > 100) T.pop();
+    }
+    let px = e;
+    for (const s of e.segs!) {
+      const q = T[Math.min(T.length - 1, Math.round(((s.i + 1) * 1.35) / 0.33))];
+      if (q) {
+        const k = 1 - Math.exp(-20 * rdt);
+        s.x += (q.x - s.x) * k;
+        s.z += (q.z - s.z) * k;
+        s.hidden = q.h ? 1 : 0;
+        s.rot = Math.atan2(px.x - s.x, px.z - s.z);
+      }
+      px = s;
+      s.walk = e.walk - s.i * 0.6;
+    }
+  },
+  bathyarch(S, e, dt) {
+    e.st += dt;
+    const p = S.p,
+      f = e.hp / e.maxHp,
+      ph = f > 0.66 ? 1 : f > 0.33 ? 2 : 3;
+    if (ph !== e.phase) {
+      e.phase = ph;
+      S.emit('phase', { x: e.x, z: e.z, n: ph });
+      for (let i = 0; i < 20; i++) S.enemyShot(e, (i / 20) * TAU, 5, 0.5, 'lure');
+      set(e, 'idle');
+      if (ph === 3) S.dark = 999;
+      const kinds: EnemyId[] = ph === 2 ? ['spitter', 'dart', 'dart'] : ['jelly', 'diver', 'puffer', 'puffer'];
+      for (const t of kinds) {
+        const s = S.spawnPoint(p, 8, 14);
+        if (s) S.spawn(t, s.x, s.z, { reward: 0.05 });
+      }
+    }
+    const h = e.home!,
+      a = S.dirTo(e, p);
+    face(e, a, 2.5, dt);
+    const gx = h.x + (p.x - h.x) * 0.3,
+      gz = h.z + (p.z - h.z) * 0.3;
+    e.x += (gx - e.x) * dt * 0.5 * e.hold;
+    e.z += (gz - e.z) * dt * 0.5 * e.hold;
+    const k = 1 + (ph - 1) * 0.22;
+    const arms = (e.arms ||= []);
+    const slam = (rot: number, dl: number) => {
+      const arm: TentacleArm = { rot, t: 0, x: e.x, z: e.z, len: 17, dl };
+      const z = S.zone({
+        shape: 'line',
+        x: e.x,
+        z: e.z,
+        rot,
+        len: 17,
+        w: 2.3,
+        dur: dl,
+        dmg: e.dmg,
+        src: e,
+        mute: 1,
+        onFire() {
+          S.emit('armslam', { x: arm.x, z: arm.z, rot, len: 17 });
+        },
+      });
+      arm.z0 = z;
+      arms.push(arm);
+    };
+    for (const r of arms) r.t += dt;
+    arms.splice(0, arms.length, ...arms.filter(r => r.t < r.dl + 0.55));
+    switch (e.state) {
+      case 'idle':
+        if (e.st > 1.5 / k) {
+          const L = ['slam', 'ring', 'beam', 'ink'].filter(x => x !== e.last && !(ph === 1 && x === 'beam'));
+          const n = S.R.pick(L);
+          e.last = n;
+          set(e, n);
+          e.n = 0;
+        }
+        break;
+      case 'slam':
+        if (e.st > e.n * (0.62 / k)) {
+          const c = ph === 1 ? [0] : ph === 2 ? [-0.42, 0.42] : [-0.55, 0, 0.55];
+          for (const o of c) slam(a + o, 0.95 / Math.sqrt(k));
+          if (++e.n >= 4) set(e, 'rest');
+        }
+        break;
+      case 'ring':
+        e.pose[1] = 1;
+        if (e.st > 0.4 + (e.n * 0.6) / k) {
+          const c = 14 + ph * 3;
+          for (let i = 0; i < c; i++)
+            S.enemyShot(e, (i / c) * TAU + e.n * 0.13, 5.6, 0.5, 'lure', {
+              curve: ph > 1 ? (e.n % 2 ? 0.3 : -0.3) : 0,
+              life: 4.5,
+            });
+          S.emit('sfx', { k: 'chime' });
+          if (++e.n >= 3 + ph) set(e, 'rest');
+        }
+        break;
+      case 'beam':
+        if (!e.n) {
+          e.n = 1;
+          const s = S.R() < 0.5 ? 1 : -1,
+            arms = ph === 3 ? 3 : 2;
+          for (let i = 0; i < arms; i++)
+            S.zone({
+              shape: 'line',
+              x: e.x,
+              z: e.z,
+              rot: a + 1.2 * s + (i / arms) * TAU,
+              len: 22,
+              w: 1.5,
+              dur: 1.1,
+              linger: 3.8,
+              every: 0.55,
+              dmg: e.dmg * 0.8,
+              col: 'beam',
+              spin: -s * 0.55,
+              src: e,
+              follow: e,
+            });
+          S.emit('sfx', { k: 'beam' });
+        }
+        e.pose[1] = 1;
+        if (e.st > 5) set(e, 'idle');
+        break;
+      case 'ink':
+        if (e.st > 0.3 + e.n * 0.45) {
+          const q = S.map.freeNear(p.x + S.R.range(-4, 4), p.z + S.R.range(-4, 4), 0.2);
+          S.zone({
+            shape: 'circle',
+            x: q.x,
+            z: q.z,
+            r: 2.6,
+            dur: 1,
+            dmg: e.dmg * 0.7,
+            src: e,
+            onFire() {
+              S.gas.add(1, q.x, q.z, 2.8, 0.9);
+            },
+          });
+          if (++e.n >= 4 + ph) set(e, 'rest');
+        }
+        break;
+      case 'rest':
+        if (e.st > 1.2) set(e, 'idle');
+        break;
+    }
+  },
+};
