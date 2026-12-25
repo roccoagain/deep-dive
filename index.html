@@ -1147,12 +1147,30 @@
         place-items: center;
         overflow: hidden;
       }
+      /* what is left of the cooldown: a dark pie, wiped away clockwise from the top behind a bright hand */
       .sk .bx u {
+        --left: 0deg;
+        --dark: #04101d99;
         position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: #04101dcc;
+        inset: 0;
+        background: conic-gradient(
+          transparent calc(360deg - var(--left)),
+          #bff6ff calc(360deg - var(--left)) calc(367deg - var(--left)),
+          var(--dark) 0
+        );
+      }
+      .sk.off .bx {
+        background: #2a6f8c;
+      }
+      .sk.off .bx u {
+        --dark: #04101de0;
+      }
+      .sk .bx b {
+        text-shadow:
+          2px 0 #04101d,
+          -2px 0 #04101d,
+          0 2px #04101d,
+          0 -2px #04101d;
       }
       .sk .bx b {
         position: absolute;
@@ -1163,7 +1181,7 @@
         font-weight: 400;
       }
       .sk.off .ic {
-        filter: brightness(0.5);
+        filter: brightness(0.8) saturate(0.6);
       }
       .sk.up .bx {
         border-color: var(--brass);

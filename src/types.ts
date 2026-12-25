@@ -121,7 +121,6 @@ export interface ClassDef {
   heft: [go: number, stop: number, turn: number];
   dmg: number;
   armor: number;
-  blurb: string;
   skills: SkillInfo[];
   cds: number[];
 }

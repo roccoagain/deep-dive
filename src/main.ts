@@ -231,7 +231,7 @@ function drawTab() {
   else if (tab === 0) {
     const bar = (n: string, v: number, m: number) =>
       `<div class="st"><span>${n}</span><i style="--w:${Math.round((v / m) * 100)}%"></i><b>${v}</b></div>`;
-    $('tab').innerHTML = `<div class="ov"><p>${esc(c.blurb)}</p>${bar(
+    $('tab').innerHTML = `<div class="ov">${bar(
       'Health',
       c.hp,
       most(q => q.hp),
@@ -532,7 +532,7 @@ function hud(dt: number) {
         (i === 2 && (p.dash || p.mist > 0 || p.heave > 0 || p.huddle > 0 || p.echo)) ||
         (i === 1 && (p.weapon || p.parry > 0));
     const cd = i ? S.cdOf(i) : 1,
-      f = i && p.ch[i] < p.maxCh[i] && !(i === 1 && p.weapon) ? Math.ceil((p.cd[i] / cd) * 20) * 5 : 0;
+      f = i && p.ch[i] < p.maxCh[i] && !(i === 1 && p.weapon) ? Math.min(360, Math.ceil((p.cd[i] / cd) * 120) * 3) : 0;
     put(
       's' + i,
       `${+ready}|${+!!act}|${f}|${ready ? '' : p.cd[i] < 1 ? p.cd[i].toFixed(1) : Math.ceil(p.cd[i])}|${p.maxCh[i] > 1 ? p.ch[i] : ''}`,
@@ -540,7 +540,8 @@ function hud(dt: number) {
         const [r, c, h, t, n] = v.split('|'),
           e = $('sk' + i);
         e.className = 'sk' + (r === '0' ? ' off' : '') + (c === '1' ? ' up' : '');
-        part(e, 'u').style.height = Math.min(100, +h) + '%';
+        part(e, 'u').style.setProperty('--left', h + 'deg');
+        part(e, 'u').hidden = h === '0';
         part(e, '.bx b').textContent = t;
         part(e, '.n').textContent = n;
       },

@@ -57,7 +57,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     heft: [5.5, 10, 11],
     dmg: 12,
     armor: 22,
-    blurb: 'Swings a ship’s anchor. Slow to arrive, and very hard to get rid of.',
     skills: [
       [
         'Haymaker',
@@ -112,8 +111,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     heft: [14, 14, 22],
     dmg: 12,
     armor: 0,
-    blurb:
-      'Bottles vent toxin. The gas really flows: it pools in corners, spills through gaps, and goes where you push it.',
     skills: [
       [
         'Spore flask',
@@ -161,7 +158,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     heft: [24, 28, 30],
     dmg: 12,
     armor: 0,
-    blurb: 'One blade, no brakes. Every strike sets up the next, and standing still is the only mistake.',
     skills: [
       [
         'Quickcut',
@@ -216,7 +212,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     heft: [14, 14, 22],
     dmg: 12,
     armor: 0,
-    blurb: 'Carries a clutch of eggs and a grudge. Never fights alone, even when diving alone.',
     skills: [
       [
         'Urchin sling',
@@ -266,7 +261,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     heft: [22, 26, 28],
     dmg: 12,
     armor: 6,
-    blurb: 'Works on commission. Smells blood in the water, and splits the take with the crew.',
     skills: [
       [
         'Gut',
@@ -467,7 +461,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   net: {
     t: 1,
     n: 'Ghost Net',
-    d: 'Your E casts a net around you that roots enemies for 1.6 s (+0.6 s) and deals 200%.',
+    d: 'Your Space ability also casts a net around you that roots enemies for 1.6 s (+0.6 s) and deals 200%.',
   },
   valve: { t: 1, n: 'Pressure Valve', d: 'Gain 5% crit. Crits grant 10% attack speed for 3 s, up to 3 (+2) times.' },
   chamber: { t: 1, n: 'Decompression Chamber', d: 'Abilities recharge 11% faster. Compounds with each copy.' },
