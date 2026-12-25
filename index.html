@@ -156,21 +156,10 @@
         pointer-events: auto;
       }
       #title0 h1 {
-        font:
-          clamp(54px, 9.4vw, 124px)/0.84 Pixelify,
-          Jersey,
-          monospace;
-        color: #f4fbe8;
-        text-shadow:
-          0 6px 0 #0c3a55,
-          0 12px 0 #04101d;
+        line-height: 0;
       }
-      #title0 h1 + p {
-        color: #cfe6e8;
-        margin-top: 22px;
-        max-width: 21em;
-        font-size: 22px;
-        text-shadow: 0 2px 0 #04101d;
+      #logo {
+        image-rendering: pixelated;
       }
       #title0 .foot {
         display: flex;
@@ -751,11 +740,7 @@
     </style>
     <section id="title0">
       <div>
-        <h1>Deep<br />Dive</h1>
-        <p>
-          Five stages to the bottom of the trench. Salvage what you can, wake each beacon when you dare, and keep
-          moving: the longer you stay, the harder it presses.
-        </p>
+        <h1><canvas id="logo" role="img" aria-label="Deep Dive"></canvas></h1>
       </div>
       <div class="foot">
         <button id="play" class="btn go" disabled>Loading</button

@@ -25,6 +25,7 @@ import {
 import { ITEM_MODELS, SKILL_MODELS, DIFF_MODELS, MODELS, type Part } from './models';
 import { N, H, GameMap } from './map';
 import { Gas } from './gas';
+import { startLogo } from './logo';
 import { startAudio, sfx, ui, setVol, mood, pauseAudio } from './audio';
 
 // Every id asked for here is in index.html, or in markup this file wrote a moment before.
@@ -1216,6 +1217,7 @@ async function boot() {
     size();
     await document.fonts?.ready;
     toMenu();
+    startLogo($<HTMLCanvasElement>('logo'));
     $<HTMLButtonElement>('play').disabled = false;
     $('play').textContent = 'Play';
     requestAnimationFrame(frame);
