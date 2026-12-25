@@ -99,7 +99,7 @@ interface Dive {
   kills: number;
   level: number;
 }
-/** best is by diver and difficulty, as in "volt.open" or "volt.open.crew". */
+/** best is by diver and difficulty, as in "mako.open" or "mako.open.crew". */
 interface Records {
   runs: number;
   wins: number;
@@ -204,7 +204,7 @@ const mark = (t: string) =>
   esc(t)
     .replace(/(\d[\d.,]*%(?: damage)?|\d[\d.]* s\b)/g, '<em class="d">$1</em>')
     .replace(
-      /\b(slows?|stuns?|frozen|untouchable|toxin|embeds? a rivet|restores a little health|crystal|pierce|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|overloads?|passes charge on|primed|sprays|the slam|collapse it early|shatters?|overloading|molts|molted|hooks|drags|cloak|cloaked|executes?|refreshes cull|bonus share|win back|shield|leak gas|crossing it|scrap|magnet|braces?|toward molting|slam it|run 35% faster|run 30% faster|less damage|echo|shocks|jumps?|jumping)\b/gi,
+      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierce|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|cloak|cloaked|executes?|refreshes cull|bonus share|win back|shield|leak gas|braces?|toward molting|slam it|run 35% faster|less damage|echo|shocks|jumps?|jumping)\b/gi,
       '<em class="k">$1</em>',
     );
 function pickCls(i: number) {
@@ -526,10 +526,10 @@ function hud(dt: number) {
   for (const i of p.c.keys) {
     const ready = p.ch[i] > 0 || (i === 1 && !!p.weapon),
       act =
-        (i === 4 && (p.heave > 0 || p.mag || p.wire || p.frenzy > 0 || (p.cross && p.cross.t > 0) || p.echo)) ||
-        (i === 3 && (p.over > 0 || p.pool || p.evis || p.cull || p.storm > 0)) ||
+        (i === 4 && (p.heave > 0 || p.frenzy > 0 || (p.cross && p.cross.t > 0) || p.echo)) ||
+        (i === 3 && (p.pool || p.evis || p.cull)) ||
         (i === 2 &&
-          (p.dash || p.mist > 0 || p.steam > 0 || p.brace > 0 || p.surge > 0 || p.huddle > 0 || p.veil > 0)) ||
+          (p.dash || p.mist > 0 || p.brace > 0 || p.huddle > 0 || p.veil > 0)) ||
         (i === 1 && (p.weapon || p.parry > 0));
     const cd = i ? S.cdOf(i) : 1,
       f = i && p.ch[i] < p.maxCh[i] && !(i === 1 && p.weapon) ? Math.ceil((p.cd[i] / cd) * 20) * 5 : 0;
@@ -582,7 +582,6 @@ function hud(dt: number) {
     }
   });
   const gauges: Partial<Record<ClassId, () => [text: string, fill: number]>> = {
-    riveter: () => [`Scrap ${p.scrap}, damage +${Math.floor(p.scrap / 20)}%`, (p.scrap % 20) / 20],
     anchor: () => ['Slam', p.weapon ? 0 : p.combo / 2],
     marlin: () => ['Combo', p.combo / 2],
     mako: () => ['Cold blood', p.grey / (p.maxHp * 0.4)],

@@ -21,7 +21,7 @@ export interface Rng {
 export type Flow = Int16Array;
 
 // ---------- ids ----------
-export type ClassId = 'riveter' | 'anchor' | 'plume' | 'marlin' | 'volt' | 'brood' | 'mako';
+export type ClassId = 'anchor' | 'plume' | 'marlin' | 'brood' | 'mako';
 export type DiffId = 'shallows' | 'open' | 'crush';
 export type BossId = 'crab' | 'angler' | 'coil' | 'bathyarch';
 export type EnemyId =
@@ -79,7 +79,7 @@ export type SiteKind = 'vault' | 'market' | 'spring' | 'nest' | 'garden';
 export type ThingKind =
   'chest' | 'big' | 'legend' | 'trio' | 'clam' | 'altar' | 'barrel' | 'swap' | 'vent' | 'beacon' | 'gate';
 export type ShotKind =
-  | 'rivet'
+  | 'hook'
   | 'flask'
   | 'wave'
   | 'urchinshot'
@@ -280,16 +280,6 @@ export interface Crab extends Pt {
   fz?: number;
   leap?: { x0: number; z0: number; x1: number; z1: number; t: number; T: number } | null;
 }
-/** Volt's ball lightning. */
-export interface Ball extends Pt {
-  vx: number;
-  vz: number;
-  t: number;
-  tk: number;
-  n?: number;
-  near?: number;
-  stop?: Flag;
-}
 export interface Hook extends Pt {
   vx: number;
   vz: number;
@@ -412,12 +402,6 @@ export interface Player extends Pt {
   queued: { at: number; fn(): void } | null;
   hover?: Pt | null;
   hurry: number;
-  // Riveter
-  scrap: number;
-  spin: number;
-  over: number;
-  steam: number;
-  mag: (Pt & { x0: number; z0: number; t: number; T: number; on?: Flag }) | null;
   // Anchor
   weapon: Weapon | null;
   pool: (Pt & { t: number; tk: number; burst?: number }) | null;
@@ -437,14 +421,6 @@ export interface Player extends Pt {
   resets: number;
   evis: number;
   cross: (Pt & { t: number }) | null;
-  // Volt
-  balls: Ball[];
-  fuses: Enemy[];
-  storm: number;
-  stT: number;
-  stR: number;
-  surge: number;
-  wire: { a: Pt; b: Pt; t: number; hit: Map<Enemy, number>; shock(e: Enemy): void } | null;
   // Brood
   crabs?: Crab[];
   hatchT?: number;
@@ -540,20 +516,12 @@ export interface Enemy extends Attacker {
   gv: number;
   gn: number;
   // marks left by divers
-  rivets: number;
-  rivetT: number;
-  scrT: number;
-  scrBy?: Player;
   /** Until when the enemy counts as being worked on by you. */
   sMe: number;
   cutT: number;
   cutBy?: Player;
   wd: Flag;
   wdT: number;
-  vc: number;
-  vcT: number;
-  vcLock: number;
-  fuse: number;
   preyT: number;
   // drawing
   spawnT: number;
@@ -629,7 +597,6 @@ export interface Shot extends Pt {
   yank?: Flag;
   wound?: Flag;
   focus?: Flag;
-  rivet?: Flag;
   src?: Attacker | null;
   onWall?: ((s: Shot) => void) | null;
   // lobbed
@@ -702,14 +669,6 @@ export interface Falling extends Pt {
   t: number;
 }
 export type Pickup = Falling & ({ kind: 'gold'; v: number } | { kind: 'item'; id: ItemId; solo?: boolean });
-/** Rivets whose host just died. */
-export interface Wreck extends Pt {
-  rivets: number;
-  t: number;
-  dead?: undefined;
-  scrT?: number;
-  scrBy?: Player;
-}
 export interface Grave extends Pt {
   r: number;
   t: number;
@@ -812,17 +771,10 @@ export interface EventMap {
   lose: Pt;
   altar: Pt;
   // skills
-  shot: Pt & { kind: ShotKind; a: number; spin?: number };
+  shot: Pt & { kind: ShotKind; a: number };
   dash: Pt & { kind: 'skewer' | 'backwash' };
   windup: Pt;
   refund: Pt;
-  detonate: Pt;
-  spray: Pt;
-  steam: Pt;
-  lob: Pt;
-  magnet: Pt;
-  clamp: Pt;
-  overclock: Pt;
   swing: Pt & { a: number; dir: number };
   punch: Pt & { a: number; side: number };
   thud: { n: number };
@@ -850,16 +802,6 @@ export interface EventMap {
   tide: Pt;
   evis: Pt & { a: Pt; b: Pt; k: number };
   evisend: Pt;
-  vbolt: Pt & { a: Vec3; b: Vec3; dud?: Flag; soft?: Flag };
-  primed: Pt & { r: number };
-  discharge: Pt & { n: number };
-  link: Pt & { a: Vec3; b: Vec3; soft?: Flag };
-  ball: Pt;
-  ballpop: Pt & { r: number };
-  surge: Pt;
-  storm: Pt;
-  sky: Pt & { k: number };
-  wire: Pt & { a: Pt; b: Pt };
   hatch: Pt;
   molt: Pt;
   sling: Pt & { a: number };

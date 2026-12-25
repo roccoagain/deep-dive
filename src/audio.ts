@@ -125,10 +125,8 @@ const boom = (v = 1) => {
 };
 type Sounds = { [K in EventType]?: (e: EventOf<K>) => unknown };
 const S: Sounds & { ui(): void } = {
-  shot: e =>
-    e.kind === 'rivet'
-      ? gate('riv', 0.045) && (tone(r(330, 380) + (e.spin || 0) * 160, 90, 0.07, 0.13), hiss(3400, 900, 0.05, 0.14))
-      : gate('fl', 0.05) && (tone(280, 520, 0.12, 0.12, 'triangle'), hiss(700, 1500, 0.1, 0.08)),
+  shot: () =>
+    gate('fl', 0.05) && (tone(280, 520, 0.12, 0.12, 'triangle'), hiss(700, 1500, 0.1, 0.08)),
   hit: e => {
     if (e.dot) return gate('dot', 0.12) && tone(r(700, 900), 500, 0.03, 0.02, 'triangle');
     if (e.crit) return gate('crit', 0.06) && (tone(1250, 620, 0.1, 0.1), hiss(4200, 1500, 0.06, 0.12));
@@ -142,25 +140,12 @@ const S: Sounds & { ui(): void } = {
         hiss(3000, 60, 1.6, 0.5, 0.5, 'lowpass', { echo: 1 }))
       : (tone(r(200, 260), 50, 0.18, 0.2), hiss(1600, 200, 0.16, 0.2))),
   blast: e => gate('boom', 0.07) && boom(Math.min(1, 0.35 + e.r * 0.14)),
-  detonate: () => tone(900, 1800, 0.07, 0.14),
-  overclock: () => {
-    tone(110, 880, 0.5, 0.2, 'sawtooth', { echo: 1 });
-  },
   quake: () => {
     boom(1.3);
     hiss(120, 900, 1.6, 0.3, 0.7);
   },
   site: () => {
     tone(520, 780, 0.3, 0.12, 'triangle', { echo: 1 });
-  },
-  steam: () => {
-    hiss(5200, 900, 0.55, 0.34, 0.8);
-  },
-  lob: () => hiss(500, 1500, 0.14, 0.16, 2),
-  magnet: () => tone(90, 260, 0.7, 0.16, 'sawtooth'),
-  clamp: () => {
-    tone(420, 90, 0.16, 0.26, 'square');
-    boom(0.6);
   },
   brace: () => tone(300, 520, 0.2, 0.2, 'triangle', { echo: 1 }),
   bracepop: e => boom(0.6 + 0.4 * e.k),
@@ -170,11 +155,6 @@ const S: Sounds & { ui(): void } = {
     boom(0.7);
     hiss(900, 3000, 0.6, 0.3, 0.9);
   },
-  wire: () => {
-    tone(1400, 500, 0.2, 0.16, 'square');
-    hiss(3000, 6000, 0.2, 0.14, 2);
-  },
-  surge: () => tone(240, 1300, 0.35, 0.2, 'sawtooth', { echo: 1 }),
   frenzy: () => {
     tone(500, 900, 0.1, 0.16, 'square');
     tone(700, 1200, 0.22, 0.14, 'square');
@@ -307,21 +287,6 @@ const S: Sounds & { ui(): void } = {
   },
   raised: () => [392, 523, 784].forEach((f, i) => tone(f, f, 0.4, 0.12, 'triangle', { at: i * 0.08, echo: 1 })),
   gone: () => tone(300, 60, 1.4, 0.2, 'sine', { echo: 1 }),
-  vbolt: e =>
-    gate('vb', 0.05) &&
-    (hiss(e.dud ? 5200 : 4600, e.dud ? 3000 : 900, 0.07, e.dud ? 0.05 : 0.13, 3),
-    !e.dud && tone(r(1300, 1700), 200, 0.07, 0.07, 'sawtooth')),
-  discharge: () => {
-    tone(80, 1400, 0.12, 0.2, 'sawtooth');
-    hiss(6000, 300, 0.5, 0.34, 1.4, 'bandpass', { echo: 1 });
-    boom(0.7);
-  },
-  link: () => gate('lk', 0.04) && hiss(4000, 900, 0.12, 0.13, 3),
-  sky: () => gate('sky', 0.08) && (hiss(6000, 200, 0.3, 0.26, 1), tone(1100, 50, 0.24, 0.14, 'sawtooth')),
-  storm: () => {
-    tone(60, 40, 1.4, 0.4, 'sawtooth', { echo: 1 });
-    hiss(300, 3000, 0.8, 0.24);
-  },
   gut: e => gate('gut', 0.05) && (hiss(1700, 4600, 0.08, 0.2, 2.2), e.n && tone(280, 110, 0.08, 0.14, 'triangle')),
   gaff: () => {
     hiss(2600, 700, 0.12, 0.28, 1.6);
@@ -353,15 +318,9 @@ const S: Sounds & { ui(): void } = {
     [784, 988, 1175, 1568].forEach((f, i) => tone(f, f, 0.3, 0.13, 'square', { at: i * 0.06, echo: 1 }));
     tone(110, 50, 0.6, 0.3, 'sawtooth');
   },
-  spray: () => gate('spr', 0.04) && (boom(0.7), tone(2400, 900, 0.18, 0.1, 'square')),
   shatter: () =>
     gate('sh', 0.04) &&
     (hiss(7000, 1800, 0.3, 0.34, 1.4), tone(2600, 700, 0.22, 0.12, 'triangle', { echo: 1 }), boom(0.4)),
-  ballpop: () => {
-    boom(1.2);
-    hiss(7000, 200, 0.5, 0.4, 1, 'bandpass', { echo: 1 });
-    tone(1600, 60, 0.4, 0.2, 'sawtooth');
-  },
   molt: () => gate('mo', 0.06) && tone(420, 980, 0.16, 0.11, 'square'),
   riptide: () => {
     hiss(500, 3600, 0.3, 0.32, 1.6);
@@ -379,11 +338,6 @@ const S: Sounds & { ui(): void } = {
     boom(1.1);
     hiss(6000, 300, 0.5, 0.4, 1.2, 'bandpass', { echo: 1 });
     tone(1800, 200, 0.4, 0.16, 'sawtooth', { echo: 1 });
-  },
-  primed: () => gate('pr', 0.06) && tone(500, 1500, 0.5, 0.06, 'sawtooth'),
-  ball: () => {
-    tone(90, 240, 0.5, 0.3, 'sawtooth');
-    hiss(900, 5000, 0.35, 0.22, 2);
   },
   hatch: () => gate('ha', 0.06) && (tone(700, 1300, 0.09, 0.09, 'triangle'), hiss(2600, 900, 0.06, 0.08, 2)),
   sling: () => gate('sl', 0.05) && (hiss(500, 2400, 0.09, 0.16, 2), tone(260, 150, 0.07, 0.1, 'triangle')),

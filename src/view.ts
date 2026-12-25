@@ -19,7 +19,7 @@ import { MODELS, ITEM_MODELS, EN_RAMP, RI, build, type ModelId, type RampId } fr
 import { rgb, glyph, PPU, setView, type Batch, type CopyOpts, type Renderer } from './render';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
 import { ITEMS, TIERS, ELITES } from './data';
-import { charges, CULL_REACH, prey } from './divers';
+import { CULL_REACH, prey } from './divers';
 import { ZONE_R, CHARGE_TIME, TAU, TRIO, clamp, type Sim } from './sim';
 
 const C = {
@@ -94,30 +94,22 @@ const GATE: Record<BiomeId, RampId> = {
 
 // Title screen places: x, z, facing. Anchor needs clear ground in front of him.
 const LINEUP: Record<ClassId, Vec3> = {
-  riveter: [-2.6, 0.1, 0.3],
   anchor: [-0.42, 0.1, -0.12],
-  volt: [1.72, 0.1, -0.3],
-  plume: [-1.6, -1.75, 0.2],
+  plume: [-2.6, 0.1, 0.3],
   marlin: [0.72, -1.75, -0.1],
-  brood: [2.72, -1.6, -0.4],
-  mako: [-0.42, -3.1, 0.05],
+  brood: [1.72, 0.1, -0.3],
+  mako: [-1.6, -1.75, 0.2],
 };
 
 // A teammate's fight across the map stays quiet.
 const FAR = new Set<EventType>([
-  'steam',
-  'magnet',
-  'clamp',
   'brace',
   'bracepop',
   'heave',
   'gey',
   'geyser',
-  'wire',
-  'surge',
   'frenzy',
   'huddle',
-  'lob',
   'shot',
   'hit',
   'kill',
@@ -137,10 +129,7 @@ const FAR = new Set<EventType>([
   'hurt',
   'cut',
   'ripe',
-  'vbolt',
-  'spray',
   'shatter',
-  'ballpop',
   'molt',
   'gut',
   'gaff',
@@ -153,11 +142,6 @@ const FAR = new Set<EventType>([
   'spend',
   'evis',
   'evisend',
-  'primed',
-  'ball',
-  'link',
-  'discharge',
-  'sky',
   'hatch',
   'sling',
   'sic',
@@ -165,7 +149,6 @@ const FAR = new Set<EventType>([
   'crash',
   'sfx',
   'clank',
-  'detonate',
   'spawn',
 ]);
 // Theirs to know, not yours to see.
@@ -474,27 +457,6 @@ export class View {
       if (!(S.mates && FAR.has(e.t) && far)) this.sfx(e);
       if (far) continue;
       switch (e.t) {
-        case 'shot': {
-          const mx = e.x + Math.sin(e.a) * 1.35 + Math.cos(e.a) * 0.25,
-            mz = e.z + Math.cos(e.a) * 1.35 - Math.sin(e.a) * 0.25;
-          if (e.kind === 'rivet') {
-            this.part(mx, 1, mz, { s: 6, s2: 2, c: C.hot, add: 1, sh: 5, life: 0.06 });
-            this.flash(mx, 1, mz, 4, C.fire, 0.7, 0.07);
-            if (!e.al && R() < 0.6)
-              this.part(e.x, 1.1, e.z, {
-                vx: Math.cos(e.a) * rr(1, 3),
-                vz: -Math.sin(e.a) * rr(1, 3),
-                vy: rr(3, 5),
-                g: 14,
-                c: C.gold,
-                s: 2,
-                s2: 1,
-                life: 0.5,
-              });
-            if (!e.al) this.r.shake = Math.max(this.r.shake, 0.8 * (e.spin || 0));
-          }
-          break;
-        }
         case 'hit': {
           const col =
             e.kind === 'cut' && !e.crit
@@ -589,10 +551,6 @@ export class View {
           this.quake(e.x, e.z, 1.6 + e.r * 0.6);
           break;
         }
-        case 'detonate':
-          this.shake(4);
-          this.g(3, e.x, e.z, 5, C.fire, 0.2);
-          break;
         case 'dash':
           if (e.kind === 'skewer') {
             this.g(3, e.x, e.z, 3, C.lav, 0.2);
@@ -609,45 +567,6 @@ export class View {
               life: 0.4,
             });
           this.g(3, e.x, e.z, 3.5, C.cyan, 0.25);
-          break;
-        case 'vbolt': {
-          const c = e.dud ? C.cyan : C.volt;
-          this.arc(e.a, e.b, c, 0.1, e.soft || e.dud ? 2 : 3);
-          if (!e.dud) {
-            this.arc(e.a, e.b, C.white, 0.06, 1);
-            this.burst(e.b[0], 1, e.b[2], 3, { v: 6, u: 4, life: 0.22, cs: [C.volt, C.white], add: 1, s: 3 });
-            this.flash(e.b[0], 1, e.b[2], 4, C.volt, 0.8, 0.1);
-          }
-          this.flash(e.a[0], 1, e.a[2], 3, C.volt, 0.6, 0.08);
-          break;
-        }
-        case 'discharge':
-          this.g(3, e.x, e.z, 7, C.volt, 0.3);
-          this.flash(e.x, 1, e.z, 12, C.volt, 1.6, 0.25);
-          this.shake(2 + Math.min(5, e.n));
-          if (!this.al) this.stop = Math.max(this.stop, 0.05);
-          break;
-        case 'link':
-          if (e.soft) {
-            this.arc(e.a, e.b, R() < 0.3 ? C.white : C.cyan, 0.1, 2);
-            break;
-          }
-          for (let i = 0; i < 3; i++)
-            this.arc(e.a, e.b, i === 1 ? C.white : i ? C.cyan : C.volt, 0.16 + i * 0.07, i ? 2 : 5);
-          this.flash((e.a[0] + e.b[0]) / 2, 1, (e.a[2] + e.b[2]) / 2, 6, C.volt, 1, 0.2);
-          break;
-        case 'sky':
-          this.arc([e.x + rr(-1.5, 1.5), 9, e.z], [e.x, 0.2, e.z], C.volt, 0.2, 5);
-          this.arc([e.x, 9, e.z], [e.x, 0.2, e.z], C.white, 0.12, 2);
-          this.g(3, e.x, e.z, 4.4, C.volt, 0.22);
-          this.flash(e.x, 1, e.z, 8, C.volt, 1.3, 0.16);
-          this.burst(e.x, 0.2, e.z, 9, { v: 7, u: 5, life: 0.35, cs: [C.volt, C.white], add: 1, s: 3, g: 10 });
-          this.quake(e.x, e.z, 2);
-          break;
-        case 'storm':
-          this.shake(4);
-          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 7 + i * 6, C.volt, 0.3 + i * 0.12);
-          this.flash(e.x, 2, e.z, 16, C.volt, 1.6, 0.5);
           break;
         case 'hatch':
           this.burst(e.x, 0.4, e.z, 9, { v: 3, u: 4, life: 0.4, cs: [C.pink, C.white], s: 3, s2: 1, g: 9 });
@@ -721,39 +640,6 @@ export class View {
           this.debris(e.x, 0.8, e.z, 26, this.rockRamp(S), 1.2, 9);
           this.burst(e.x, 0.6, e.z, 40, { v: 8, u: 5, life: 1, cs: [C.smoke, C.white], s: 7, s2: 14, k: 0.6 });
           break;
-        case 'steam':
-          for (let i = 0; i < 60; i++) {
-            const a = R() * TAU,
-              s = rr(8, 17);
-            this.part(e.x + Math.sin(a) * 0.5, rr(0.2, 1.6), e.z + Math.cos(a) * 0.5, {
-              vx: Math.sin(a) * s,
-              vz: Math.cos(a) * s,
-              vy: rr(0, 2),
-              d: 3.4,
-              c: i % 3 ? C.white : C.ice,
-              s: rr(5, 9),
-              s2: 13,
-              sh: 2,
-              k: 0.55,
-              life: rr(0.4, 0.8),
-              a: 0.75,
-            });
-          }
-          this.g(3, e.x, e.z, 10, C.white, 0.3);
-          this.flash(e.x, 1, e.z, 9, C.ice, 1.2, 0.25);
-          this.shake(4);
-          break;
-        case 'magnet':
-          this.g(3, e.x, e.z, 3, C.red, 0.2);
-          this.flash(e.x, 1, e.z, 6, C.red, 1, 0.2);
-          break;
-        case 'clamp':
-          this.g(3, e.x, e.z, 9.5, C.fire, 0.26);
-          this.g(12, e.x, e.z, 8, C.red, 0.2);
-          this.burst(e.x, 0.8, e.z, 30, { v: 9, u: 4, life: 0.4, cs: [C.hot, C.fire, C.white], add: 1, s: 4, s2: 1 });
-          this.flash(e.x, 1, e.z, 10, C.fire, 1.5, 0.2);
-          this.quake(e.x, e.z, 5);
-          break;
         case 'brace':
           this.g(3, e.x, e.z, 4.4, C.ice, 0.3);
           this.flash(e.x, 1, e.z, 5, C.ice, 0.9, 0.25);
@@ -807,15 +693,6 @@ export class View {
           this.flash(e.x, 1.5, e.z, 11, C.lime, 1.5, 0.35);
           this.quake(e.x, e.z, 6);
           break;
-        case 'wire':
-          this.arc([e.a.x, 0.6, e.a.z], [e.b.x, 0.6, e.b.z], C.white, 0.3, 5);
-          this.flash(e.a.x, 1, e.a.z, 5, C.volt, 1.1, 0.2);
-          this.flash(e.b.x, 1, e.b.z, 5, C.volt, 1.1, 0.2);
-          break;
-        case 'surge':
-          this.g(3, e.x, e.z, 5.5, C.cyan, 0.3);
-          this.flash(e.x, 1, e.z, 8, C.cyan, 1.3, 0.3);
-          break;
         case 'frenzy':
           this.g(3, e.x, e.z, 7, C.red, 0.35);
           this.burst(e.x, 0.5, e.z, 26, { v: 6, u: 5, life: 0.6, cs: [C.red, C.fire, C.pink], s: 4, s2: 1, add: 1 });
@@ -824,9 +701,6 @@ export class View {
         case 'huddle':
           this.g(4, e.x, e.z, 7, C.cyan, 0.35);
           this.g(3, e.x, e.z, 3.6, C.white, 0.25);
-          break;
-        case 'lob':
-          this.flash(e.x, 1, e.z, 4, C.red, 0.8, 0.12);
           break;
         case 'cloak':
           this.g(3, e.x, e.z, 4.6, C.cyan, 0.34);
@@ -886,48 +760,12 @@ export class View {
           this.burst(e.x, 0.8, e.z, 34, { v: 6, u: 10, life: 0.9, cs: [C.gold, C.hot], add: 1, s: 4, g: 14 });
           this.flash(e.x, 1, e.z, 13, C.gold, 1.6, 0.4);
           break;
-        case 'spray':
-          this.g(3, e.x, e.z, 12, C.hot, 0.3);
-          for (let i = 0; i < 20; i++) {
-            const a = (i / 20) * TAU;
-            this.part(e.x, 1, e.z, {
-              vx: Math.sin(a) * 18,
-              vz: Math.cos(a) * 18,
-              d: 1,
-              c: i % 2 ? C.hot : C.white,
-              add: 1,
-              s: 4,
-              s2: 2,
-              life: 0.32,
-            });
-          }
-          this.flash(e.x, 1, e.z, 11, C.hot, 1.5, 0.2);
-          if (!this.al) this.stop = Math.max(this.stop, 0.06);
-          this.shake(5);
-          break;
         case 'shatter':
           this.g(3, e.x, e.z, 6, C.white, 0.24);
           this.burst(e.x, 0.8, e.z, 26, { v: 11, u: 6, life: 0.6, cs: [C.ice, C.lime, C.white], s: 5, s2: 1, g: 14 });
           this.flash(e.x, 1, e.z, 9, C.ice, 1.5, 0.2);
           if (!this.al) this.stop = Math.max(this.stop, 0.08);
           this.shake(5);
-          break;
-        case 'ballpop':
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * TAU;
-            this.arc(
-              [e.x, 1.2, e.z],
-              [e.x + Math.sin(a) * 5, 0.3, e.z + Math.cos(a) * 5],
-              i % 2 ? C.white : C.volt,
-              0.3,
-              4,
-            );
-          }
-          this.g(3, e.x, e.z, 10, C.volt, 0.35);
-          this.g(3, e.x, e.z, 6, C.white, 0.25);
-          this.flash(e.x, 1, e.z, 14, C.volt, 1.8, 0.3);
-          if (!this.al) this.stop = Math.max(this.stop, 0.09);
-          this.shake(7);
           break;
         case 'molt':
           this.g(3, e.x, e.z, 3.4, C.pink, 0.3);
@@ -997,15 +835,6 @@ export class View {
           if (!this.al) this.stop = Math.max(this.stop, 0.1);
           this.shake(6);
           break;
-        case 'primed':
-          this.g(3, e.x, e.z, e.r * 3 + 4, C.volt, 0.5);
-          this.flash(e.x, 1, e.z, 5, C.white, 1, 0.12);
-          break;
-        case 'ball':
-          this.g(3, e.x, e.z, 5, C.volt, 0.3);
-          this.flash(e.x, 1, e.z, 9, C.cyan, 1.4, 0.25);
-          this.shake(2.5);
-          break;
         case 'ripe':
           this.g(3, e.x, e.z, e.r * 3 + 2.4, C.lav, 0.3);
           break;
@@ -1057,12 +886,6 @@ export class View {
           for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 5 + i * 4, i % 2 ? C.red : C.violet, 0.3 + i * 0.14);
           this.flash(e.x, 1, e.z, 10, C.violet, 1.5, 0.4);
           this.shake(4);
-          break;
-        case 'overclock':
-          this.g(3, e.x, e.z, 7, C.fire, 0.4);
-          this.flash(e.x, 1, e.z, 8, C.fire, 1.4, 0.4);
-          this.shake(3);
-          this.burst(e.x, 1, e.z, 26, { v: 7, u: 6, cs: [C.hot, C.fire], add: 1, s: 3 });
           break;
         case 'swing':
           this.g(4, e.x, e.z, 7.6, C.ice, 0.24, { rot: e.a, y: 1, dir: e.dir });
@@ -1328,14 +1151,14 @@ export class View {
           break;
         case 'poof': {
           const c =
-            e.kind === 'rivet'
+            e.kind === 'hook'
               ? C.hot
               : e.kind === 'spit' || e.kind === 'lure'
                 ? C.pink
                 : e.kind === 'volt'
                   ? C.volt
                   : C.white;
-          this.burst(e.x, 1, e.z, e.kind === 'rivet' ? 2 : 5, { v: 4, u: 3, life: 0.22, c, add: 1, s: 2, s2: 1 });
+          this.burst(e.x, 1, e.z, e.kind === 'hook' ? 2 : 5, { v: 4, u: 3, life: 0.22, c, add: 1, s: 2, s2: 1 });
           break;
         }
         case 'freeze':
@@ -1790,7 +1613,6 @@ export class View {
         });
     } else if (p.inv > 0.4 && Math.floor(this.t * 16) % 2 && !p.dash) return;
     if (p.cull) return;
-    if (p.storm > 0) y = 0.55 + 0.1 * Math.sin(this.t * 5);
     if (p.cls === 'anchor') {
       o.hide = p.weapon ? 1 : 0;
       const st = Math.max(0, p.swingT);
@@ -1832,11 +1654,6 @@ export class View {
     }
     this.gear(S, p, dt);
     this.B(p.cls, 40).add(p.x, y, p.z, q32(p.cls === 'marlin' && p.parry > 0 ? this.t * 30 : p.rot), o);
-    if (p.over > 0) {
-      r.light(p.x, 1, p.z, 5, C.fire, 0.7);
-      if (R() < 0.5)
-        this.part(p.x + rr(-0.3, 0.3), 1, p.z + rr(-0.3, 0.3), { vy: 3, c: C.fire, add: 1, s: 3, life: 0.4 });
-    }
     if (p.shield > 0) r.ground.put(p.x, 0.9, p.z, 0, 2.6, 2.6, 0, 10, 1, 0.85, 0.35, 1);
     if (S.n('lure')) {
       const x = p.x + Math.sin(p.lureA) * 1.6,
@@ -1900,27 +1717,9 @@ export class View {
       }
     }
   }
-  // What a diver has running: mines, wires, stances, crabs, hooks.
+  // What a diver has running: geysers, stances, crabs, hooks.
   gear(S: Sim, p: Player, dt: number) {
     const r = this.r;
-    if (p.mag) {
-      const m = p.mag,
-        u = Math.min(1, m.t / m.T),
-        x = m.x0 + (m.x - m.x0) * u,
-        z = m.z0 + (m.z - m.z0) * u,
-        y = 0.5 + Math.sin(u * Math.PI) * 2;
-      this.B('shot', 420).add(x, y, z, 0, {
-        s: 1.3,
-        acc: m.on && Math.floor(this.t * 14) % 2 ? RI.white : RI.red,
-        id: 2,
-      });
-      r.light(x, 1, z, 8, C.red, 0.9);
-      if (m.on) {
-        const k = (m.t - m.T) / 0.8;
-        r.ground.put(m.x, 0.08, m.z, 0, 8.8, 8.8, 0, 10, 1, 0.3, 0.3, 0.8);
-        r.ground.put(m.x, 0.09, m.z, 0, 12 * (1 - k) + 1, 12 * (1 - k) + 1, 0, 10, 1, 0.7, 0.3, 0.9);
-      }
-    }
     if (p.gey) {
       const g = p.gey,
         k = 1 - g.t / 0.6;
@@ -1938,19 +1737,6 @@ export class View {
           life: 0.4,
           a: 0.8,
         });
-    }
-    if (p.wire) {
-      const w = p.wire,
-        f = w.t < 1 && Math.floor(this.t * 12) % 2;
-      for (const q of [w.a, w.b]) {
-        r.beams.put(q.x, 0, q.z, 4, q.x, 1.2, q.z, 0, 0.35, 0.4, 0.5, 1);
-        r.light(q.x, 1.2, q.z, 5, C.volt, 0.8);
-        r.parts.put(q.x, 1.3, q.z, 5, 0, 1, 0, 1, ...C.volt, 1);
-      }
-      if (!f) {
-        r.beams.put(w.a.x, 0.7, w.a.z, 2, w.b.x, 0.7, w.b.z, 0, ...C.cyan, 0.8);
-        if (R() < 0.6) this.arc([w.a.x, 0.7, w.a.z], [w.b.x, 0.7, w.b.z], R() < 0.5 ? C.white : C.volt, 0.07, 2);
-      }
     }
     if (p.cross && p.cross.t > 0) {
       const c = p.cross;
@@ -1994,76 +1780,11 @@ export class View {
         s2: 1,
         life: 0.3,
       });
-    if (p.steam > 0)
-      this.part(p.x + rr(-0.3, 0.3), rr(0.3, 1), p.z + rr(-0.3, 0.3), {
-        c: C.white,
-        s: 5,
-        s2: 10,
-        sh: 2,
-        k: 0.55,
-        life: 0.45,
-        a: 0.5,
-      });
     if (p.frenzy > 0)
       for (const c of p.crabs || [])
         if (R() < 0.3) this.part(c.x, 0.5, c.z, { vy: 1.6, c: C.red, add: 1, s: 4, s2: 1, life: 0.3 });
     if (p.huddle > 0) r.ground.put(p.x, 0.08, p.z, 0, 3.6, 3.6, 0, 10, ...C.cyan, 0.8);
-    if (p.cls === 'volt') {
-      if (R() < 0.1)
-        this.arc(
-          [p.x + rr(-0.5, 0.5), rr(0.3, 1.7), p.z + rr(-0.5, 0.5)],
-          [p.x + rr(-0.6, 0.6), rr(0.3, 1.7), p.z + rr(-0.6, 0.6)],
-          C.volt,
-          0.07,
-          1,
-        );
-      if (p.dash) {
-        this.part(p.x, 1, p.z, { c: C.volt, add: 1, s: 12, s2: 2, sh: 1, life: 0.25 });
-      }
-      if (p.surge > 0 && R() < 0.5)
-        this.arc(
-          [p.x + rr(-0.7, 0.7), rr(0.3, 1.8), p.z + rr(-0.7, 0.7)],
-          [p.x + rr(-0.7, 0.7), rr(0.3, 1.8), p.z + rr(-0.7, 0.7)],
-          C.cyan,
-          0.08,
-          2,
-        );
-      for (const b of p.balls || []) {
-        const k = Math.min(1, b.t * 5) * (1 + 0.08 * Math.sin(this.t * 31));
-        this.B('shot', 420).add(b.x, 1.1, b.z, 0, { s: 1.5 * k, acc: RI.cyan, id: 2 });
-        r.light(b.x, 1.2, b.z, 11, C.volt, 1.1);
-        r.ground.put(b.x, 0.06, b.z, 0, 7.8, 7.8, 0, 10, 1, 0.9, 0.35, 0.5);
-        if (p === S.me && p.ch[2] > 0) r.ground.put(b.x, 0.1, b.z, 0, 10, 10, 0, 10, 1, 1, 1, 1);
-        for (let i = 0; i < 2; i++) {
-          const a = R() * TAU,
-            d = rr(1, 2.4);
-          this.arc(
-            [b.x, 1.1, b.z],
-            [b.x + Math.sin(a) * d, rr(0.1, 1.8), b.z + Math.cos(a) * d],
-            i ? C.white : C.volt,
-            0.07,
-            2,
-          );
-        }
-      }
-      if (p.storm > 0) {
-        r.light(p.x, 3, p.z, 14, C.volt, 0.5 + 0.3 * Math.sin(this.t * 23));
-        r.ground.put(p.x, 0.06, p.z, 0, p.stR * 2, p.stR * 2, 0, 10, 1, 0.9, 0.35, 0.9);
-        for (let i = 0; i < 6; i++) {
-          const a = R() * TAU,
-            d = Math.sqrt(R()) * p.stR;
-          this.part(p.x + Math.sin(a) * d, rr(5, 6.5), p.z + Math.cos(a) * d, {
-            c: C.smoke,
-            s: 14,
-            s2: 8,
-            sh: 1,
-            life: 0.5,
-            a: 0.3,
-            g: 0,
-          });
-        }
-      }
-    } else if (p.cls === 'mako') {
+    if (p.cls === 'mako') {
       const h = p.hook;
       if (h) {
         const a = Math.atan2(h.x - p.x, h.z - p.z),
@@ -2290,56 +2011,6 @@ export class View {
         r.parts.put(e.x, h, e.z, sz, 0, 5, 0, 1, ...(bl ? C.white : C.red), 1);
         r.ground.put(e.x, 0.08, e.z, 0, e.r * 3 + 1.4, e.r * 3 + 1.4, 0, 10, ...C.red, 1);
       }
-      if (e.vc && !e.owner && charges(S, e)) {
-        const n = e.vc,
-          hot = e.fuse > 0;
-        if (hot) {
-          const u = 1 - Math.max(0, e.fuse - S.time) / 0.9;
-          r.ground.put(e.x, 0.07, e.z, 0, 7.4, 7.4, u, 0, 1, 0.92, 0.35, 0.8);
-        }
-        r.light(e.x, 1, e.z, 2 + n * 0.4, C.volt, 0.2 + n * 0.07);
-        if (R() < n * 0.035) {
-          const w = e.r + 0.3;
-          this.arc(
-            [e.x + rr(-w, w), rr(0.2, 1.8), e.z + rr(-w, w)],
-            [e.x + rr(-w, w), rr(0.2, 1.8), e.z + rr(-w, w)],
-            hot ? C.white : C.volt,
-            0.08,
-            1,
-          );
-        }
-        if (hot) r.ground.put(e.x, 0.08, e.z, 0, e.r * 3 + 1, e.r * 3 + 1, 0, 10, 1, 0.92, 0.35, 0.9);
-      }
-      if (e.rivets > 11 && S.me.cls === 'riveter') {
-        r.ground.put(
-          e.x,
-          0.08,
-          e.z,
-          0,
-          e.r * 3 + 1.3,
-          e.r * 3 + 1.3,
-          0,
-          10,
-          ...(Math.floor(this.t * 9) % 2 ? C.white : C.hot),
-          1,
-        );
-        r.light(e.x, 1, e.z, 4, C.hot, 0.8);
-      }
-      if (e.rivets > 0) {
-        const k = Math.min(9, Math.ceil(e.rivets / 2));
-        const bl = e.rivets > 11 && Math.floor(this.t * 9) % 2;
-        for (let i = 0; i < k; i++) {
-          const a = i * 2.4 + 1,
-            d = e.r * 0.78;
-          this.B('rivetstuck', 160).add(
-            e.x + Math.sin(a) * d,
-            0.5 + (i % 3) * 0.36 * e.r * 1.4,
-            e.z + Math.cos(a) * d,
-            a,
-            { s: 1.5, acc: bl ? RI.white : RI.orange, id: 3 },
-          );
-        }
-      }
       if (e.toxin > 3 && R() < 0.1)
         this.part(e.x + rr(-0.4, 0.4), 1.3, e.z, { vy: 1.6, c: C.lime, s: 3, sh: 2, k: 0.4, life: 0.6 });
       if (el && R() < 0.16)
@@ -2432,13 +2103,6 @@ export class View {
     for (const s of S.shots) {
       if (Math.abs(s.x - r.cam.x) > 19 || Math.abs(s.z - r.cam.z) > 16) continue;
       switch (s.kind) {
-        case 'rivet': {
-          const k = 0.75;
-          r.beams.put(s.x - Math.sin(s.a) * k, 1, s.z - Math.cos(s.a) * k, 3, s.x, 1, s.z, 0, 1, 0.62, 0.2, 1);
-          r.beams.put(s.x - Math.sin(s.a) * 0.4, 1, s.z - Math.cos(s.a) * 0.4, 1, s.x, 1, s.z, 0, 1, 1, 0.8, 1);
-          if (li++ % 3 === 0) r.light(s.x, 1, s.z, 2.4, C.fire, 0.45);
-          break;
-        }
         case 'urchinshot':
           this.B('it_urchin', 24).add(s.x, 0.9, s.z, this.t * 11, { s: 0.6, id: 2 });
           break;
@@ -2678,9 +2342,8 @@ export class View {
     if (aim.foe && !aim.foe.dead && !p.dead)
       r.ground.put(aim.foe.x, 0.08, aim.foe.z, 0, aim.foe.r * 2 + 1.1, aim.foe.r * 2 + 1.1, 0, 10, ...C.red, 0.9);
     if (!p.dead && aim.show) {
-      const f = p.cls !== 'riveter';
       r.parts.put(aim.ax, 0.8, aim.az, 9, 0, 6, 0, 1, 0.03, 0.05, 0.1, 1);
-      r.parts.put(aim.ax, 0.8, aim.az, 7, 0, 6, 0, 1, 1, f ? 1 : 0.8, f ? 0.8 : 0.4, 1);
+      r.parts.put(aim.ax, 0.8, aim.az, 7, 0, 6, 0, 1, 1, 1, 0.8, 1);
     }
     r.setGas(S.gas);
     this.finish();
@@ -2753,10 +2416,10 @@ export class View {
           const a = R() * TAU;
           S.gas.add(0, c.x + Math.sin(a) * 1.5, c.z - 0.5 + Math.cos(a) * 1.1, 0.9, 0.42);
         }
-      } else if (R() < dt * (k === 'riveter' ? 5 : 3))
+      } else if (R() < dt * 3)
         this.part(c.x + rr(-1.3, 1.3), rr(0.1, 1.2), c.z + rr(-0.8, 0.8), {
           vy: rr(0.3, 0.9),
-          c: k === 'riveter' ? C.fire : C.ice,
+          c: C.ice,
           add: 1,
           s: 4,
           s2: 1,

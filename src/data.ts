@@ -41,56 +41,6 @@ export const PRESSURE: [from: number, name: string][] = [
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   // skills: attack, then four by index; keys: which index sits on Q, W, E, R
-  riveter: {
-    traits: [2, 2, 3],
-    passive: [
-      'Scrap',
-      'Anything that dies with your rivets in it leaves scrap: 1 each, 3 for elites, 20 for bosses. Every 20 scrap adds 1% damage for the rest of the run.',
-    ],
-    look: ['#ff9a3a', '#3fd0e8'],
-    tips: [
-      'Magnet mine, a second of shooting, Detonate. A clump of 12 rivets each stuns the whole pile.',
-      'Wait for a target to flash white, then Detonate. The spray loads its neighbors for the next one.',
-      'You have no dash. Steam vent is your only way out, so save it for when they reach you.',
-      'Overclock is for chaining Detonates, not just shooting faster.',
-    ],
-    name: 'Riveter',
-    role: 'Marksman, no escape',
-    hp: 110,
-    spd: 6.7,
-    dmg: 12,
-    armor: 0,
-    blurb: 'Hull-repair specialist. Buries targets in rivets, then sets them all off at once.',
-    keys: [1, 4, 2, 3],
-    skills: [
-      [
-        'Rivet gun',
-        'Spins up from 4 to 13 shots a second for 46% each while there is something to shoot. Every hit embeds a rivet.',
-        [['Per shot', 0.46]],
-      ],
-      [
-        'Detonate',
-        'Blow every rivet, each adding 45% to the blast and welding on a shield worth 1.5% health, up to 30%. A host with 12 or more is primed: it stuns, and sprays 5 rivets into everything near.',
-        [['Per rivet', 0.45]],
-      ],
-      [
-        'Steam vent',
-        'Blast everything around you back for 160% and slow it. You run 35% faster for 2.5 s, at full spin.',
-        [['Blast', 1.6]],
-      ],
-      [
-        'Overclock',
-        'For 5 s: full spin, shots pierce in pairs, and Detonate recharges 4 times as fast.',
-        [['Per shot', 0.46]],
-      ],
-      [
-        'Magnet mine',
-        'Throw a magnet that drags enemies into a clump, then clamps them for 150% and drives 6 rivets into each.',
-        [['Clamp', 1.5]],
-      ],
-    ],
-    cds: [0, 4, 9, 14, 8],
-  },
   anchor: {
     traits: [1, 3, 4],
     passive: ['Old iron', 'Go 4 s without being hurt and you mend 5% health a second until something hits you.'],
@@ -267,62 +217,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       ],
     ],
     cds: [0, 4, 6.5, 14, 7],
-  },
-  volt: {
-    traits: [3, 2, 2],
-    passive: [
-      'Overload',
-      'Six hits overload an enemy. It bursts 0.9 s later for 340%, stuns everything close, and passes charge on.',
-    ],
-    look: ['#ffe14a', '#4fe0e0'],
-    tips: [
-      'An overload charges its neighbors, so one can set off the next. Pack them together.',
-      'Lay the wire across a doorway, or between you and whatever is chasing you.',
-      'Let the ball grind a group down, then Surge to set the whole group off at once.',
-      'Overloads shield nearby teammates and ignite Plume’s gas. So does the ball.',
-    ],
-    name: 'Volt',
-    role: 'Mage, area denial',
-    hp: 115,
-    spd: 7,
-    dmg: 12,
-    armor: 0,
-    blurb: 'Part diver, part electric eel. Owns a patch of ground, and everything standing on it.',
-    keys: [1, 4, 2, 3],
-    skills: [
-      [
-        'Arc lash',
-        'Lash the nearest enemy for 70%, jumping to one more for 42%.',
-        [
-          ['Lash', 0.7],
-          ['Overload', 3.4],
-        ],
-      ],
-      [
-        'Ball lightning',
-        'A slow ball that shocks everything near it for 55%, about five times a second for 5 s. It slows down on enemies and stops at walls.',
-        [
-          ['Shock', 0.55],
-          ['Burst', 1.5],
-        ],
-      ],
-      [
-        'Surge',
-        'Shield yourself for 18% health. For 4 s, run 30% faster and your lash jumps to four more. Any ball you have out bursts for 400%, overloading all near it.',
-        [['Ball burst', 4]],
-      ],
-      [
-        'Thunderhead',
-        'For 5 s, a growing storm strikes three enemies at a time for 150%. You are slow, can’t lash, and take 30% less damage.',
-        [['Strike', 1.5]],
-      ],
-      [
-        'Live wire',
-        'String a wire from you to your cursor for 6 s. Crossing it shocks for 180%, stuns, and gives half an overload.',
-        [['Shock', 1.8]],
-      ],
-    ],
-    cds: [0, 6.5, 9, 15, 9],
   },
   brood: {
     traits: [2, 1, 3],

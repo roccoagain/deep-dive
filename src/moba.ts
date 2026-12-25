@@ -3,11 +3,9 @@ import type { Sim } from './sim';
 import type { GameMap } from './map';
 import type { ClassId, Enemy, Flow, Input, Pt } from './types';
 const RANGE: Record<ClassId, number> = {
-    riveter: 13,
     anchor: 3.1,
     plume: 10.5,
     marlin: 2.6,
-    volt: 9.2,
     brood: 11.5,
     mako: 2.4,
   },
@@ -167,7 +165,7 @@ export class Moba {
     const hand = aim || this.aimT > 0 || p.gaff;
     if (manual) I.fire = true;
     else if (t && !hand) {
-      const k = p.cls === 'plume' ? 0.4 : p.cls === 'riveter' || p.cls === 'brood' ? hyp(t.x - p.x, t.z - p.z) / 25 : 0;
+      const k = p.cls === 'plume' ? 0.4 : p.cls === 'brood' ? hyp(t.x - p.x, t.z - p.z) / 25 : 0;
       I.ax = t.x + this.vx * k;
       I.az = t.z + this.vz * k;
       I.fire = true;

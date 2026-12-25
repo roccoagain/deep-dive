@@ -1,5 +1,5 @@
 // Drives a seeded run and hashes everything the simulation does. The fixture in golden.json was
-// recorded from the original JavaScript, so a match means the port plays identically.
+// recorded before Volt and Riveter were cut, so a match means the other five still play as they did then.
 
 /** The modules a run needs. Loosely typed on purpose: the original JavaScript is passed in here too. */
 export interface Game {
@@ -36,13 +36,13 @@ const flat = (o: Record<string, unknown>): string =>
     .filter(Boolean)
     .join(',');
 
-export const CLASS_IDS = ['riveter', 'anchor', 'plume', 'marlin', 'volt', 'brood', 'mako'];
+export const CLASS_IDS = ['anchor', 'plume', 'marlin', 'brood', 'mako'];
 const BIOMES = ['shelf', 'kelp', 'ruins', 'wreck', 'vents', 'glass', 'whale', 'hadal'];
 const PRESS = ['alt', 'util', 'spec', 'aux'];
 
 export function trace(G: Game, cls: string, seed: number, steps: number) {
   const ix = CLASS_IDS.indexOf(cls),
-    crew = seed % 2 ? [1, 2, 3].map(k => CLASS_IDS[(ix + k * 2) % 7]) : [],
+    crew = seed % 2 ? [1, 2, 3].map(k => CLASS_IDS[(ix + k * 2) % CLASS_IDS.length]) : [],
     S = new G.Sim({ cls, seed, diff: ['shallows', 'open', 'crush'][seed % 3], crew }),
     moba = new G.Moba(),
     R = G.rng(seed + 1000),
@@ -124,7 +124,7 @@ export function endings(G: Game, seed: number) {
     seen = new Set<string>(),
     out: string[] = [];
   for (const mode of ['win', 'die']) {
-    const S = new G.Sim({ cls: 'anchor', seed, crew: ['mako', 'volt'] }),
+    const S = new G.Sim({ cls: 'anchor', seed, crew: ['mako', 'brood'] }),
       I = { mx: 0, mz: 0, ax: 1, az: 1, fire: true };
     if (mode === 'die') S.give('lung');
     for (let i = 0; i < 4500 && !(S.over && i % 600 === 0); i++) {

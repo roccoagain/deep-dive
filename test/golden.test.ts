@@ -1,5 +1,5 @@
-// Plays long seeded runs with every diver and checks them against test/golden.json, which was recorded from the
-// original JavaScript. Any change to how the simulation plays shows up here, wanted or not.
+// Plays long seeded runs with every diver and checks them against test/golden.json, which was recorded from
+// the game as it was before Volt and Riveter were cut. Any change to how the simulation plays shows up here, wanted or not.
 import { expect, test } from 'bun:test';
 import * as data from '../src/data';
 import * as map from '../src/map';

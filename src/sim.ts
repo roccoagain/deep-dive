@@ -37,7 +37,6 @@ import type {
   Spoil,
   Thing,
   ThingKind,
-  Wreck,
   Zone,
   ZoneSpec,
 } from './types';
@@ -173,7 +172,6 @@ export class Sim {
   delayed!: { t: number; fn: () => void; st: number; own: Player }[];
   graves!: Grave[];
   spoils!: Spoil[];
-  wrecks!: Wreck[];
   quakeT!: number;
   stageTime!: number;
   priceC!: number;
@@ -197,7 +195,7 @@ export class Sim {
   metEl?: Partial<Record<EliteId, Flag>>;
   endT?: number;
   constructor({
-    cls = 'riveter',
+    cls = 'anchor',
     diff = 'open',
     seed = (Math.random() * 1e9) | 0,
     start = null,
@@ -267,14 +265,11 @@ export class Sim {
       cd: [0, 0, 0, 0, 0],
       ch: [1, 1, 1, 1, 1],
       maxCh: [1, 1, 1, 1, 1],
-      scrap: 0,
       inv: 0,
       sinceHurt: 99,
-      spin: 0,
       shot: 0,
       combo: 0,
       swingT: 0,
-      over: 0,
       buffs: { adrenal: { n: 0, t: 0 }, valve: { n: 0, t: 0 } },
       dash: null,
       pose: [0, 0, 0],
@@ -305,8 +300,6 @@ export class Sim {
       side: false,
       queued: null,
       hurry: 1,
-      steam: 0,
-      mag: null,
       heave: 0,
       brace: 0,
       soak: 0,
@@ -321,13 +314,6 @@ export class Sim {
       resets: 0,
       evis: 0,
       cross: null,
-      balls: [],
-      fuses: [],
-      storm: 0,
-      stT: 0,
-      stR: 0,
-      surge: 0,
-      wire: null,
       focus: null,
       frenzy: 0,
       huddle: 0,
@@ -417,7 +403,6 @@ export class Sim {
     this.delayed = [];
     this.graves = [];
     this.spoils = [];
-    this.wrecks = [];
     this.quakeT = this.map.door ? this.R.range(60, 100) : 0;
     this.stageTime = 0;
     this.priceC = this.C;
@@ -452,9 +437,6 @@ export class Sim {
       p.mist = 0;
       p.parry = 0;
       p.links = p.linkT = p.evis = 0;
-      p.balls = [];
-      p.fuses = [];
-      p.storm = p.surge = 0;
       p.gaff = p.hook = p.echo = p.cull = null;
       clearKit(p);
       p.swift = p.veil = 0;
@@ -684,8 +666,7 @@ export class Sim {
       c.dmg *
       (1 + 0.2 * l) *
       (1 + 0.4 * n('crown')) *
-      (p.brain ? MATE_DMG : 1) *
-      (1 + 0.01 * Math.floor((p.scrap || 0) / 20));
+      (p.brain ? MATE_DMG : 1);
     S.as = 1 + 0.13 * n('bearings') + ad + va;
     S.spd = c.spd * (1 + 0.12 * n('flippers') + ad) * this.modSafe('swift');
     S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0);
@@ -806,7 +787,7 @@ export class Sim {
     }
     let d = (raw * this.diff.hurt * 100) / (100 + S.armor);
     if (!o.dot) d = Math.max(1, d - S.flat);
-    if ((p.cls === 'anchor' && p.pool) || p.storm > 0) d *= 0.7;
+    if (p.cls === 'anchor' && p.pool) d *= 0.7;
     if (p.brace > 0) {
       p.soak = (p.soak || 0) + d * 0.6;
       d *= 0.4;
@@ -860,12 +841,10 @@ export class Sim {
         p.hp = 0;
         p.dead = true;
         p.weapon = p.dash = p.pool = p.queued = null;
-        p.balls = [];
-        p.fuses = [];
         p.gaff = p.hook = p.echo = p.cull = null;
         clearKit(p);
         p.grey = p.swift = p.veil = 0;
-        p.evis = p.links = p.linkT = p.surge = p.over = p.storm = p.parry = p.mist = p.swingT = 0;
+        p.evis = p.links = p.linkT = p.parry = p.mist = p.swingT = 0;
         const alone = !this.alive().length,
           by = src
             ? (src.elite ? ELITES[src.elite].name + ' ' : '') + (ENEMIES[src.type]?.name || 'The deep')
@@ -1122,11 +1101,6 @@ export class Sim {
       const x = (this.C * rew * 1.2) / (1 + 0.8 * this.mates) + 0.3 / (1 + this.mates);
       for (const q of this.team) this.as(q, () => this.gainXp(x));
     }
-    if (e.scrT > this.time && !e.owner && e.scrBy) {
-      const q = e.scrBy;
-      q.scrap = (q.scrap || 0) + (e.boss ? 20 : e.elite ? 3 : 1);
-      this.as(q, () => this.calc());
-    }
     this.emit('kill', { x: e.x, z: e.z, type: e.type, elite: e.elite, r: e.r, boss: e.boss, scale: e.scale });
     for (const s of this.enemies)
       if (s.owner === e) {
@@ -1170,10 +1144,6 @@ export class Sim {
       paid = true;
       this.as(e.cutBy, () => this.skewerReset());
     }
-    if (e.rivets > 2) {
-      this.wrecks = this.wrecks.filter(w => w.t > this.time);
-      this.wrecks.push({ x: e.x, z: e.z, rivets: e.rivets, t: this.time + 0.75 });
-    } // stacks outlive their host for a moment
     if (!paid) {
       this.graves = this.graves.filter(g => g.t > this.time);
       this.graves.push({ x: e.x, z: e.z, r: e.r, t: this.time + 0.75 });
@@ -1321,8 +1291,6 @@ export class Sim {
         toxin: 0,
         toxT: 0,
         dots: [],
-        rivets: 0,
-        rivetT: 0,
         spawnT: o.spawnT ?? (def.boss ? 1.4 : 0.9),
         flash: 0,
         walk: this.R() * 9,
@@ -1352,15 +1320,10 @@ export class Sim {
         crystal: 0,
         gv: 0,
         gn: 0,
-        scrT: 0,
         sMe: 0,
         cutT: 0,
         wd: 0,
         wdT: 0,
-        vc: 0,
-        vcT: 0,
-        vcLock: 0,
-        fuse: 0,
         preyT: 0,
         i: 0,
         tr: 0,
@@ -1941,7 +1904,6 @@ export class Sim {
       (p.slow > 0 ? 0.6 : 1) *
       (p.brain ? p.hurry || 1 : 1) *
       (p.swift > 0 ? 1.45 : 1) *
-      (p.steam > 0 ? 1.35 : 1) *
       (p.heave > 0 ? 1.35 : 1);
     spd *= K.speed ? K.speed(this, p) : 1;
     if (p.dash) {
@@ -2150,7 +2112,6 @@ export class Sim {
         e.tick = 0;
         if (e.dead) continue;
       }
-      if (e.rivetT > 0 && (e.rivetT -= dt) <= 0) e.rivets = 0;
       if (e.shielded > 0) e.shielded -= dt;
       e.x += e.kx * dt;
       e.z += e.kz * dt;
@@ -2395,13 +2356,6 @@ export class Sim {
               }
               if (s.wound) this.wound(root);
               if (s.focus) p.focus = root;
-              if (s.rivet) {
-                root.rivets = Math.min(30, root.rivets + 1);
-                root.rivetT = 7;
-                root.scrT = this.time + 7;
-                root.scrBy = p;
-                if (p === this.me) root.sMe = this.time + 7;
-              }
               this.hit(e, s.dmg, { proc: s.proc, chain: s.chain, dir: s.a, kb: s.kb, kind: s.kind, stun: s.stun });
               if (s.pierce > 0) {
                 s.pierce--;

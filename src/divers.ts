@@ -1,6 +1,6 @@
-// Attack and four skills for Volt, Brood and Mako.
+// Attack and four skills for Brood and Mako.
 // No import from sim.js: it imports this file.
-import type { Crab, Enemy, Input, Player, Pt, Vec3 } from './types';
+import type { Crab, Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
 const angDiff = (a: number, b: number) => {
   let d = (a - b) % (Math.PI * 2);
@@ -8,7 +8,6 @@ const angDiff = (a: number, b: number) => {
   if (d < -Math.PI) d += Math.PI * 2;
   return d;
 };
-import { reach } from './kits';
 const hyp = Math.hypot,
   root = (e: Enemy) => e.owner || e;
 const live = (e: Enemy) => !e.dead && !e.hidden && e.spawnT <= 0;
@@ -46,96 +45,6 @@ const cursor = (p: Player, I: Input, max: number) => {
   return { x: p.x + Math.sin(p.aim) * d, z: p.z + Math.cos(p.aim) * d };
 };
 
-// ----- Volt: static charge. Six hits overload a target: a second later it bursts, stuns whatever is close, and passes charge on. -----
-const FULL = 6;
-export const charges = (S: Sim, e: Enemy) => (e.vc && e.vcT > S.time ? e.vc : 0);
-function charge(S: Sim, e: Enemy, n: number) {
-  const r = root(e),
-    p = S.p;
-  if (r.dead || r.fuse || r.vcLock > S.time) return;
-  r.vc = Math.min(FULL, charges(S, r) + n);
-  r.vcT = S.time + 6;
-  if (r.vc >= FULL) {
-    r.fuse = S.time + 0.9;
-    r.vcT = S.time + 3;
-    p.fuses.push(r);
-    S.emit('primed', { x: r.x, z: r.z, r: r.r });
-  }
-}
-// Current through a teammate shields them; current through Plume's gas sets it off.
-function ignite(S: Sim, x: number, z: number, k: number) {
-  if (S.gas.at(0, x, z) < 0.14) return false;
-  S.gas.add(0, x, z, 2, -1.2);
-  const d = S.gas.d[0];
-  for (let i = 0; i < d.length; i++) if (d[i] < 0) d[i] = 0;
-  S.after(0.05 * k, () => S.blast(x, z, 2.6, S.p.s.dmg * 1.8, { proc: 0.3, col: 'fire' }));
-  return true;
-}
-function overload(S: Sim, p: Player, r: Enemy) {
-  const s = p.s,
-    at = { x: r.x, z: r.z };
-  r.fuse = 0;
-  r.vc = 0;
-  r.vcLock = S.time + 1;
-  S.emit('discharge', { x: at.x, z: at.z, n: 3 });
-  S.emit('zap', { x: at.x, z: at.z, r: 3.6 });
-  let fires = 0;
-  for (const e of [...S.enemies])
-    if (!e.owner && live(e) && e !== r && hyp(e.x - at.x, e.z - at.z) < 3.8 + e.r) charge(S, e, 2);
-  S.blast(at.x, at.z, 3.6, s.dmg * 3.4, { proc: 0.8, stun: 0.9, quiet: 1 });
-  if (ignite(S, at.x, at.z, 1)) fires++;
-  for (const q of S.team)
-    if (!q.dead && hyp(q.x - at.x, q.z - at.z) < 9) {
-      q.shield = Math.max(q.shield, Math.min(q.maxHp * 0.4, q.shield + q.maxHp * 0.06));
-      const b = { x: q.x, z: q.z };
-      S.emit('link', { x: at.x, z: at.z, a: V3(at), b: V3(b) });
-      onLine(S, at, b, 0.7, e => {
-        if (root(e) !== r) S.hit(e, s.dmg, { proc: 0.3 });
-      });
-      const n = Math.ceil(hyp(b.x - at.x, b.z - at.z) / 1.6);
-      for (let i = 1; i <= n && fires < 5; i++)
-        if (ignite(S, at.x + ((b.x - at.x) * i) / n, at.z + ((b.z - at.z) * i) / n, fires + 1)) fires++;
-    }
-}
-function stepBalls(S: Sim, p: Player, dt: number) {
-  const B = p.balls;
-  for (let i = B.length - 1; i >= 0; i--) {
-    const b = B[i];
-    b.t += dt;
-    const L = S.enemies.filter((e: Enemy) => live(e) && hyp(e.x - b.x, e.z - b.z) < 3.9 + e.r);
-    b.near = L.length;
-    const v = b.stop ? 0 : L.length ? 1.9 : 7.5,
-      x = b.x + b.vx * v * dt,
-      z = b.z + b.vz * v * dt;
-    if (S.map.blocked(x + b.vx * 0.5, z + b.vz * 0.5)) b.stop = 1;
-    else {
-      b.x = x;
-      b.z = z;
-    }
-    if ((b.tk -= dt) <= 0) {
-      b.tk = 0.22;
-      b.n = (b.n || 0) + 1;
-      const seen = new Set<Enemy>();
-      for (const e of L) {
-        const r = root(e);
-        if (seen.has(r) || r.dead) continue;
-        seen.add(r);
-        if (b.n % 2) charge(S, e, 1);
-        if (!e.boss) e.chill = Math.max(e.chill, 0.5);
-        if (seen.size < 6) S.emit('link', { x: b.x, z: b.z, a: V3(b), b: V3(e), soft: 1 });
-        S.hit(e, p.s.dmg * 0.55, { proc: 0.25 });
-      }
-      ignite(S, b.x, b.z, 1);
-      S.gas.swirl(b.x, b.z, 3.5, 1.5, 1.5);
-    }
-    if (b.t > 5) {
-      B.splice(i, 1);
-      S.emit('zap', { x: b.x, z: b.z, r: 3 });
-      S.blast(b.x, b.z, 3, p.s.dmg * 1.5, { proc: 0.5, quiet: 1 });
-    }
-  }
-}
-const V3 = (q: Pt): Vec3 => [q.x, 1, q.z];
 // ----- Brood -----
 export const BROOD_MAX = 8;
 export function hatch(S: Sim, p: Player, x: number, z: number, n = 1) {
@@ -311,7 +220,7 @@ function stepHook(S: Sim, p: Player, dt: number) {
     h.d += 12 * dt;
     if (S.map.blocked(h.x, h.z)) {
       h.back = 1;
-      S.emit('poof', { x: h.x, z: h.z, kind: 'rivet', wall: 1 });
+      S.emit('poof', { x: h.x, z: h.z, kind: 'hook', wall: 1 });
       return;
     }
     const e = S.enemies.find((e: Enemy) => live(e) && hyp(e.x - h.x, e.z - h.z) < e.r + 0.65);
@@ -424,143 +333,7 @@ export interface SkillSet {
   /** By skill index, 1 to 4. */
   cast: Record<number, Cast>;
 }
-export const DIVERS: Record<'volt' | 'brood' | 'mako', SkillSet> = {
-  volt: {
-    speed: (S, p) => (p.storm > 0 ? 0.5 : 1) * (p.surge > 0 ? 1.3 : 1),
-    update(S, p, I, dt) {
-      const s = p.s;
-      p.shot = Math.max(0, p.shot - dt * s.as * 5);
-      if (p.surge > 0) p.surge -= dt;
-      stepBalls(S, p, dt);
-      for (let i = p.fuses.length - 1; i >= 0; i--) {
-        const r = p.fuses[i]!;
-        if (r.dead || r.fuse <= S.time) {
-          p.fuses.splice(i, 1);
-          overload(S, p, r);
-        }
-      }
-      if (I.fire && p.shot <= 0 && !p.dash && !(p.storm > 0)) {
-        p.shot = 1;
-        p.side = !p.side;
-        p.pose[p.side ? 0 : 1] = 1;
-        let t: Enemy | null = null,
-          bs = 1e9;
-        for (const e of S.enemies) {
-          if (!live(e)) continue;
-          const d = hyp(e.x - p.x, e.z - p.z);
-          if (d > 9.5 + e.r) continue;
-          const a = Math.abs(angDiff(Math.atan2(e.x - p.x, e.z - p.z), p.aim));
-          if (a > 0.5 + Math.atan2(e.r, d) && d > e.r + 1.2) continue;
-          const v = a * 7 + d * 0.25;
-          if (v < bs && S.map.los(p.x, p.z, e.x, e.z)) {
-            bs = v;
-            t = e;
-          }
-        }
-        const h = {
-          x: p.x + Math.sin(p.aim) * 0.9 + Math.cos(p.aim) * (p.side ? 0.3 : -0.3),
-          z: p.z + Math.cos(p.aim) * 0.9 - Math.sin(p.aim) * (p.side ? 0.3 : -0.3),
-        };
-        if (!t) {
-          let d = 5;
-          while (d > 1 && S.map.blocked(p.x + Math.sin(p.aim) * d, p.z + Math.cos(p.aim) * d)) d -= 0.5;
-          S.emit('vbolt', {
-            x: p.x,
-            z: p.z,
-            a: V3(h),
-            b: [p.x + Math.sin(p.aim) * d, 0.6, p.z + Math.cos(p.aim) * d],
-            dud: 1,
-          });
-        } else {
-          charge(S, t, 1);
-          S.emit('vbolt', { x: p.x, z: p.z, a: V3(h), b: V3(t) });
-          S.hit(t, s.dmg * 0.7, { proc: 0.5, dir: S.dirTo(p, t), kb: 0.5 }); // jumps once, or four times while surging
-          const seen = new Set([root(t)]);
-          let c = { x: t.x, z: t.z };
-          for (let k = 0; k < (p.surge > 0 ? 4 : 1); k++) {
-            let b: Enemy | null = null,
-              bd = 5.5;
-            for (const e of S.enemies)
-              if (live(e) && !seen.has(root(e))) {
-                const d = hyp(e.x - c.x, e.z - c.z);
-                if (d < bd) {
-                  bd = d;
-                  b = e;
-                }
-              }
-            if (!b) break;
-            seen.add(root(b));
-            const q = { x: b.x, z: b.z };
-            charge(S, b, 1);
-            S.emit('vbolt', { x: c.x, z: c.z, a: V3(c), b: V3(q), soft: 1 });
-            S.hit(b, s.dmg * (p.surge > 0 ? 0.6 : 0.42), { proc: 0.3 });
-            c = q;
-          }
-        }
-      }
-      if (p.storm > 0) {
-        p.storm -= dt;
-        p.stR = Math.min(13, p.stR + dt * 4.2);
-        if ((p.stT -= dt) <= 0) {
-          p.stT = 0.24;
-          const L = S.enemies.filter(e => live(e) && hyp(e.x - p.x, e.z - p.z) < p.stR + e.r);
-          for (let k = 0; k < 3 && L.length; k++) {
-            const t = L.splice(Math.floor(S.R() * L.length), 1)[0]!;
-            S.emit('sky', { x: t.x, z: t.z, k });
-            charge(S, t, 1);
-            S.blast(t.x, t.z, 1.2, s.dmg * 1.5, { proc: 0.4, quiet: 1 });
-          }
-        }
-      }
-    },
-    cast: {
-      1(S, p, I) {
-        const X = Math.sin(p.aim),
-          Z = Math.cos(p.aim),
-          k = S.map.blocked(p.x + X, p.z + Z) ? 0 : 1;
-        p.pose[0] = p.pose[1] = 1.4;
-        p.balls.push({ x: p.x + X * k, z: p.z + Z * k, vx: X, vz: Z, t: 0, tk: 0 });
-        S.emit('ball', { x: p.x + X, z: p.z + Z });
-      },
-      2(S, p) {
-        p.surge = 4;
-        p.shield = Math.max(p.shield, Math.min(p.maxHp * 0.5, p.shield + p.maxHp * 0.18));
-        S.emit('surge', { x: p.x, z: p.z });
-        for (const b of p.balls.splice(0)) {
-          S.emit('ballpop', { x: b.x, z: b.z, r: 5 });
-          for (const e of [...S.enemies])
-            if (live(e) && !e.owner && hyp(e.x - b.x, e.z - b.z) < 5 + e.r) charge(S, e, FULL);
-          S.blast(b.x, b.z, 5, p.s.dmg * 4, { proc: 1, stun: 0.4, quiet: 1 });
-        }
-      },
-      4(S, p, I) {
-        const b = reach(S, p, I, 9, 4),
-          a = { x: p.x, z: p.z };
-        p.pose[0] = p.pose[1] = 1;
-        p.wire = {
-          a,
-          b,
-          t: 6,
-          hit: new Map(),
-          shock(e) {
-            charge(S, e, 3);
-            if (!root(e).boss) {
-              root(e).chill = Math.max(root(e).chill, 1.5);
-            }
-            S.emit('link', { x: e.x, z: e.z, a: [e.x, 0.2, e.z], b: V3(e) });
-            S.hit(e, p.s.dmg * 1.8, { proc: 0.6, stun: 0.8 });
-          },
-        };
-        S.emit('wire', { x: b.x, z: b.z, a, b });
-      },
-      3(S, p) {
-        p.storm = 5;
-        p.stT = 0.3;
-        p.stR = 4.5;
-        S.emit('storm', { x: p.x, z: p.z });
-      },
-    },
-  },
+export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
   brood: {
     update(S, p, I, dt) {
       const s = p.s;

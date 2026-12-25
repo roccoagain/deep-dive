@@ -8,17 +8,15 @@ export const pickName = (R: Rng, used: (string | undefined)[]) => {
   return L[Math.floor(R() * L.length)];
 };
 const RANGE: Record<ClassId, number> = {
-    riveter: 7,
     anchor: 2.4,
     plume: 6.5,
     marlin: 1.7,
-    volt: 6.5,
     brood: 7,
     mako: 1.7,
   },
   D: Pt = { x: 0, z: 0 };
 // The skill that gets each diver somewhere faster.
-const RUN: Partial<Record<ClassId, SkillInput>> = { marlin: 'util', mako: 'aux', anchor: 'aux', volt: 'util' };
+const RUN: Partial<Record<ClassId, SkillInput>> = { marlin: 'util', mako: 'aux', anchor: 'aux' };
 // Personality: wander, nerve, loyalty, each 0 to 1 (five steps on the sliders).
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
@@ -409,14 +407,8 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
   if (!T || !see) return;
   const big = T.boss || T.elite,
     hurt = p.hp < p.maxHp * 0.45;
-  I.fire = td < RANGE[p.cls] + (RANGE[p.cls] < 3 ? 3.5 : p.cls === 'volt' ? 3 : 7);
+  I.fire = td < RANGE[p.cls] + (RANGE[p.cls] < 3 ? 3.5 : 7);
   switch (p.cls) {
-    case 'riveter':
-      if (T.rivets > 9 && can(0.06)) I.alt = true;
-      if (td < 4 && (near > 1 || hurt) && can(0.05)) I.util = true;
-      if ((near > 1 || big) && td < 10 && can(0.05)) I.aux = true;
-      if ((near > 3 || big) && td < 11 && can(0.02)) I.spec = true;
-      break;
     case 'anchor':
       if (p.weapon ? p.weapon.t > 1.4 : td > 4.5 && td < 11) {
         if (can(0.05)) I.alt = true;
@@ -431,16 +423,6 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
       if (hurt && td < 5 && can(0.03)) I.util = true;
       if (td < 10 && (T.toxin > 6 || near > 2) && can(0.05)) I.aux = true;
       if ((near > 3 || big) && S.gas.total > 60 && can(0.02)) I.spec = true;
-      break;
-    case 'volt':
-      if (td < 11 && (near > 1 || big) && can(0.04)) I.alt = true;
-      {
-        const b = p.balls[0];
-        if (b && (b.near || 0) > 1 && b.t > 0.8 && can(0.05)) I.util = true;
-      }
-      if (hurt && td < 5 && can(0.02)) I.util = true;
-      if (td < 7 && (near > 1 || big) && can(0.04)) I.aux = true;
-      if ((near > 3 || big) && td < 9 && can(0.02)) I.spec = true;
       break;
     case 'brood':
       if ((near > 2 || big) && crabs > 2 && can(0.03)) I.alt = true;

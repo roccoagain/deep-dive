@@ -1,11 +1,11 @@
-// Attack and four skills for Riveter, Anchor, Plume and Marlin. Skill numbers are fixed; data.js says which key each one sits on.
-import type { ClassId, Enemy, Flag, HitOpts, Input, Player, Pt, Vec3, Wreck } from './types';
+// Attack and four skills for Anchor, Plume and Marlin. Skill numbers are fixed; data.js says which key each one sits on.
+import type { ClassId, Enemy, Flag, HitOpts, Input, Player, Pt, Vec3 } from './types';
 import type { Sim } from './sim';
 import { G as GRID } from './gas';
 import { H } from './map';
 import { angDiff, TAU } from './sim';
 import { DIVERS, type SkillSet } from './divers';
-import { reach, segDist, stud } from './kits';
+import { reach, segDist } from './kits';
 const fwd = (p: Pt, a: number, d: number) => ({ x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d });
 const cone = (S: Sim, p: Player, r: number, arc: number, a = p.aim) =>
   S.enemies.filter(
@@ -366,127 +366,6 @@ export const SKILLS: Record<ClassId, SkillSet> = {
             S.emit('evisend', { x: p.x, z: p.z });
           },
         };
-      },
-    },
-  },
-  riveter: {
-    speed: (S, p) => (p.over > 0 ? 1.1 : 1),
-    update(S, p, I, dt) {
-      if (p.over > 0) {
-        p.over -= dt;
-        p.spin = 1;
-        if (p.ch[1] < p.maxCh[1]) p.cd[1] -= dt * 3;
-      }
-      if (!I.fire) {
-        if (!p.dash) p.spin = Math.max(0, p.spin - dt * 1.6);
-        p.shot = Math.min(0, p.shot + dt * 8);
-        return;
-      }
-      p.spin = Math.min(1, p.spin + (dt / 1.5) * p.s.as);
-      p.shot += dt * (4 + 9 * p.spin) * p.s.as;
-      let k = 0;
-      while (p.shot >= 1 && k++ < 4) {
-        p.shot--;
-        const sp = 0.035 + 0.05 * p.spin,
-          L = p.over > 0 ? [-1, 1] : [0];
-        for (const o of L) {
-          const a = p.aim + S.R.range(-sp, sp) + o * 0.045,
-            m = fwd(p, p.aim, 0.85);
-          m.x += Math.cos(p.aim) * 0.28;
-          m.z -= Math.sin(p.aim) * 0.28;
-          if (S.map.blocked(m.x, m.z)) {
-            m.x = p.x;
-            m.z = p.z;
-          }
-          S.shoot({
-            x: m.x,
-            z: m.z,
-            a,
-            spd: 27,
-            dmg: p.s.dmg * 0.46,
-            r: 0.22,
-            life: 0.72,
-            kind: 'rivet',
-            proc: 0.5,
-            rivet: 1,
-            pierce: p.over > 0 ? 2 : 0,
-            kb: 0.8,
-          });
-        }
-        p.pose[0] = 1;
-        S.emit('shot', { kind: 'rivet', x: p.x, z: p.z, a: p.aim, spin: p.spin });
-      }
-    },
-    cast: {
-      1(S, p) {
-        const L: (Enemy | Wreck)[] = [
-          ...S.enemies.filter(e => e.rivets > 0 && !e.dead && !e.hidden && !S.yours(e)),
-          ...S.wrecks.filter(w => w.rivets > 0 && w.t > S.time),
-        ];
-        if (!L.length) {
-          S.emit('poor');
-          return false;
-        }
-        S.emit('detonate', { x: p.x, z: p.z });
-        {
-          const n = L.reduce((a, e) => a + e.rivets, 0);
-          p.shield = Math.max(p.shield, Math.min(p.maxHp * 0.3, p.shield + p.maxHp * 0.015 * n));
-        }
-        L.forEach((e, i) => {
-          const n = e.rivets;
-          e.rivets = 0;
-          if (e.dead !== true) {
-            e.scrT = S.time + 2;
-            e.scrBy = p;
-          }
-          S.after(0.03 * Math.min(i, 12), () =>
-            S.blast(e.x, e.z, 2.1 + n * 0.06, p.s.dmg * 0.45 * n, {
-              proc: Math.min(1.5, 0.3 + n * 0.08),
-              col: 'fire',
-              stun: n > 11 ? 0.5 : 0,
-            }),
-          );
-          if (n > 11)
-            S.after(0.03 * Math.min(i, 12) + 0.02, () => {
-              S.emit('spray', { x: e.x, z: e.z });
-              for (const q of S.enemies)
-                if (
-                  q !== e &&
-                  !q.dead &&
-                  !q.owner &&
-                  !q.hidden &&
-                  q.spawnT <= 0 &&
-                  Math.hypot(q.x - e.x, q.z - e.z) < 6 + q.r
-                ) {
-                  stud(S, p, q, 5);
-                }
-            });
-        });
-      },
-      2(S, p) {
-        p.steam = 2.5;
-        p.slow = 0;
-        p.spin = 1;
-        S.emit('steam', { x: p.x, z: p.z });
-        for (const e of uniq(
-          S.enemies.filter(e => !e.dead && !e.hidden && e.spawnT <= 0 && Math.hypot(e.x - p.x, e.z - p.z) < 4.8 + e.r),
-        )) {
-          e.chill = Math.max(e.chill, 2.5);
-          S.hit(e, p.s.dmg * 1.6, { proc: 0.8, dir: S.dirTo(p, e), kb: 20, stun: 0.3 });
-        }
-        S.gas.burst(p.x, p.z, 5, 14);
-      },
-      4(S, p, I) {
-        const c = reach(S, p, I, 11),
-          d = Math.hypot(c.x - p.x, c.z - p.z);
-        p.mag = { ...c, x0: p.x, z0: p.z, t: 0, T: 0.15 + d * 0.022 };
-        p.pose[0] = 1;
-        S.emit('lob', { x: p.x, z: p.z });
-      },
-      3(S, p) {
-        p.over = 5;
-        p.spin = 1;
-        S.emit('overclock', { x: p.x, z: p.z });
       },
     },
   },
