@@ -1532,7 +1532,7 @@ export class View {
           vx: rr(-0.4, 0.4),
           g: -0.5,
           d: 0.3,
-          c: b > a ? C.red : C.green,
+          c: b > 0.1 && (b > a || R() < 0.6) ? C.red : C.green,
           s: 2 + ((R() * 3) | 0),
           s2: 4,
           sh: R() < 0.6 ? 2 : 0,

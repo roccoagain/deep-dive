@@ -656,7 +656,11 @@ void main() {
       }
       if (acc > .06) {
         lit = lit / max(wt, .001) + min(lum, 1.) * .10;
-        int ch = mixg.y > mixg.x ? 1 : 0;
+        // where the two overlap they marble, and theirs always keeps a good share
+        float bad = mixg.y / max(mixg.x + mixg.y, .001);
+        if (mixg.y > .08 * wt) bad = max(bad, .45);
+        float vein = (worl(P.xz * .14 + vec2(uT * .012, -uT * .009)) - .5) * 2.4 + .5;
+        int ch = clamp(vein, .04, .96) < bad ? 1 : 0;
         int si = int(clamp(floor(lit * 5.6 + (by - .5) * .35), 0., 4.));
         float al = (acc > .72 ? .70 : acc > .42 ? .54 : acc > .2 ? .36 : (by < acc * 3. ? .28 : 0.));
         if (id >= 2) al = min(al, .24);
@@ -665,6 +669,15 @@ void main() {
         vec3 gc = gpal(ch, si);
         col = mix(col, gc, al);
       }
+    }
+    // their gas is hatched, with a line where it starts to hurt, and nothing of yours covers either
+    if (g0.y > .1 && P.y < .4 && id < 2 && oid == 0) {
+      float st2 = 1. / uPPU;
+      float lo = min(min(gas(P.xz + vec2(st2 * 1.5, 0.)).y, gas(P.xz - vec2(st2 * 1.5, 0.)).y),
+                     min(gas(P.xz + vec2(0., st2 * 1.5)).y, gas(P.xz - vec2(0., st2 * 1.5)).y));
+      vec3 k = uOut[${ROLE.foe}];
+      if (lo <= .1) col = mix(col, k, .9);
+      else if (fract((P.x + P.z) * .95 - uT * .16) < .2) col = mix(col, k, .62);
     }
   }
   if (uPress > 0. && uIcon < .5) {
