@@ -21,7 +21,7 @@ export interface Rng {
 export type Flow = Int16Array;
 
 // ---------- ids ----------
-export type ClassId = 'anchor' | 'plume' | 'marlin' | 'brood' | 'mako';
+export type ClassId = 'riveter' | 'anchor' | 'plume' | 'marlin' | 'brood' | 'mako';
 export type DiffId = 'shallows' | 'open' | 'crush';
 export type BossId = 'crab' | 'angler' | 'coil' | 'bathyarch' | 'gazer';
 export type EnemyId =
@@ -79,6 +79,8 @@ export type SiteKind = 'vault' | 'market' | 'spring' | 'nest' | 'garden';
 export type ThingKind =
   'chest' | 'big' | 'legend' | 'trio' | 'clam' | 'altar' | 'barrel' | 'swap' | 'vent' | 'beacon' | 'gate';
 export type ShotKind =
+  | 'rivet'
+  | 'breach'
   | 'hook'
   | 'flask'
   | 'wave'
@@ -399,6 +401,13 @@ export interface Player extends Pt {
   queued: { at: number; fn(): void } | null;
   hover?: Pt | null;
   hurry: number;
+  // Riveter
+  /** Steady hands, 0 to 1. */
+  steady: number;
+  /** Rivets left that hit harder after a roll. */
+  hot: number;
+  /** Seconds of Overclock left. */
+  over: number;
   // Anchor
   weapon: Weapon | null;
   pool: (Pt & { t: number; tk: number; burst?: number }) | null;
@@ -595,6 +604,8 @@ export interface Shot extends Pt {
   yank?: Flag;
   wound?: Flag;
   focus?: Flag;
+  /** Landing it builds Riveter's Steady hands. */
+  steady?: Flag;
   src?: Attacker | null;
   onWall?: ((s: Shot) => void) | null;
   // lobbed
@@ -772,8 +783,9 @@ export interface EventMap {
   lose: Pt;
   altar: Pt;
   // skills
-  shot: Pt & { kind: ShotKind; a: number };
-  dash: Pt & { kind: 'skewer' | 'backwash' };
+  shot: Pt & { kind: ShotKind; a: number; hot?: Flag };
+  overclock: Pt;
+  dash: Pt & { kind: 'skewer' | 'backwash' | 'roll' };
   windup: Pt;
   refund: Pt;
   swing: Pt & { a: number; dir: number };

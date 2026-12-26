@@ -41,6 +41,47 @@ export const PRESSURE: [from: number, name: string][] = [
 
 export const CLASSES: Record<ClassId, ClassDef> = {
   // skills: the attack, the main skill (right-click), the dash or guard (Space or Shift) and the ultimate (Q)
+  riveter: {
+    traits: [2, 2, 3],
+    passive: [
+      'Steady hands',
+      'Every rivet you land makes you fire faster, up to 50% after 50 hits. Being hit resets it.',
+    ],
+    look: ['#f4ecc2', '#c3ccd6'],
+    tips: [
+      'Your gun outranges almost everything. Back away and keep shooting.',
+      'Let a crowd chase you into a line, then put a Breach shot through all of it.',
+      'You roll the way you are moving, not the way you aim.',
+      'Keep one roll in hand. Being hit costs you all your extra fire rate.',
+      'Start Overclock with a crowd close by. Kills give rolls back, so you can stay in the middle of it.',
+    ],
+    name: 'Riveter',
+    role: 'Soldier, shoots and dodges',
+    hp: 110,
+    spd: 7,
+    heft: [18, 18, 26],
+    dmg: 12,
+    armor: 0,
+    skills: [
+      ['Rivet gun', 'Hold to fire 8 rivets a second for 50% each, at long range.', [['Rivet', 0.5]]],
+      [
+        'Breach shot',
+        'One heavy bolt for 500% that goes through every enemy in its way, stunning them and knocking small ones back.',
+        [['Bolt', 5]],
+      ],
+      [
+        'Roll',
+        'Roll the way you are moving, untouchable. Your next 8 rivets deal 60% more. Holds 2 charges.',
+        [['Rivet after a roll', 0.8]],
+      ],
+      [
+        'Overclock',
+        'For 5 s you fire 70% faster and rivets pierce 2 enemies. Every kill gives back a roll.',
+        [['Rivet', 0.5]],
+      ],
+    ],
+    cds: [0, 5, 4.5, 14],
+  },
   anchor: {
     traits: [1, 3, 4],
     passive: ['Old iron', 'Go 4 s without being hurt and you mend 5% health a second until something hits you.'],

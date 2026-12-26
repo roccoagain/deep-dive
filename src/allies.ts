@@ -8,6 +8,7 @@ export const pickName = (R: Rng, used: (string | undefined)[]) => {
   return L[Math.floor(R() * L.length)];
 };
 const RANGE: Record<ClassId, number> = {
+    riveter: 8,
     anchor: 2.4,
     plume: 6.5,
     marlin: 1.7,
@@ -16,7 +17,7 @@ const RANGE: Record<ClassId, number> = {
   },
   D: Pt = { x: 0, z: 0 };
 // The skill that gets each diver somewhere faster.
-const RUN: Partial<Record<ClassId, SkillInput>> = { marlin: 'util', mako: 'util', anchor: 'util' };
+const RUN: Partial<Record<ClassId, SkillInput>> = { riveter: 'util', marlin: 'util', mako: 'util', anchor: 'util' };
 // Personality: wander, nerve, loyalty, each 0 to 1 (five steps on the sliders).
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
@@ -365,7 +366,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
         I.util = true;
         I.ax = p.x + dx * 6;
         I.az = p.z + dz * 6;
-      } else if (p.cls === 'anchor' || p.cls === 'plume' || (p.cls === 'brood' && crabs > 3)) I.util = true;
+      } else if (p.cls === 'riveter' || p.cls === 'anchor' || p.cls === 'plume' || (p.cls === 'brood' && crabs > 3)) I.util = true;
     }
   }
   // Mako: anything ready to be executed comes first, whoever they were fighting, including a kill from a moment ago.
@@ -410,6 +411,10 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     hurt = p.hp < p.maxHp * 0.45;
   I.fire = td < RANGE[p.cls] + (RANGE[p.cls] < 3 ? 3.5 : 7);
   switch (p.cls) {
+    case 'riveter':
+      if ((near > 1 || big) && td < 13 && can(0.05)) I.alt = true;
+      if ((near > 3 || big) && td < 12 && can(0.02)) I.spec = true;
+      break;
     case 'anchor':
       if (p.weapon ? p.weapon.t > 1.4 : td > 4.5 && td < 11) {
         if (can(0.05)) I.alt = true;

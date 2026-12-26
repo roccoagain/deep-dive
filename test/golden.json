@@ -1,4 +1,70 @@
 {
+ "riveter:3": {
+  "marks": [
+   "7ce042e7",
+   "9a741a50",
+   "ac4f287f",
+   "c47134c2",
+   "5ac94fb1",
+   "4fdd0ab5",
+   "b4e9843e",
+   "ad3f8c53",
+   "819acaa1",
+   "e094879d",
+   "a9971582",
+   "1504f3cc",
+   "c5ea96ee",
+   "387f935f",
+   "b86a856e"
+  ],
+  "kills": 277,
+  "stage": 5,
+  "over": null
+ },
+ "riveter:8": {
+  "marks": [
+   "d3de43b9",
+   "a7757527",
+   "fa1ccdaa",
+   "3b1c7fe8",
+   "5d50bdce",
+   "1ef98106",
+   "7e725224",
+   "fbe214ff",
+   "f3be8e9b",
+   "ea7bd4fd",
+   "358304bf",
+   "0202f1de",
+   "96b1c990",
+   "3a03bebc",
+   "82c998a3"
+  ],
+  "kills": 149,
+  "stage": 5,
+  "over": null
+ },
+ "riveter:13": {
+  "marks": [
+   "21262aa9",
+   "1aa06739",
+   "791214a0",
+   "ab03c166",
+   "da3a55b3",
+   "feacc609",
+   "6cb67036",
+   "cf4bde0a",
+   "8630d30e",
+   "1b4f880c",
+   "5c97c11c",
+   "14f8c3ca",
+   "012cae9c",
+   "0e0cff35",
+   "fd795dd5"
+  ],
+  "kills": 248,
+  "stage": 5,
+  "over": null
+ },
  "anchor:8": {
   "marks": [
    "790651b0",

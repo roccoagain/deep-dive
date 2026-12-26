@@ -91,6 +91,7 @@ const RAMP_DEF = {
   suitM: '#a98cff',
   suitB: '#ff94bd',
   suitK: '#ff9c4a',
+  suitR: '#f4ecc2',
   accent: '#ffffff',
 };
 export type RampId = keyof typeof RAMP_DEF;
@@ -342,6 +343,116 @@ export type ModelId =
   | 'coin'
   | 'chunk';
 export const MODELS: Record<ModelId, Model> = {
+  // Hull breaker: three-port brass helmet, bolted plates, belt-fed rotary rivet cannon.
+  riveter: () => {
+    const gun: PartOpts = { mv: [0, -0.18] },
+      G = (geo: Geo, ramp: RampId, x: number, y: number, z: number, o?: PartOpts) =>
+        P(geo, ramp, { at: [0.2 + x, 0.95 + y, z], ...gun, ...o });
+    return [
+      ...limb('brown', 'steel', 'brass', 'iron', 0.2, 1.12),
+      P(cyl(0.36, 0.27, 0.52, 14), 'steel', { at: [0, 0.98, 0], scl: [1, 1, 0.84] }),
+      P(cyl(0.3, 0.31, 0.13, 14), 'brown', { at: [0, 0.72, 0], scl: [1, 1, 0.9] }),
+      Q(
+        [
+          [-0.1, -0.05],
+          [0.1, -0.05],
+          [0.1, 0.05],
+          [-0.1, 0.05],
+        ],
+        0.1,
+        'brass',
+        [0, 0.72, 0.27],
+      ),
+      ...mir(s => [
+        P(box(0.12, 0.17, 0.11), 'iron', { at: [0.21 * s, 0.69, 0.2], rot: [0, 0.5 * s, 0] }),
+        P(box(0.07, 0.5, 0.05), 'brown', { at: [0.15 * s, 1.0, 0.29], rot: [-0.1, 0, 0] }),
+      ]),
+      // collar and helmet
+      P(cyl(0.27, 0.36, 0.14, 16), 'brass', { at: [0, 1.25, 0] }),
+      P(tor(0.31, 0.04, 18), 'copper', { at: [0, 1.24, 0], rot: TUBE }),
+      ...[0, 1, 2, 3, 4, 5, 6, 7].map(i =>
+        P(sph(0.035, 6, 5), 'cream', {
+          at: [Math.sin(i * 0.785 + 0.39) * 0.33, 1.28, Math.cos(i * 0.785 + 0.39) * 0.33],
+        }),
+      ),
+      P(sph(0.31, 18, 14), 'brass', { at: [0, 1.52, 0], scl: [1, 1.04, 1] }),
+      P(cyl(0.205, 0.225, 0.1, 16), 'copper', { at: [0, 1.52, 0.27], rot: TUBE }),
+      P(cyl(0.165, 0.165, 0.05, 16), 'cyan', { at: [0, 1.52, 0.315], rot: TUBE, em: 0.85 }),
+      ...[-0.07, 0.07].map(x => P(box(0.028, 0.33, 0.035), 'copper', { at: [x, 1.52, 0.345] })),
+      P(box(0.33, 0.028, 0.035), 'copper', { at: [0, 1.55, 0.345] }),
+      F(
+        [
+          [0.16, -0.02],
+          [0.2, 0.05],
+          [-0.08, 0.13],
+          [-0.2, 0.02],
+          [-0.1, -0.03],
+        ],
+        0.07,
+        'suitR',
+        { at: [0, 1.83, 0.0] },
+      ),
+      ...mir(s => [
+        P(cyl(0.1, 0.12, 0.08, 12), 'copper', { at: [0.29 * s, 1.54, 0.04], rot: [0, 0, PI / 2] }),
+        P(cyl(0.07, 0.07, 0.03, 12), 'cyan', { at: [0.34 * s, 1.54, 0.04], rot: [0, 0, PI / 2], em: 0.7 }),
+      ]),
+      P(cyl(0.055, 0.07, 0.14, 10), 'iron', { at: [-0.2, 1.8, 0.16], rot: TUBE }),
+      P(cyl(0.05, 0.05, 0.03, 10), 'yellow', { at: [-0.2, 1.8, 0.24], rot: TUBE, em: 1 }),
+      // tanks
+      ...mir(s => [
+        P(cap(0.125, 0.36, 11), 'steel', { at: [0.14 * s, 1.04, -0.36] }),
+        P(cyl(0.06, 0.06, 0.1, 8), 'brass', { at: [0.14 * s, 1.38, -0.36] }),
+        P(cyl(0.132, 0.132, 0.05, 11), 'suitR', { at: [0.14 * s, 1.14, -0.36] }),
+        hose('black', 0.15 * s, 1.38, -0.2, 0.15, [0, PI / 2, 0], PI),
+      ]),
+      // plates and arms
+      ...mir(s => [
+        F(
+          [
+            [0.2, -0.12],
+            [0.17, 0.08],
+            [0, 0.17],
+            [-0.17, 0.08],
+            [-0.2, -0.12],
+          ],
+          0.24,
+          'suitR',
+          { at: [0.41 * s, 1.17, 0], rot: [0, 0, -0.5 * s] },
+        ),
+        F(
+          [
+            [0.16, -0.08],
+            [0, 0.08],
+            [-0.16, -0.08],
+          ],
+          0.2,
+          'copper',
+          { at: [0.47 * s, 1.04, 0], rot: [0, 0, -0.35 * s] },
+        ),
+      ]),
+      P(cap(0.105, 0.18, 10), 'steel', { at: [0.44, 1.0, 0.1], rot: [0.6, 0, 0] }),
+      P(cyl(0.1, 0.12, 0.24, 10), 'brown', { at: [0.42, 0.9, 0.3], rot: [1.3, 0, -0.2], ...gun }),
+      P(cap(0.105, 0.2, 10), 'steel', { at: [-0.38, 1.0, 0.16], rot: [0.9, 0, 0.3] }),
+      P(cyl(0.1, 0.12, 0.26, 10), 'brown', { at: [-0.24, 0.9, 0.4], rot: [1.3, 0, 0.7] }),
+      P(sph(0.1, 9, 7), 'iron', { at: [-0.06, 0.88, 0.55], ...gun }),
+      // cannon
+      G(box(0.25, 0.27, 0.44), 'iron', 0, 0, 0.46),
+      G(box(0.27, 0.06, 0.3), 'suitR', 0, 0.13, 0.44),
+      G(box(0.06, 0.1, 0.2), 'steel', 0, 0.2, 0.5),
+      ...[0.6, 0.5].map(z => G(box(0.28, 0.04, 0.035), 'suitR', 0, 0.02, z, { em: 0.9 })),
+      G(cyl(0.17, 0.17, 0.1, 14), 'steel', 0, 0, 0.74, { rot: TUBE }),
+      ...[0, 1, 2, 3, 4].map(i =>
+        G(cyl(0.042, 0.042, 0.56, 8), 'steel', Math.sin(i * 1.257) * 0.095, Math.cos(i * 1.257) * 0.095, 1.05, {
+          rot: TUBE,
+        }),
+      ),
+      G(cyl(0.045, 0.045, 0.5, 8), 'black', 0, 0, 1.02, { rot: TUBE }),
+      G(cyl(0.155, 0.155, 0.06, 14), 'suitR', 0, 0, 1.12, { rot: TUBE }),
+      G(cyl(0.15, 0.15, 0.05, 14), 'iron', 0, 0, 1.3, { rot: TUBE }),
+      G(cyl(0.17, 0.17, 0.16, 14), 'brass', -0.02, -0.22, 0.48, { rot: [0, 0, PI / 2] }),
+      G(cyl(0.1, 0.1, 0.18, 10), 'copper', -0.02, -0.22, 0.48, { rot: [0, 0, PI / 2] }),
+    ];
+  },
   // Drowned knight: great helm, stacked pauldrons, chain across the chest, torn cape.
   anchor: () => {
     const arm: PartOpts = { piv: [0, 1, 0], ax: Y, pose: [1.5, 0], hide: 3 },
@@ -3821,13 +3932,38 @@ export const ITEM_MODELS: Record<ItemId, Model> = {
     P(sph(0.09, 6, 5), 'magenta', { at: [0, -0.18, 0.4], em: 1 }),
   ],
 };
-/** Sonar's own icon: rings going out from a point. */
+/** Sonar's own icon: a radar screen, its sweep, and two things found on it. */
 export const SONAR_ICON: Model = () => [
-  P(sph(0.11, 8, 6), 'white', { at: [-0.3, -0.3, 0], em: 1 }),
-  ...[0.3, 0.52, 0.74].map(r => P(tor(r, 0.055, 14, PI / 2), 'cyan', { at: [-0.3, -0.3, 0], em: 0.8 })),
+  P(tor(0.52, 0.06, 20), 'cyan', { em: 1 }),
+  P(tor(0.27, 0.035, 14), 'cyan', { em: 0.6 }),
+  P(box(0.07, 0.52, 0.07), 'white', { at: [0.17, 0.19, 0], rot: [0, 0, -0.74], em: 1 }),
+  P(sph(0.09, 6, 5), 'white', { em: 1 }),
+  P(sph(0.09, 6, 5), 'red', { at: [-0.24, 0.16, 0.1], em: 1 }),
+  P(sph(0.09, 6, 5), 'red', { at: [0.12, -0.3, 0.1], em: 1 }),
 ];
 // Ability icons, by class.
 export const SKILL_MODELS: Record<ClassId, Model[]> = {
+  riveter: [
+    () => [
+      P(cyl(0.12, 0.12, 0.7, 7), 'steel', { rot: [0, 0, -0.8] }),
+      P(dome(0.24, 9, 4), 'brass', { at: [0.28, 0.26, 0], rot: [0, 0, -0.8] }),
+    ],
+    () => [
+      P(cyl(0.1, 0.1, 0.8, 7), 'white', { rot: [0, 0, -0.8], em: 0.6 }),
+      P(cone(0.24, 0.4, 7), 'yellow', { at: [0.36, 0.35, 0], rot: [0, 0, -0.8], em: 0.8 }),
+      ...mir(s => [P(box(0.07, 0.4, 0.07), 'orange', { at: [-0.12 + 0.2 * s, -0.12 - 0.2 * s, 0], rot: [0, 0, -0.8], em: 0.7 })]),
+    ],
+    () => [
+      P(tor(0.36, 0.09, 14, 4.4), 'cyan', { rot: [0, 0, 0.5], em: 0.6 }),
+      P(cone(0.22, 0.34, 4), 'cyan', { at: [0.32, 0.14, 0], rot: [0, 0, 0.4], em: 0.8 }),
+      P(sph(0.13, 8, 6), 'white', { em: 0.8 }),
+    ],
+    () => [
+      P(tor(0.4, 0.09, 14), 'red', { em: 0.5 }),
+      P(box(0.09, 0.42, 0.1), 'yellow', { at: [0.12, 0.12, 0.08], rot: [0, 0, -0.8], em: 1 }),
+      P(sph(0.11, 6, 4), 'white', { em: 1 }),
+    ],
+  ],
   anchor: [
     () => [
       P(cyl(0.07, 0.07, 0.9, 6), 'steel'),

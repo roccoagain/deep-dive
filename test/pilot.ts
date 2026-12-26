@@ -4,6 +4,7 @@ import type { Sim } from '../src/sim';
 import type { GameMap } from '../src/map';
 import type { ClassId, Enemy, Flow, Input, Pt } from '../src/types';
 const RANGE: Record<ClassId, number> = {
+    riveter: 12,
     anchor: 3.1,
     plume: 10.5,
     marlin: 2.6,

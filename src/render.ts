@@ -71,7 +71,7 @@ const LOOK: Record<BiomeId | 'icon', Look> = {
   icon: { tone: '#f4f6f8', fog: '#000000', amb: 0.52, key: 0.71, caus: 0, snow: 0, lamp: 0 },
 };
 /** Ramps that keep their color on a grey body: what tells one diver from another, and ice on the frozen. */
-const KEEP = new Set<RampId>(['suitA', 'suitP', 'suitM', 'suitB', 'suitK', 'ice']);
+const KEEP = new Set<RampId>(['suitA', 'suitP', 'suitM', 'suitB', 'suitK', 'suitR', 'ice']);
 
 // ---------- what each color means ----------
 /** Who a model belongs to. It picks the outline, and what glows on it. */

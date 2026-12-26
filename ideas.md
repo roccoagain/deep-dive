@@ -21,3 +21,4 @@ Things to do, roughly in order. Move a finished one to Done.
 
 ## Done
 - Better sonar: a ping wakes, marks and enrages everything in earshot and calls a swarm, bigger if you ping again too soon.
+- Riveter is back as the plain soldier: a gun, a piercing shot and two rolls.

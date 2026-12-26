@@ -87,6 +87,7 @@ const GATE: Record<BiomeId, RampId> = {
 
 // Title screen places: x, z, facing. Anchor needs clear ground in front of him.
 const LINEUP: Record<ClassId, Vec3> = {
+  riveter: [-3.8, 0.7, 0.35],
   anchor: [-0.36, -0.55, -0.08],
   plume: [-2.7, 0.2, 0.3],
   marlin: [0.85, 0.6, -0.15],
@@ -98,6 +99,7 @@ const LINEUP: Record<ClassId, Vec3> = {
 const FAR = new Set<EventType>([
   'heave',
   'huddle',
+  'overclock',
   'shot',
   'hit',
   'kill',
@@ -599,6 +601,20 @@ export class View {
         case 'hatch':
           this.burst(e.x, 0.4, e.z, 9, { v: 3, u: 4, life: 0.4, cs: [C.white, C.white], s: 3, s2: 1, g: 9 });
           this.g(3, e.x, e.z, 2.4, C.white, 0.22);
+          break;
+        case 'shot': {
+          if (e.kind !== 'rivet' && e.kind !== 'breach') break;
+          const big = e.kind === 'breach',
+            x = e.x + Math.sin(e.a) * 1.5 + Math.cos(e.a) * 0.2,
+            z = e.z + Math.cos(e.a) * 1.5 - Math.sin(e.a) * 0.2;
+          this.burst(x, 0.95, z, big ? 14 : 2, { v: big ? 7 : 3, u: 2, life: 0.18, cs: [C.white, C.hot], add: 1, s: big ? 5 : 4, s2: 1 });
+          this.r.light(x, 1, z, big ? 7 : 3.5, C.white, big ? 1 : 0.5);
+          if (big) this.g(3, x, z, 3, C.white, 0.18);
+          break;
+        }
+        case 'overclock':
+          this.g(3, e.x, e.z, 5, C.white, 0.35);
+          this.burst(e.x, 0.8, e.z, 18, { v: 5, u: 5, life: 0.5, cs: [C.white, C.hot], add: 1, s: 4, s2: 1 });
           break;
         case 'sling':
           this.burst(e.x + Math.sin(e.a) * 0.8, 1, e.z + Math.cos(e.a) * 0.8, 3, {
@@ -1153,7 +1169,7 @@ export class View {
                 : e.kind === 'volt'
                   ? C.red
                   : C.white;
-          this.burst(e.x, 1, e.z, e.kind === 'hook' ? 2 : 5, { v: 4, u: 3, life: 0.22, c, add: 1, s: 2, s2: 1 });
+          this.burst(e.x, 1, e.z, e.kind === 'hook' || e.kind === 'rivet' ? 2 : 5, { v: 4, u: 3, life: 0.22, c, add: 1, s: 2, s2: 1 });
           break;
         }
         case 'freeze':
@@ -1697,6 +1713,12 @@ export class View {
         } else if (p.gaff) lean = -0.8 * Math.min(1, p.gaff.t * 8);
       }
     }
+    if (p.over > 0) {
+      r.light(p.x, 1, p.z, 5, C.white, 0.5);
+      if (R() < 0.4) this.part(p.x + rr(-0.4, 0.4), rr(0.8, 1.5), p.z, { vy: 2, c: C.white, add: 1, s: 3, s2: 1, life: 0.4 });
+    }
+    // a roll: tucked low
+    if (p.cls === 'riveter' && p.dash) o.squash = 0.35;
     if (p.dash && p.cls !== 'marlin') {
       this.part(p.x, 0.9, p.z, { c: C.soft, s: 9, s2: 3, sh: 1, life: 0.22, a: 0.5 });
     }
@@ -1731,7 +1753,7 @@ export class View {
       step = lean * 0.2 + reachOut;
     o.lx = fx * lean * 0.17;
     o.lz = fz * lean * 0.17;
-    o.squash = Math.abs(lean) * 0.05;
+    o.squash = (o.squash || 0) + Math.abs(lean) * 0.05;
     this.B(p.cls, 40).add(
       p.x + fx * step,
       y,
@@ -2167,6 +2189,17 @@ export class View {
     for (const s of S.shots) {
       if (Math.abs(s.x - r.cam.x) > 19 || Math.abs(s.z - r.cam.z) > 16) continue;
       switch (s.kind) {
+        case 'rivet':
+        case 'breach': {
+          const big = s.kind === 'breach',
+            l = Math.min(big ? 2.6 : 0.9, s.age * s.spd);
+          r.beams.put(s.x - Math.sin(s.a) * l, 0.95, s.z - Math.cos(s.a) * l, big ? 5 : 2, s.x, 0.95, s.z, 0, 1, 1, 1, 1);
+          if (big) {
+            r.light(s.x, 1, s.z, 5, C.white, 0.9);
+            this.part(s.x, 0.95, s.z, { c: C.soft, s: 6, s2: 2, sh: 1, life: 0.3, a: 0.6 });
+          }
+          break;
+        }
         case 'urchinshot':
           this.B('it_urchin', 24).add(s.x, 0.9, s.z, this.t * 11, { s: 0.6, id: ROLE.crew });
           break;

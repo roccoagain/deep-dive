@@ -137,7 +137,16 @@ const boom = (v = 1) => {
 };
 type Sounds = { [K in EventType]?: (e: EventOf<K>) => unknown };
 const S: Sounds & { ui(): void } = {
-  shot: () => gate('fl', 0.05) && (tone(280, 520, 0.12, 0.12, 'triangle'), hiss(700, 1500, 0.1, 0.08)),
+  shot: e => {
+    if (e.kind === 'rivet')
+      return gate('riv', 0.045) && (tone(r(330, 380) + (e.hot ? 160 : 0), 90, 0.07, 0.11), hiss(3400, 900, 0.05, 0.12));
+    if (e.kind === 'breach') {
+      boom(0.7);
+      return tone(700, 70, 0.22, 0.24, 'sawtooth', { echo: 1 });
+    }
+    return gate('fl', 0.05) && (tone(280, 520, 0.12, 0.12, 'triangle'), hiss(700, 1500, 0.1, 0.08));
+  },
+  overclock: () => tone(110, 880, 0.5, 0.2, 'sawtooth', { echo: 1 }),
   hit: e => {
     if (e.dot) return gate('dot', 0.12) && tone(r(700, 900), 500, 0.03, 0.02, 'triangle');
     if (e.crit) return gate('crit', 0.06) && (tone(1250, 620, 0.1, 0.1), hiss(4200, 1500, 0.06, 0.12));

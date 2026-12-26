@@ -50,6 +50,8 @@ const store = {
 interface Options {
   /** Index into the roster, and into the difficulties. */
   cls: number;
+  /** The diver picked, by name: places in the roster move. */
+  who?: ClassId;
   diff: number;
   sfx: number;
   music: number;
@@ -73,7 +75,11 @@ const opt: Options = Object.assign(
   store.get('options', {}),
 );
 const save = () => store.set('options', opt);
-opt.cls = Math.max(0, Math.min(CK.length - 1, opt.cls | 0)); // a saved pick may point past the roster
+// A pick saved before Riveter came back is only a place in the roster, which he moved along by one.
+if (opt.who) opt.cls = CK.indexOf(opt.who);
+else if (store.get<Partial<Options>>('options', {}).cls !== undefined) opt.cls = (opt.cls | 0) + 1;
+opt.cls = Math.max(0, Math.min(CK.length - 1, opt.cls | 0));
+opt.who = CK[opt.cls];
 /** What a key press asks for; kept a moment in case it cannot happen yet. */
 type Press = SkillInput | 'use';
 // Set up by boot. S is the run in progress: null on the menus, where nothing reads it.
@@ -208,11 +214,12 @@ const mark = (t: string) =>
   esc(t)
     .replace(/(\d[\d.,]*%(?: damage)?|\d[\d.]* s\b)/g, '<em class="d">$1</em>')
     .replace(
-      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierce|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|jumps?|jumping)\b/gi,
+      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|jumps?|jumping)\b/gi,
       '<em class="k">$1</em>',
     );
 function pickCls(i: number) {
   opt.cls = (i + CK.length) % CK.length;
+  opt.who = CK[opt.cls];
   since = 0;
   save();
   ui();
@@ -437,7 +444,7 @@ function buildSkills() {
   const c = S.p.cls;
   const slot = (id: string, k: string, key: string) =>
     `<div class="sk" id="${id}"><div class="bx">${icon(k, 48)}<u></u><b></b><span class="n"></span></div>${key}</div>`;
-  $('br').innerHTML = slot('sonar', 'sonar', 'R') + [1, 2, 3].map(i => slot('sk' + i, c + i, SKILL_KEY[i])).join('');
+  $('br').innerHTML = `<div id="heard" hidden></div>` + slot('sonar', 'sonar', 'R: Sonar') + [1, 2, 3].map(i => slot('sk' + i, c + i, SKILL_KEY[i])).join('');
 }
 function drawItems() {
   $('items').innerHTML = S.p.itemOrder
@@ -515,6 +522,8 @@ function edge(q: Pt) {
     k = Math.min((w / 2 - 230) / Math.abs(Math.cos(a) || 0.01), (h / 2 - 110) / Math.abs(Math.sin(a) || 0.01));
   return `translate(${Math.round(w / 2 + Math.cos(a) * k)}px,${Math.round(h / 2 + Math.sin(a) * k)}px) rotate(${Math.round((a + Math.PI / 2) / 0.2618) * 15}deg)`;
 }
+/** The last sonar: how long its report stays up, and what it found. */
+let report = { t: 0, n: 0 };
 /** What the last sonar turned up, pointed at for a few seconds. */
 let finds: (Pt & { t: number; el: HTMLElement })[] = [];
 function drawFinds(dt: number) {
@@ -553,7 +562,7 @@ function hud(dt: number) {
   for (const i of [1, 2, 3]) {
     const ready = p.ch[i] > 0 || (i === 1 && !!p.weapon),
       act =
-        (i === 3 && (p.pool || p.evis || p.cull)) ||
+        (i === 3 && (p.over > 0 || p.pool || p.evis || p.cull)) ||
         (i === 2 && (p.dash || p.mist > 0 || p.heave > 0 || p.huddle > 0 || p.echo)) ||
         (i === 1 && (p.weapon || p.parry > 0));
     const cd = i ? S.cdOf(i) : 1,
@@ -589,6 +598,19 @@ function hud(dt: number) {
       },
     );
   }
+  // and what the last one did: found this much, woke this many
+  report.t -= dt;
+  put(
+    'hd',
+    report.t > 0
+      ? `${report.n}|${S.enemies.filter(e => e.awake && !e.dead && !e.owner && Math.hypot(e.x - p.x, e.z - p.z) < EARSHOT).length}`
+      : '',
+    v => {
+      const [n, h] = v.split('|');
+      $('heard').hidden = !v;
+      $('heard').innerHTML = v && `<span>${+n ? n + ' found' : 'Nothing new'}</span>${+h ? `<b>${h} hunting you</b>` : ''}`;
+    },
+  );
   drawFinds(dt);
   if (S.mates) {
     put(
@@ -626,6 +648,7 @@ function hud(dt: number) {
     }
   });
   const gauges: Partial<Record<ClassId, () => [text: string, fill: number]>> = {
+    riveter: () => ['Steady hands', p.steady],
     anchor: () => ['Slam', p.weapon ? 0 : p.combo / 2],
     marlin: () => ['Combo', p.combo / 2],
     mako: () => ['Cold blood', p.grey / (p.maxHp * 0.4)],
@@ -847,6 +870,7 @@ function onEvent(e: GameEvent) {
       );
       break;
     case 'found':
+      if (e.kind !== 'barrel') report.n++;
       // nothing for barrels: there are too many
       if (e.kind !== 'barrel' && e.kind !== 'beacon' && finds.length < 8) {
         const el = document.createElement('div');
@@ -855,6 +879,9 @@ function onEvent(e: GameEvent) {
         $('hud').append(el);
         finds.push({ x: e.x, z: e.z, t: 4, el });
       }
+      break;
+    case 'sonar':
+      report = { t: 9, n: 0 };
       break;
     case 'swarm':
       if (told !== S) {

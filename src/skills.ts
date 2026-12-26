@@ -1,4 +1,4 @@
-// Attack and four skills for Anchor, Plume and Marlin. Skill numbers are fixed; data.js says which key each one sits on.
+// Attack and four skills for Riveter, Anchor, Plume and Marlin. Skill numbers are fixed; data.js says which key each one sits on.
 import type { ClassId, Enemy, Flag, HitOpts, Input, Player, Pt, Vec3 } from './types';
 import type { Sim } from './sim';
 import { G as GRID } from './gas';
@@ -92,6 +92,14 @@ const strike = (S: Sim, p: Player, e: Enemy, dmg: number, n: Strike, o: HitOpts)
   return S.hit(e, dmg + (x ? p.s.dmg * OPEN : 0), { kind: 'cut', ...o });
 };
 
+/** Where Riveter's shots leave the gun, or his own spot when that is inside a wall. */
+const muzzle = (S: Sim, p: Player): Pt => {
+  const m = fwd(p, p.aim, 0.85);
+  m.x += Math.cos(p.aim) * 0.2;
+  m.z -= Math.sin(p.aim) * 0.2;
+  return S.map.blocked(m.x, m.z) ? p : m;
+};
+
 // Anchor's anchor starts back to its owner.
 function recall(S: Sim, p: Player) {
   const w = p.weapon;
@@ -103,6 +111,70 @@ function recall(S: Sim, p: Player) {
 
 export const SKILLS: Record<ClassId, SkillSet> = {
   ...DIVERS,
+  riveter: {
+    dash: 2,
+    update(S, p, I, dt) {
+      p.shot = Math.max(0, p.shot - dt * 8 * p.s.as * (1 + 0.5 * p.steady) * (p.over > 0 ? 1.7 : 1));
+      if (!I.fire || p.dash) return;
+      // more than one a frame once the fire rate is high enough
+      for (let k = 0; k < 4 && p.shot < 1; k++) {
+        p.shot++;
+        const hot = p.hot > 0 ? 1 : 0,
+          m = muzzle(S, p);
+        if (hot) p.hot--;
+        S.shoot({
+          x: m.x,
+          z: m.z,
+          a: p.aim + S.R.range(-0.03, 0.03),
+          spd: 32,
+          dmg: p.s.dmg * 0.5 * (hot ? 1.6 : 1),
+          r: 0.24,
+          life: 0.46,
+          kind: 'rivet',
+          proc: 0.45,
+          pierce: p.over > 0 ? 2 : 0,
+          kb: 0.8,
+          steady: 1,
+        });
+        p.pose[0] = 1;
+        S.emit('shot', { kind: 'rivet', x: p.x, z: p.z, a: p.aim, hot });
+      }
+    },
+    cast: {
+      1(S, p) {
+        const m = muzzle(S, p);
+        S.shoot({
+          x: m.x,
+          z: m.z,
+          a: p.aim,
+          spd: 40,
+          dmg: p.s.dmg * 5,
+          r: 0.6,
+          life: 0.45,
+          kind: 'breach',
+          proc: 1,
+          pierce: 99,
+          kb: 14,
+          stun: 0.5,
+        });
+        p.pose[0] = 2;
+        S.emit('shot', { kind: 'breach', x: p.x, z: p.z, a: p.aim });
+      },
+      2(S, p, I) {
+        const l = Math.hypot(I.mx, I.mz),
+          x = l > 0.1 ? I.mx / l : Math.sin(p.aim),
+          z = l > 0.1 ? I.mz / l : Math.cos(p.aim);
+        p.dash = { t: 0.22, x, z, s: 23 };
+        p.inv = Math.max(p.inv, 0.3);
+        p.hot = 8;
+        S.emit('dash', { x: p.x, z: p.z, kind: 'roll' });
+      },
+      3(S, p) {
+        p.over = 5;
+        S.emit('overclock', { x: p.x, z: p.z });
+      },
+    },
+  },
   marlin: {
     dash: 2,
     update(S, p, I, dt) {

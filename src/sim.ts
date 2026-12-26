@@ -272,8 +272,8 @@ export class Sim {
       items: {},
       itemOrder: [],
       cd: [0, 0, 0, 0],
-      ch: [1, 1, 1, 1],
-      maxCh: [1, 1, 1, 1],
+      ch: [1, 1, cls === 'riveter' ? 2 : 1, 1],
+      maxCh: [1, 1, cls === 'riveter' ? 2 : 1, 1],
       inv: 0,
       sinceHurt: 99,
       shot: 0,
@@ -307,6 +307,9 @@ export class Sim {
       side: false,
       queued: null,
       hurry: 1,
+      steady: 0,
+      hot: 0,
+      over: 0,
       heave: 0,
       fist: false,
       mist: 0,
@@ -800,6 +803,7 @@ export class Sim {
     p.flash = 0.16;
     if (!o.dot) {
       p.sinceHurt = 0;
+      p.steady = 0;
       p.inv = Math.max(p.inv, 0.12);
       this.emit('hurt', { x: p.x, z: p.z, v: d, big: d > p.maxHp * 0.2 });
     } else {
@@ -1148,6 +1152,7 @@ export class Sim {
       this.graves = this.graves.filter(g => g.t > this.time);
       this.graves.push({ x: e.x, z: e.z, r: e.r, t: this.time + 0.75 });
     } // a Skewer through the spot in time still counts
+    if (p.over > 0 && p.ch[2] < p.maxCh[2] && ++p.ch[2] === p.maxCh[2]) p.cd[2] = 0;
     if (p.cls === 'brood' && !p.dead && this.R() < 0.7) hatch(this, p, e.x, e.z);
     if (e.elite === 'frigid')
       this.zone({ shape: 'circle', x: e.x, z: e.z, r: 3.6, dur: 0.8, dmg: e.dmg * 1.1, col: 'ice', src: e });
@@ -2374,6 +2379,7 @@ export class Sim {
               }
               if (s.wound) this.wound(root);
               if (s.focus) p.focus = root;
+              if (s.steady) p.steady = Math.min(1, p.steady + 0.02);
               this.hit(e, s.dmg, { proc: s.proc, chain: s.chain, dir: s.a, kb: s.kb, kind: s.kind, stun: s.stun });
               if (s.pierce > 0) {
                 s.pierce--;

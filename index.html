@@ -1189,6 +1189,33 @@
       .sk.loud .bx {
         border-color: var(--red);
       }
+      #sonar {
+        white-space: nowrap;
+      }
+      #sonar:not(.off) .bx {
+        background: #0d2a30;
+      }
+      /* what the last sonar found, and what it woke */
+      #heard {
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 8px);
+        display: flex;
+        gap: 12px;
+        padding: 4px 10px;
+        background: #121214;
+        border: 3px solid #5a5d63;
+        font-size: 18px;
+        white-space: nowrap;
+        color: var(--sea);
+      }
+      #heard[hidden] {
+        display: none;
+      }
+      #heard b {
+        font-weight: 400;
+        color: var(--red);
+      }
       .sk.hint .bx {
         animation: hint 0.6s infinite alternate;
       }
