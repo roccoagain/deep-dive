@@ -244,6 +244,11 @@ const S: Sounds & { ui(): void } = {
     tone(150 - e.loud * 14, 58, 0.9 + e.loud * 0.2, 0.16 + e.loud * 0.04, 'sawtooth', { echo: 1, a: 0.3 });
     hiss(500, 120, 0.8, 0.14 + e.loud * 0.04, 0.8, 'lowpass');
   },
+  horde: () => {
+    tone(70, 44, 2.2, 0.34, 'sawtooth', { echo: 1, a: 0.6 });
+    hiss(160, 700, 2.4, 0.26, 0.7);
+    [0, 0.5, 1].forEach(at => tone(96, 40, 0.3, 0.4, 'sine', { at }));
+  },
   found: () => gate('found', 0.05) && tone(1700, 1700, 0.12, 0.04, 'sine', { echo: 1 }),
   beacon: () => {
     tone(110, 220, 1.6, 0.28, 'sawtooth', { echo: 1 });

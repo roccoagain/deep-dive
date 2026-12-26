@@ -106,6 +106,12 @@ export interface DiffDef {
   name: string;
   d: number;
   hurt: number;
+  /** How fast ordinary enemies turn up. */
+  spawn: number;
+  /** Size of a horde. */
+  horde: number;
+  /** Most enemies alive at once. */
+  most: number;
   blurb: string;
 }
 /** Name, text, and the damage numbers shown on the pause screen. */
@@ -694,6 +700,16 @@ export interface Director {
   hi: number;
   w: { c: Card; s: Pt; el: EliteId | null; n: number } | null;
 }
+/** A crowd on its way: it comes from every spot in from, one enemy at a time. */
+export interface Horde {
+  /** Seconds until the next one climbs out. */
+  t: number;
+  left: number;
+  /** Elites still to come, one at the head of each stream. */
+  lead: number;
+  from: Pt[];
+  kind: EnemyId;
+}
 export interface Card {
   id: EnemyId;
   cost: number;
@@ -724,6 +740,7 @@ export interface EventMap {
   sonar: {};
   /** The deep answers a ping: loud counts the ones before it that are still ringing. */
   swarm: Pt & { loud: number };
+  horde: { from: Pt[]; n: number };
   // divers
   hurt: Pt & { v: number; big: boolean };
   hurtdot: { v: number };

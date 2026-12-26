@@ -524,8 +524,15 @@ function edge(q: Pt) {
 }
 /** The last sonar: how long its report stays up, and what it found. */
 let report = { t: 0, n: 0 };
-/** What the last sonar turned up, pointed at for a few seconds. */
+/** What the last sonar turned up, and where a horde comes from: pointed at for a few seconds. */
 let finds: (Pt & { t: number; el: HTMLElement })[] = [];
+function point(q: Pt, t: number, look = '') {
+  const el = document.createElement('div');
+  el.className = 'find' + look;
+  el.innerHTML = '<i></i>';
+  $('hud').append(el);
+  finds.push({ x: q.x, z: q.z, t, el });
+}
 function drawFinds(dt: number) {
   finds = finds.filter(f => {
     if ((f.t -= dt) <= 0) {
@@ -872,13 +879,11 @@ function onEvent(e: GameEvent) {
     case 'found':
       if (e.kind !== 'barrel') report.n++;
       // nothing for barrels: there are too many
-      if (e.kind !== 'barrel' && e.kind !== 'beacon' && finds.length < 8) {
-        const el = document.createElement('div');
-        el.className = 'find';
-        el.innerHTML = '<i></i>';
-        $('hud').append(el);
-        finds.push({ x: e.x, z: e.z, t: 4, el });
-      }
+      if (e.kind !== 'barrel' && e.kind !== 'beacon' && finds.length < 8) point(e, 4);
+      break;
+    case 'horde':
+      title('', `<span style="color:${INK.red}">A horde is coming</span>`, '', 2.4);
+      for (const q of e.from) point(q, 5, ' foe');
       break;
     case 'sonar':
       report = { t: 9, n: 0 };

@@ -12,6 +12,7 @@ import type {
   DiffDef,
   DiffId,
   Director,
+  Horde,
   EliteId,
   EmitArgs,
   Enemy,
@@ -105,6 +106,8 @@ type SpawnOpts = {
   hpMul?: number;
   spawnT?: number;
   event?: boolean;
+  /** One of a horde: smaller, weaker and worth less. */
+  kin?: boolean;
 };
 const newBrain = (ph: number, tr: number[]): Brain => ({
   ph,
@@ -190,6 +193,9 @@ export class Sim {
   loud!: number;
   /** What is coming to the last ping. */
   swarm!: Director | null;
+  /** The horde climbing out now, and seconds until the next. */
+  horde!: Horde | null;
+  hordeT!: number;
   reveal!: Uint8Array;
   revealT!: number;
   dirs!: Director[];
@@ -462,7 +468,9 @@ export class Sim {
 
     this.placeThings();
     // Directors: one quick, one slow, plus a starting population.
-    const k = (this.mod('spawn') * (this.players + 1)) / 2;
+    const k = (this.mod('spawn') * this.diff.spawn * (this.players + 1)) / 2;
+    this.horde = null;
+    this.hordeT = this.R.range(40, 55) + (this.stage ? 0 : 25);
     this.dirs = [
       { m: 1.3 * k, cr: 10, t: 3, lo: 3.2, hi: 6, w: null },
       { m: 1.15 * k, cr: 0, t: 12, lo: 13, hi: 20, w: null },
@@ -1267,6 +1275,7 @@ export class Sim {
         (1 + 0.34 * (lv - 1)) *
         (E ? E.hp : 1) *
         (o.hpMul || 1) *
+        (o.kin ? 0.5 : 1) *
         (def.boss ? this.mod('bossHp') * (1 + 0.16 * this.stage) : 1),
       e: Enemy = {
         id: this.nextId++,
@@ -1280,10 +1289,10 @@ export class Sim {
         kz: 0,
         rot: this.R() * TAU,
         r: def.r * (E ? 1.25 : 1),
-        scale: E ? 1.38 : 1,
+        scale: E ? 1.38 : o.kin ? 0.85 : 1,
         hp,
         maxHp: hp,
-        dmg: def.dmg * (1 + 0.2 * (lv - 1)) * (E ? E.dmg : 1),
+        dmg: def.dmg * (1 + 0.2 * (lv - 1)) * (E ? E.dmg : 1) * (o.kin ? 0.6 : 1),
         elite: o.elite || null,
         boss: !!def.boss,
         state: 'idle',
@@ -1300,7 +1309,7 @@ export class Sim {
         flash: 0,
         walk: this.R() * 9,
         pose: [0, 0, 0],
-        value: def.cost * (E ? E.cost : 1),
+        value: def.cost * (E ? E.cost : o.kin ? 0.15 : 1),
         reward: o.reward ?? (def.boss ? 0.1 : 0.2),
         awake: !o.quiet,
         los: false,
@@ -1394,7 +1403,7 @@ export class Sim {
       d.w = null;
       d.t = this.R.range(d.lo, d.hi);
     };
-    if (this.count() >= 44 + 6 * this.mates) return fail();
+    if (this.count() >= this.most) return fail();
     if (!d.w) {
       const c = this.pickCard(d.cr * 0.9);
       if (!c) return fail();
@@ -1419,9 +1428,10 @@ export class Sim {
     }
     const w = d.w,
       cost = w.c.cost * (w.el ? ELITES[w.el].cost : 1);
-    if ((cost > d.cr && w.n > 0) || w.n >= 6 + this.mates) return fail();
+    if ((cost > d.cr && w.n > 0) || w.n >= Math.min(14, 5 + this.C) + this.mates) return fail();
     const q = this.map.freeNear(w.s.x + this.R.range(-1.8, 1.8), w.s.z + this.R.range(-1.8, 1.8), 0.3);
-    this.spawn(w.c.id, q.x, q.z, { elite: w.el });
+    // a harder dive has more of them, not more pay
+    this.spawn(w.c.id, q.x, q.z, { elite: w.el, reward: 0.2 / this.diff.spawn });
     d.cr -= cost;
     if (w.el && w.el !== 'abyssal' && (w.n > 0 || this.R() < 0.7)) {
       w.el = null;
@@ -1429,6 +1439,73 @@ export class Sim {
     }
     w.n++;
     d.t = this.R.range(0.12, 0.5);
+  }
+
+  // ---------- hordes ----------
+  get most() {
+    return this.diff.most + 6 * this.mates;
+  }
+  /** Every minute or so a crowd climbs out: many, weak and close together. More of them the higher the pressure. */
+  stepHorde(dt: number) {
+    const h = this.horde;
+    if (!h) {
+      // slower while there is a boss to deal with
+      if ((this.hordeT -= dt * (this.beacon.state === 'charging' ? 0.6 : 1)) <= 0) this.callHorde();
+      return;
+    }
+    if ((h.t -= dt) > 0) return;
+    if (h.left <= 0) {
+      this.horde = null;
+      this.hordeT = this.R.range(50, 70) / Math.min(1.8, 0.8 + 0.1 * this.C);
+      return;
+    }
+    h.t += 0.07;
+    if (this.count() >= this.most) {
+      h.left--; // no room: it is lost, so a full map cannot store up a horde
+      return;
+    }
+    const s = h.from[h.left % h.from.length]!,
+      q = this.map.freeNear(s.x + this.R.range(-2.5, 2.5), s.z + this.R.range(-2.5, 2.5), 0.3);
+    if (h.lead > 0) {
+      h.lead--;
+      this.spawn(h.kind, q.x, q.z, { elite: this.R.pick<EliteId>(['boiling', 'frigid', 'voltaic']) });
+    } else this.spawn(this.R() < 0.2 ? (h.kind === 'dart' ? 'skitter' : 'dart') : h.kind, q.x, q.z, { kin: true });
+    h.left--;
+  }
+  callHorde() {
+    const C = this.C,
+      L = this.alive(),
+      from: Pt[] = [];
+    if (!L.length) return;
+    // on the hardest difficulty, and later everywhere, from more than one side
+    const sides = Math.min(4, 1 + Math.floor(C / 2.5) + (this.diff.id === 'crush' ? 1 : 0));
+    for (let i = 0; i < sides; i++) {
+      const at = L[Math.floor(this.R() * L.length)]!,
+        gap = (s: Pt) => Math.min(...from.map(q => Math.hypot(q.x - s.x, q.z - s.z)));
+      let best: Pt | null = null;
+      // of a few spots, the one farthest from the other sides
+      for (let j = 0; j < 6; j++) {
+        const s = this.as(at, () => this.spawnPoint(at, 14, 20));
+        if (s && (!best || gap(s) > gap(best))) best = s;
+      }
+      if (best) from.push(best);
+    }
+    if (!from.length) {
+      this.hordeT = 3;
+      return;
+    }
+    const n = Math.min(
+      this.most,
+      Math.round(((10 + 6 * C) * this.diff.horde * this.mod('spawn') * (this.players + 1)) / 2),
+    );
+    this.horde = {
+      t: 2.5,
+      left: n,
+      lead: C < 1.8 ? 0 : Math.min(from.length, Math.floor(C / 1.8)),
+      from,
+      kind: this.R() < 0.7 ? 'skitter' : 'dart',
+    };
+    this.emit('horde', { from, n });
   }
 
   // ---------- beacon ----------
@@ -1802,6 +1879,7 @@ export class Sim {
       this.runDir(this.swarm, dt);
       if (this.swarm.cr < ENEMIES.skitter.cost || this.sonarCd <= 0) this.swarm = null;
     }
+    if (!this.arena) this.stepHorde(dt);
     this.loud = Math.max(0, this.loud - dt / 30);
     this.eliteT -= dt;
     if (!this.arena) this.stepArea(dt);

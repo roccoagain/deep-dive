@@ -2059,7 +2059,7 @@ export class View {
               : 0,
         rise: (Math.max(0, e.spawnT) / 0.9) * (e.boss ? 1.4 : 1),
       };
-      if (e.type !== 'gazer') this.B(e.type, e.type === 'coilseg' ? 80 : 44).add(e.x + jit, y, e.z, q16(e.rot), o);
+      if (e.type !== 'gazer') this.B(e.type, e.type === 'coilseg' ? 80 : 150).add(e.x + jit, y, e.z, q16(e.rot), o);
       if (S.me.cls === 'mako' && prey(e) && e.spawnT <= 0) {
         const h =
             (e.type === 'bathyarch' || e.type === 'gazer' ? 6.6 : e.boss ? 4.6 : e.type === 'shellback' ? 4 : 3) *
