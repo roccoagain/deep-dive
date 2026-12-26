@@ -13,7 +13,7 @@ let ac!: AudioContext,
 /** Each effect plays a touch higher or lower every time, so repeats do not sound stamped out. */
 let bend = 1;
 /** The mood asked for last, for when the sound starts later. */
-let now: [BiomeId, number, boolean] = ['shelf', 0.12, false];
+let now: [BiomeId, number, boolean, number?] = ['shelf', 0.12, false];
 const last: Record<string, number> = {};
 /** at: seconds from now. a: attack time. */
 interface ToneOpts {
@@ -386,6 +386,13 @@ const S: Sounds & { ui(): void } = {
     } else if (k === 'swell') tone(150, 420, 0.8, 0.1, 'triangle');
     else if (k === 'roar') tone(90, 60, 0.7, 0.3, 'sawtooth', { echo: 1 });
     else if (k === 'chime') tone(880, 860, 0.4, 0.07, 'sine', { echo: 1 });
+    else if (k === 'toll')
+      [
+        [1, 2.4, 0.2],
+        [1.19, 1.8, 0.1],
+        [2.01, 1.2, 0.09],
+        [2.74, 0.7, 0.05],
+      ].forEach(([m, t, v]) => tone(196 * m!, 194 * m!, t!, v!, 'sine', { echo: 1 }));
     else if (k === 'beam') tone(130, 520, 1.1, 0.2, 'sawtooth', { echo: 1 });
   },
 };
@@ -405,9 +412,9 @@ export const ui = () => sfx({ t: 'ui' });
 
 // ---------- music ----------
 let music: Music | null = null;
-export function mood(biome: BiomeId, h: number, b: boolean) {
-  now = [biome, h, b];
-  music?.set(biome, h, b);
+export function mood(biome: BiomeId, h: number, b: boolean, fury = 0) {
+  now = [biome, h, b, fury];
+  music?.set(biome, h, b, fury);
 }
 function tick() {
   if (ac.state === 'running') music?.advance(ac.currentTime + 0.25);

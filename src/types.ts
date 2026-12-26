@@ -23,11 +23,13 @@ export type Flow = Int16Array;
 // ---------- ids ----------
 export type ClassId = 'riveter' | 'anchor' | 'plume' | 'marlin' | 'brood' | 'mako';
 export type DiffId = 'shallows' | 'open' | 'crush';
-export type BossId = 'crab' | 'angler' | 'coil' | 'bathyarch' | 'gazer';
+export type BossId = 'crab' | 'angler' | 'coil' | 'bell' | 'mantis' | 'bathyarch' | 'gazer';
 export type EnemyId =
   | BossId
   | 'skitter'
   | 'dart'
+  | 'mortar'
+  | 'ray'
   | 'spitter'
   | 'puffer'
   | 'jelly'
@@ -72,7 +74,9 @@ export type ItemId =
   | 'plate'
   | 'lure'
   | 'segment'
-  | 'crown';
+  | 'crown'
+  | 'clapper'
+  | 'club';
 export type BiomeId = 'shelf' | 'kelp' | 'ruins' | 'wreck' | 'vents' | 'glass' | 'whale' | 'hadal';
 export type ModId = 'rich' | 'feeding' | 'quiet' | 'dark' | 'swift' | 'twin' | 'toll';
 export type SiteKind = 'vault' | 'market' | 'spring' | 'nest' | 'garden';
@@ -147,6 +151,8 @@ export interface EnemyDef {
   boss?: Flag;
   part?: Flag;
   trophy?: ItemId;
+  /** What is said when it drops to half health and turns nastier. */
+  fury?: string;
 }
 export interface EliteDef {
   name: string;
@@ -156,6 +162,8 @@ export interface EliteDef {
   tier: number;
   color: string;
   d: string;
+  /** The power it gives a boss instead. */
+  boss: string;
 }
 export interface ItemDef {
   t: number;
@@ -397,6 +405,9 @@ export interface Player extends Pt {
   // items
   conch: number;
   coil: number;
+  /** Hits counted towards the next toll, and seconds until the Headsman's Club is ready. */
+  tolls: number;
+  clubT: number;
   lureT: number;
   lureA: number;
   // shared by several divers
@@ -558,6 +569,10 @@ export interface Enemy extends Attacker {
   home?: Pt;
   arms?: TentacleArm[];
   phase: number;
+  /** An abyssal boss that has already died once. */
+  twice?: Flag;
+  /** The Headsman's health when it raised its guard. */
+  guard?: number;
 }
 
 // ---------- attacks ----------
@@ -779,12 +794,12 @@ export interface EventMap {
   armslam: Pt & { rot: number; len: number };
   burst: Pt;
   dust: Pt;
-  phase: Pt & { n: number; shut?: Flag };
+  phase: Pt & { n: number; shut?: Flag; who?: EnemyId; twice?: Flag };
   blackout: {};
-  sfx: Partial<Pt> & { k: 'spit' | 'dart' | 'bolt' | 'swell' | 'roar' | 'chime' | 'beam' };
+  sfx: Partial<Pt> & { k: 'spit' | 'dart' | 'bolt' | 'swell' | 'roar' | 'chime' | 'beam' | 'toll' };
   // the beacon
   beacon: Pt;
-  boss: { types: EnemyId[] };
+  boss: { types: EnemyId[]; elites: (EliteId | null)[] };
   bossdown: {};
   charged: Pt;
   overcharge: Pt;

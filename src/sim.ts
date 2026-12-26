@@ -293,6 +293,8 @@ export class Sim {
       walk: 0,
       conch: 0,
       coil: 0,
+      tolls: 0,
+      clubT: 0,
       lureT: 0,
       lureA: 0,
       moving: 0,
@@ -923,6 +925,11 @@ export class Sim {
     const from = o.from || p,
       dist = Math.hypot(at.x - from.x, at.z - from.z);
     if (dist < 5.5 && this.n('knife')) d *= 1 + 0.18 * this.n('knife');
+    if (!o.dot && proc > 0 && p.clubT <= 0 && this.n('club')) {
+      p.clubT = 5;
+      d += S.dmg * 5 * this.n('club');
+      this.emit('slam', { x: at.x, z: at.z, r: 1.6 });
+    }
     if (e.boss && this.n('tooth')) d *= 1 + 0.2 * this.n('tooth');
     if (e.mark > 0) d *= MARK_HURT;
     if (e.toxin) d *= 1 + Math.min(e.toxin, 20) * 0.02;
@@ -1047,6 +1054,11 @@ export class Sim {
         this.blast(at.x, at.z, 5.5, S.dmg * 4.5 * k, { proc: 0.3, chain: use('conch'), quiet: 1 });
       }
     }
+    if ((k = n('clapper')) && !chain.clapper && ++p.tolls >= 12) {
+      p.tolls = 0;
+      this.emit('sfx', { k: 'toll', x: at.x, z: at.z });
+      this.blast(at.x, at.z, 5, S.dmg * 3 * k, { proc: 0.4, chain: use('clapper'), stun: 0.6 });
+    }
     if ((k = n('segment')) && !chain.segment && p.coil >= 1) {
       p.coil = 0;
       this.emit('zap', { x: at.x, z: at.z, r: 4.5 });
@@ -1096,6 +1108,14 @@ export class Sim {
     return Math.atan2(t.x - e.x, t.z - e.z);
   }
   kill(e: Enemy) {
+    if (e.boss && e.elite === 'abyssal' && !e.twice) {
+      // up again, with nothing left to lose
+      e.twice = 1;
+      e.hp = e.maxHp * 0.35;
+      this.emit('phase', { x: e.x, z: e.z, n: 3, who: e.type, twice: 1 });
+      for (let i = 0; i < 24; i++) this.enemyShot(e, (i / 24) * TAU, 5, 0.5, 'lure');
+      return;
+    }
     e.dead = true;
     e.hp = 0;
     this.kills++;
@@ -1268,7 +1288,9 @@ export class Sim {
   spawn(type: EnemyId, x: number, z: number, o: SpawnOpts = {}) {
     const def = ENEMIES[type],
       lv = this.enemyLevel,
-      E = o.elite ? ELITES[o.elite] : null;
+      // a boss gets a new power from this, not a bigger health bar
+      E0 = o.elite ? ELITES[o.elite] : null,
+      E = E0 && def.boss ? { ...E0, hp: 1.2, dmg: 1.1, cost: 1.5 } : E0;
     const hp =
         def.hp *
         (def.boss ? 1 : 1.15) *
@@ -1288,8 +1310,8 @@ export class Sim {
         kx: 0,
         kz: 0,
         rot: this.R() * TAU,
-        r: def.r * (E ? 1.25 : 1),
-        scale: E ? 1.38 : o.kin ? 0.85 : 1,
+        r: def.r * (E ? (def.boss ? 1.08 : 1.25) : 1),
+        scale: E ? (def.boss ? 1.1 : 1.38) : o.kin ? 0.85 : 1,
         hp,
         maxHp: hp,
         dmg: def.dmg * (1 + 0.2 * (lv - 1)) * (E ? E.dmg : 1) * (o.kin ? 0.6 : 1),
@@ -1536,13 +1558,85 @@ export class Sim {
           this.spawn(type, q.x, q.z, {
             hpMul: extra * (k > 1 ? 0.75 : 1) * this.alive().length,
             event: true,
-            elite: !lair && this.loop > 0 && this.R() < 0.5 ? 'voltaic' : null,
+            elite: lair ? null : this.bossElite(),
           }),
         );
       }
-      this.emit('boss', { types: bosses.map(e => e.type) });
+      this.emit('boss', { types: bosses.map(e => e.type), elites: bosses.map(e => e.elite) });
     });
     this.beaconDir = { m: ((this.arena ? 0.6 : 1.5) * (this.players + 1)) / 2, cr: 8, t: 5, lo: 2.5, hi: 5, w: null };
+  }
+  /** Elite bosses belong to the harder dives: never in the Shallows, late in Open Water, soon in Crush Depth. */
+  bossElite(): EliteId | null {
+    const st = this.stage % 5,
+      hard = this.diff.id === 'crush',
+      odds = this.loop > 0 ? 0.8 : hard ? [0, 0.5, 0.65, 0.8, 1][st]! : this.diff.id === 'open' && st >= 3 ? 0.4 : 0;
+    if (this.R() >= odds) return null;
+    const L: EliteId[] = ['boiling', 'frigid', 'voltaic'];
+    if (this.loop > 0 || (hard && st >= 2)) L.push('abyssal');
+    return this.R.pick(L);
+  }
+  /** What an elite boss does on top of its own attacks. */
+  bossPower(e: Enemy, dt: number) {
+    const p = this.p;
+    if ((e.burstT -= dt) > 0 || e.hidden) return;
+    const from = (x: number, z: number) => ({ x, z, r: 0, dmg: e.dmg, type: e.type, elite: e.elite });
+    if (e.elite === 'boiling') {
+      e.burstT = 6;
+      for (let i = 0; i < 4; i++)
+        this.after(i * 0.5, () => {
+          if (e.dead) return;
+          const q = this.map.freeNear(p.x + p.vx * 0.3, p.z + p.vz * 0.3, 0.3),
+            at = { shape: 'circle' as const, x: q.x, z: q.z, src: e, col: 'fire' };
+          this.zone({
+            ...at,
+            r: 1.8,
+            dur: 0.95,
+            dmg: e.dmg * 0.6,
+            onFire: () => void this.zone({ ...at, r: 1.5, dur: 0.01, linger: 3, dmg: e.dmg * 0.18, mute: 1 }),
+          });
+        });
+    } else if (e.elite === 'frigid') {
+      e.burstT = 7;
+      const n = 30,
+        gap = this.R() * TAU,
+        R = 8.5;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU;
+        if (Math.abs(angDiff(a, gap)) < 0.5) continue;
+        // they hang still for a moment, so the gap can be found
+        this.enemyShot(from(p.x + Math.sin(a) * R, p.z + Math.cos(a) * R), a + Math.PI, 0.6, 0.6, 'frost', {
+          accel: 3.2,
+          life: 2.6,
+        });
+      }
+      this.emit('sfx', { k: 'chime', x: p.x, z: p.z });
+    } else if (e.elite === 'voltaic') {
+      e.burstT = 9;
+      const a = this.R() * TAU,
+        s = this.R() < 0.5 ? 1 : -1;
+      for (const o of [0, Math.PI])
+        this.zone({
+          shape: 'line',
+          x: e.x,
+          z: e.z,
+          rot: a + o,
+          len: 12,
+          w: 1,
+          dur: 1.3,
+          linger: 5,
+          every: 0.6,
+          dmg: e.dmg * 0.6,
+          col: 'beam',
+          spin: 0.6 * s,
+          src: e,
+          follow: e,
+        });
+      this.emit('sfx', { k: 'beam' });
+    } else {
+      e.burstT = 1.4;
+      this.gas.add(1, e.x, e.z, 1.8, 0.45);
+    }
   }
   runBeacon(dt: number) {
     const b = this.beacon,
@@ -1566,7 +1660,7 @@ export class Sim {
         b.paid = true;
         b.lastBoss = b.bosses[0];
         const L = b.bosses[b.bosses.length - 1]!,
-          k = this.arena ? 2 : 1 + this.mod('bossLoot', 0);
+          k = (this.arena ? 2 : 1 + this.mod('bossLoot', 0)) + (b.bosses.some(e => e.elite) ? 1 : 0);
         for (let i = 0; i < k; i++) {
           const tr = b.bosses[i % b.bosses.length]!.def.trophy!,
             id = this.R() < (this.arena ? 1 : 0.22) ? tr : this.rollItem([0, 90, 10]);
@@ -1969,6 +2063,7 @@ export class Sim {
         this.calc();
       }
     }
+    if (p.clubT > 0) p.clubT -= dt;
     if (p.shield > 0) p.shield = Math.max(0, p.shield - dt * p.maxHp * 0.03);
     if (!(p.noheal > 0)) {
       this.heal(S.regen * dt, true);
@@ -2244,6 +2339,10 @@ export class Sim {
       const slow = (e.chill > 0 ? 0.6 : 1) * (g > 0.06 ? 1 - Math.min(0.5, 0.22 + e.toxin * 0.016) : 1);
       e.mul = slow * sw * (e.root > 0 ? 0 : 1) * (e.mark > 0 && !e.boss ? 1.3 : 1);
       e.hold = slow;
+      if (e.def.fury && !e.phase && e.hp < e.maxHp * 0.5) {
+        e.phase = 1;
+        this.emit('phase', { x: e.x, z: e.z, n: 2, who: e.type });
+      }
       const ox = e.x,
         oz = e.z;
       if (!p.dead || e.boss) AI[e.type]?.(this, e, dt * (0.4 + 0.6 * slow), dt);
@@ -2251,7 +2350,8 @@ export class Sim {
       e.speed = Math.hypot(e.x - ox, e.z - oz) / dt;
       e.walk += (e.speed * dt * 2.4) / Math.sqrt(e.scale);
       for (let i = 0; i < 3; i++) if (!e.poseHold) e.pose[i] *= Math.exp(-7 * dt);
-      if (e.elite) {
+      if (e.elite && e.boss) this.bossPower(e, dt);
+      else if (e.elite) {
         e.eliteT -= dt;
         if (e.eliteT <= 0) {
           if (e.elite === 'boiling') {

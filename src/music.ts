@@ -1,5 +1,6 @@
 // The music: slow, overlapping swells with no melody and no loop. Every layer keeps its own uneven time, so the same
-// moment never comes round twice. Fights add a pulse and tension underneath instead of more notes.
+// moment never comes round twice. Fights add a pulse and tension underneath instead of more notes. Only a boss gets a
+// theme: drums, an organ and a choir, faster and thicker the closer it is to death.
 import type { BiomeId } from './types';
 
 type Far = 'call' | 'bell' | 'groan' | 'bubbles' | 'glass';
@@ -49,6 +50,9 @@ export class Music {
   private place = PLACES.shelf;
   private target = 0;
   private boss = false;
+  /** How far the boss has been beaten down, 0 to 1. */
+  private fury = 0;
+  private theme!: GainNode;
   private heat = 0;
   /** Everything tuned to the present place. Leaving fades it out whole, so two keys never clash. */
   private bus!: GainNode;
@@ -82,9 +86,20 @@ export class Music {
     this.water(420, 0.012, 0.071, 0.83);
     this.arrive(ac.currentTime);
   }
-  set(biome: BiomeId, heat: number, boss: boolean) {
+  set(biome: BiomeId, heat: number, boss: boolean, fury = 0) {
     this.target = heat;
-    this.boss = boss;
+    this.fury = boss ? fury : 0;
+    if (boss !== this.boss) {
+      const t = this.ac.currentTime;
+      this.boss = boss;
+      this.toll(t + 0.02, boss ? 0.16 : 0.2);
+      this.theme.gain.setTargetAtTime(boss ? 1 : 0, t, boss ? 0.5 : 0.25);
+      if (boss) {
+        // the pulse starts over with the theme, a breath after the bell
+        this.n = 0;
+        this.beat = t + 1.1;
+      }
+    }
     const to = PLACES[biome] || PLACES.shelf;
     if (to === this.place) return;
     this.place = to;
@@ -101,6 +116,9 @@ export class Music {
     this.fight = this.ac.createGain();
     this.fight.gain.value = 0;
     this.fight.connect(this.bus);
+    this.theme = this.ac.createGain();
+    this.theme.gain.value = this.boss ? 1 : 0;
+    this.theme.connect(this.bus);
     this.sounding = [];
     this.pads = [0, 2.5, 7, 12].map(d => ({ next: t + d, note: -1 }));
     this.sub = t;
@@ -160,9 +178,10 @@ export class Music {
     }
     this.beat = late(this.beat);
     while (this.beat < until) {
-      if (h > 0.27) this.pulse(this.beat);
+      if (this.boss) this.march(this.beat);
+      else if (h > 0.27) this.pulse(this.beat);
       else this.n = 0;
-      this.beat += 60 / (this.boss ? 92 : 66) / 2;
+      this.beat += 60 / (this.boss ? 112 + 26 * this.fury : 66) / 2;
     }
     this.dread = late(this.dread);
     while (this.dread < until) {
@@ -188,6 +207,8 @@ export class Music {
   }
   /** One long swell. Returns how long until this voice's next. */
   private pad(voice: { note: number }, t: number) {
+    // the theme has its own chords
+    if (this.boss) return 4;
     const { ac, place } = this,
       free: number[] = [];
     this.sounding = this.sounding.filter(q => q.end > t);
@@ -307,39 +328,119 @@ export class Music {
         at += rr(0.07, 0.35);
       }
   }
-  /** Half a beat of a fight: a heartbeat at first, drums and a throb on the root for a boss. */
+  /** A drum: a tone that drops. */
+  private drum(t: number, v: number, to: AudioNode, f0 = 95, f1 = 36, len = 0.32) {
+    const g = this.ac.createGain(),
+      o = this.osc('sine', f0, t, t + len + 0.03, g);
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v * rr(0.85, 1.05), t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    g.connect(to);
+  }
+  /** A burst of noise: snares and hats. */
+  private snap(t: number, v: number, f: number, len: number) {
+    const { ac } = this,
+      b = ac.createBufferSource(),
+      q = ac.createBiquadFilter(),
+      g = ac.createGain();
+    b.buffer = this.hiss;
+    q.type = 'bandpass';
+    q.frequency.value = f;
+    q.Q.value = 0.7;
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    b.connect(q);
+    q.connect(g);
+    g.connect(this.theme);
+    b.start(t, Math.random() * 10);
+    b.stop(t + len + 0.02);
+  }
+  /** One short note with a filter that closes on it. */
+  private pluck(t: number, note: number, v: number, len: number, bright: number, type: OscillatorType = 'sawtooth') {
+    const g = this.ac.createGain(),
+      f = this.ac.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(bright, t);
+    f.frequency.exponentialRampToValueAtTime(140, t + len);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+    f.connect(g);
+    g.connect(this.theme);
+    this.osc(type, hz(note), t, t + len + 0.03, f, -4);
+    this.osc(type, hz(note), t, t + len + 0.03, f, 5);
+  }
+  /** Half a beat of a fight: a heartbeat. */
   private pulse(t: number) {
-    const { ac, boss, heat: h } = this,
-      s = this.n++ % 8,
-      hit = (v: number, f0 = 95, f1 = 36, len = 0.32) => {
-        const g = ac.createGain(),
-          o = this.osc('sine', f0, t, t + len + 0.03, g);
-        o.frequency.setValueAtTime(f0, t);
-        o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6);
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(v * rr(0.85, 1.05), t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0008, t + len);
-        g.connect(this.fight);
-      };
-    if (s === 0) hit(0.5);
-    else if (s === 1 && !boss) hit(0.26);
-    else if (boss ? s === 3 || s === 6 : s === 4 && h > 0.6) hit(0.34);
-    if (boss && s === 7) hit(0.24, 170, 82, 0.4);
-    if (boss) {
-      // no tune: one low note, leaning on the next one up as each phrase turns over
-      const up = this.n % 64 > 48 ? this.place.scale[1]! : 0,
-        g = ac.createGain(),
-        f = ac.createBiquadFilter(),
-        len = 0.3;
-      f.type = 'lowpass';
-      f.frequency.setValueAtTime(s % 2 ? 260 : 520, t);
-      f.frequency.exponentialRampToValueAtTime(120, t + len);
+    const s = this.n++ % 8;
+    if (s === 0) this.drum(t, 0.5, this.fight);
+    else if (s === 1) this.drum(t, 0.26, this.fight);
+    else if (s === 4 && this.heat > 0.6) this.drum(t, 0.34, this.fight);
+  }
+  /** Half a beat of the boss theme. Four bars, one chord each: home, down to the sixth, the fourth, and the fifth pulling back. */
+  private march(t: number) {
+    const i = this.n++,
+      s = i % 8,
+      bar = Math.floor(i / 8) % 4,
+      k = this.fury,
+      half = 30 / (112 + 26 * k),
+      root = this.place.root + 12,
+      [low, third] = ([[0, 3], [-4, 4], [-7, 3], [-5, 4]] as const)[bar]!,
+      chord = [0, third, 7, 12].map(q => root + low + q);
+    // drums: a slow march, then one on every beat, then a gallop
+    if (s === 0 || s === 4 || (k > 0.35 && s % 2 === 0)) this.drum(t, s ? 0.42 : 0.55, this.theme);
+    if (s === 3 || (k > 0.7 && s === 7)) this.drum(t, 0.3, this.theme, 80, 40, 0.22);
+    if (s === 2 || s === 6) this.snap(t, 0.1 + 0.05 * k, 1500, 0.16);
+    if (k > 0.35 && s % 2) this.snap(t, 0.035, 6500, 0.05);
+    if (k > 0.7 && bar === 3 && s > 5) for (const h of [0, 0.5]) this.snap(t + h * half, 0.1, 1100, 0.12);
+    // the low figure, leaning on the root
+    this.pluck(t, root - 12 + low + (s === 3 ? 7 : s === 6 ? 12 : 0), s % 4 ? 0.075 : 0.12, 0.3, 420 + 500 * k);
+    // the organ climbs the chord and comes back down, twice as fast near the end
+    const up = [0, 1, 2, 3, 2, 1, 2, 1],
+      at = (j: number) => chord[up[j % 8]!]! + 12;
+    this.pluck(t, at(s), 0.032 + 0.012 * k, 0.26, 900 + 1500 * k, 'square');
+    if (k > 0.5) this.pluck(t + half / 2, at(s + 1) + 12, 0.016, 0.16, 1800, 'square');
+    if (s === 0) this.choir(t, half * 8, chord, 0.02 + 0.012 * k);
+  }
+  /** Voices holding a chord for one bar. */
+  private choir(t: number, len: number, chord: number[], v: number) {
+    const { ac } = this,
+      g = ac.createGain();
+    g.gain.value = 0;
+    g.gain.setValueCurveAtTime(swell(v), t, len * 1.15);
+    g.connect(this.theme);
+    // two vowels' worth of throat
+    for (const [f, q] of [
+      [620, 4],
+      [1150, 6],
+    ] as const) {
+      const b = ac.createBiquadFilter();
+      b.type = 'bandpass';
+      b.frequency.value = f;
+      b.Q.value = q;
+      b.connect(g);
+      for (const n of chord) for (const d of [-8, 7]) this.osc('sawtooth', hz(n + 12), t, t + len * 1.15, b, d);
+    }
+  }
+  /** One stroke of a very large bell: a boss is here, or it is over. */
+  private toll(t: number, v: number) {
+    const f = hz(this.place.root + 12);
+    for (const [m, len, k] of [
+      [0.5, 7, 0.8],
+      [1, 6, 1],
+      [1.19, 4.5, 0.5],
+      [1.5, 3.5, 0.35],
+      [2.01, 3, 0.4],
+      [2.74, 1.6, 0.2],
+    ] as const) {
+      const g = this.ac.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(s % 4 === 0 ? 0.13 : 0.08, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + len);
-      f.connect(g);
-      g.connect(this.fight);
-      this.osc('sawtooth', hz(this.place.root + up), t, t + len + 0.03, f);
+      g.gain.linearRampToValueAtTime(v * k, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+      g.connect(this.bus);
+      this.osc('sine', f * m, t, t + len, g);
     }
   }
   /** A low swell that shivers. Against a boss it rubs against the note beside it. */

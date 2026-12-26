@@ -1,5 +1,5 @@
 // Input, menus, HUD, records and the frame loop.
-import type { ClassDef, ClassId, Enemy, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
+import type { ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
 import { BROOD_MAX } from './divers';
 import { INK, Renderer, type Sheet } from './render';
@@ -546,6 +546,9 @@ function drawFinds(dt: number) {
     return true;
   });
 }
+/** An elite boss carries its power in its name. */
+const bossName = (t: EnemyId, el: EliteId | null) =>
+  el ? `<span style="color:${ELITES[el].color}">${ELITES[el].name}</span> ${ENEMIES[t].name.replace(/^The /, '')}` : ENEMIES[t].name;
 function hud(dt: number) {
   const p = S.p,
     B = S.beacon;
@@ -676,7 +679,7 @@ function hud(dt: number) {
     const e = $('boss');
     e.hidden = !bs.length;
     if (bs.length)
-      e.innerHTML = `<b>${[...new Set(bs.map(e => e.def.name))].join(' and ')}</b><small>${bs.length === 1 ? bs[0].def.sub : 'Twin tyrants'}</small><div class="bar"><i></i></div>`;
+      e.innerHTML = `<b>${[...new Set(bs.map(e => bossName(e.type, e.elite)))].join(' and ')}</b><small>${bs.length === 1 ? (bs[0].elite ? ELITES[bs[0].elite].boss : bs[0].def.sub) : 'Twin tyrants'}</small><div class="bar"><i></i></div>`;
   });
   if (bs.length)
     put('bh', Math.round((bs.reduce((a, e) => a + e.hp, 0) / bs.reduce((a, e) => a + e.maxHp, 0)) * 400), v => {
@@ -859,7 +862,7 @@ function onEvent(e: GameEvent) {
       toast('<span>Second Lung gives out. You breathe again.</span>');
       break;
     case 'spawn':
-      if (e.elite && !(S.metEl ||= {})[e.elite]) {
+      if (e.elite && !e.boss && !(S.metEl ||= {})[e.elite]) {
         S.metEl[e.elite] = 1;
         const q = ELITES[e.elite];
         toast(
@@ -870,8 +873,8 @@ function onEvent(e: GameEvent) {
       break;
     case 'boss':
       title(
-        e.types.map(t => ENEMIES[t].name).join(' and '),
-        e.types.length > 1 ? 'Twin tyrants' : (ENEMIES[e.types[0]].sub ?? ''),
+        e.types.map((t, i) => bossName(t, e.elites[i]!)).join(' and '),
+        e.types.length > 1 ? 'Twin tyrants' : e.elites[0] ? ELITES[e.elites[0]].boss : (ENEMIES[e.types[0]].sub ?? ''),
         '',
         3,
       );
@@ -917,7 +920,7 @@ function onEvent(e: GameEvent) {
       toast('<span>Something puts out your lamp.</span>', 2400);
       break;
     case 'phase':
-      toast(`<span>${e.shut ? 'It shuts its eye. Kill its brood.' : 'The Bathyarch rises.'}</span>`, 2400);
+      toast(`<span>${e.twice ? 'It gets back up.' : e.shut ? 'It shuts its eye. Kill its brood.' : (e.who && ENEMIES[e.who].fury) || 'The Bathyarch rises.'}</span>`, 2400);
       break;
     case 'altar':
       toast('<span>Blood in the water.</span>', 2400);
@@ -1236,8 +1239,10 @@ function tick(dt: number) {
         (a, e) => a + (e.awake && !e.owner && Math.hypot(e.x - S.p.x, e.z - S.p.z) < 16 ? 1 : 0),
         0,
       ),
-      bossOn = S.enemies.some(e => e.boss);
-    mood(S.biome, S.over ? 0.05 : bossOn ? 1 : Math.min(0.85, 0.16 + near * 0.09), bossOn);
+      bosses = S.enemies.filter(e => e.boss && !e.dead),
+      bossOn = bosses.length > 0,
+      hurt = bossOn ? 1 - bosses.reduce((a, e) => a + e.hp, 0) / bosses.reduce((a, e) => a + e.maxHp, 0) : 0;
+    mood(S.biome, S.over ? 0.05 : bossOn ? 1 : Math.min(0.85, 0.16 + near * 0.09), bossOn, hurt);
     if (S.map === mapObj) hud(dt);
     if (S.over && !S.endT) S.endT = S.over === 'won' ? 0.4 : 2.2;
     if (S.endT && (S.endT -= dt) <= 0) end();

@@ -2047,6 +2047,8 @@ export class View {
         seed: e.seed,
         pa: e.pose[0],
         pb: e.pose[1],
+        // a boss past half health splits open and shows what is inside
+        hide: own.boss && own.hp < own.maxHp * 0.5 ? 1 : 0,
         flash:
           own.flash > 0 && (e === own || e.flash > 0)
             ? e.boss || e.part
@@ -2128,6 +2130,9 @@ export class View {
           );
         }
       if (e.root > 0) r.ground.put(e.x, 0.1, e.z, 0, e.r * 3, e.r * 3, 1, 9, 0.8, 0.86, 0.92, 1);
+      if (e.boss && e.shielded > 0) r.ground.put(e.x, 0.9, e.z, 0, e.r * 3.4, e.r * 3.4, 0, 10, 1, 1, 1, 1);
+      if (e.type === 'bell') r.light(e.x, 1, e.z, 7, C.red, 0.7 + 0.4 * Math.abs(e.pose[0]));
+      if (e.type === 'crab' || e.type === 'mantis') r.light(e.x + Math.sin(e.rot), 2, e.z + Math.cos(e.rot), 5, C.red, 0.5);
       if (e.type === 'jelly') r.light(e.x, 1.2, e.z, 4.5, C.red, 0.5 + e.pose[0]);
       if (e.type === 'angler')
         r.field(e.x + Math.sin(e.rot) * 2.2, e.z + Math.cos(e.rot) * 2.2, 1.6, C.red, 0.5, 1, 0);
@@ -2226,7 +2231,7 @@ export class View {
         default: {
           const k = SHOT[s.kind] || SPIT,
             pu = 1 + 0.14 * Math.sin(this.t * 18 + s.x);
-          this.B('shot', 420).add(s.x, 0.95, s.z, 0, { s: k[1] * 2 * pu, acc: RI[k[0]], id: s.team === 'e' ? ROLE.shot : ROLE.crew });
+          this.B('shot', 420).add(s.x, s.lob ? s.y : 0.95, s.z, 0, { s: k[1] * 2 * pu, acc: RI[k[0]], id: s.team === 'e' ? ROLE.shot : ROLE.crew });
           if (li++ < 14 && s.team === 'e')
             r.light(
               s.x,

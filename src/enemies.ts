@@ -131,7 +131,14 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
         e.bit = 0;
       }
     } else {
-      go(S, e, e.def.spd * (e.cd > 0 ? 0.8 : 1), dt);
+      const v = e.def.spd * (e.cd > 0 ? 0.8 : 1);
+      if (e.los && d > 4.5) {
+        // spread out on the way in, so a crowd closes around you instead of queueing up
+        const a = S.dirTo(e, S.p) + (e.seed - 0.5) * 1.9 * Math.min(1, (d - 4.5) / 4);
+        e.x += Math.sin(a) * v * e.mul * dt;
+        e.z += Math.cos(a) * v * e.mul * dt;
+        face(e, a, 9, dt);
+      } else go(S, e, v, dt);
       if (d < 4 && e.cd <= 0 && e.los) set(e, 'wind');
     }
   },
@@ -225,6 +232,95 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
         set(e, 'swell');
         S.zone({ shape: 'circle', x: e.x, z: e.z, r: 2.9, dur: 0.9, dmg: 0, src: e, mute: 1 });
         S.emit('sfx', { k: 'swell' });
+      }
+    }
+  },
+  // Shells you from behind cover. It never needs to see you, so it has to be hunted down.
+  mortar(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    const p = S.p,
+      d = dist(e, p);
+    if (e.state === 'wind') {
+      face(e, S.dirTo(e, p), 8, dt);
+      e.pose[0] = Math.min(1, e.st / 0.45);
+      if (e.st > 0.55) {
+        const n = S.C > 2.5 ? 4 : 3;
+        for (let i = 0; i < n; i++) {
+          const k = i ? 2.6 : 0,
+            q = S.map.freeNear(
+              p.x + p.vx * 0.5 + S.R.range(-k, k),
+              p.z + p.vz * 0.5 + S.R.range(-k, k),
+              0.2,
+            ),
+            T = 1.05 + i * 0.18;
+          S.zone({ shape: 'circle', x: q.x, z: q.z, r: 1.7, dur: T, dmg: e.dmg, src: e, orphan: 1 });
+          S.shoot({
+            x: e.x,
+            z: e.z,
+            x0: e.x,
+            z0: e.z,
+            x1: q.x,
+            z1: q.z,
+            a: S.dirTo(e, q),
+            spd: 0,
+            lob: 5,
+            life: T,
+            kind: 'ember',
+            team: 'e',
+            src: e,
+          });
+        }
+        S.emit('sfx', { k: 'bolt', x: e.x, z: e.z });
+        e.pose[1] = 1;
+        set(e, 'idle');
+        e.cd = S.R.range(2.4, 3.4);
+      }
+    } else {
+      if (d > 13) S.map.flowDir(S.playerFlow, e.x, e.z, D);
+      else {
+        const a = S.dirTo(e, p) + (d < 7 ? Math.PI : e.seed > 0.5 ? 1.57 : -1.57);
+        D.x = Math.sin(a);
+        D.z = Math.cos(a);
+      }
+      const v = e.def.spd * e.mul * dt * (d < 7 || d > 13 ? 1 : 0.4);
+      e.x += D.x * v;
+      e.z += D.z * v;
+      face(e, S.dirTo(e, p), 5, dt);
+      if (e.cd <= 0 && d < 15) set(e, 'wind');
+    }
+  },
+  // Glides straight over you, dropping a line of charges behind it.
+  ray(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    if (e.state === 'wind') {
+      face(e, e.la!, 12, dt);
+      e.pose[0] = 1;
+      if (e.st > 0.55) {
+        set(e, 'pass');
+        e.tr = 0;
+        S.emit('sfx', { k: 'dart' });
+      }
+    } else if (e.state === 'pass') {
+      const v = 12 * Math.max(0.4, e.mul) * dt;
+      e.x += Math.sin(e.la!) * v;
+      e.z += Math.cos(e.la!) * v;
+      e.rot = e.la!;
+      if ((e.tr -= dt) <= 0) {
+        e.tr = 0.17;
+        S.zone({ shape: 'circle', x: e.x, z: e.z, r: 1.15, dur: 0.75, dmg: e.dmg, src: e, orphan: 1 });
+      }
+      if (e.st > 1.15) {
+        set(e, 'idle');
+        e.cd = S.R.range(1.4, 2.2);
+      }
+    } else {
+      hover(S, e, 6, 9, dt);
+      if (e.cd <= 0 && e.los && dist(e, S.p) < 11) {
+        set(e, 'wind');
+        e.la = S.lead(e, 12, 0.6);
+        S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la, len: 13, w: 0.7, dur: 0.55, dmg: 0, src: e, thin: 1, mute: 1 });
       }
     }
   },
@@ -420,6 +516,26 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
             src: e,
           });
       }
+    } else if (e.state === 'tuck') {
+      face(e, e.la!, 10, dt);
+      e.pose[0] = Math.min(1, e.st / 0.5);
+      if (e.st > 0.75) {
+        set(e, 'roll');
+        e.bit = 0;
+      }
+    } else if (e.state === 'roll') {
+      const v = 15 * Math.max(0.4, e.mul) * dt;
+      e.x += Math.sin(e.la!) * v;
+      e.z += Math.cos(e.la!) * v;
+      e.rot = e.la!;
+      e.pose[0] = 1;
+      if (!e.bit && S.touch(e, 0.6)) e.bit = 1;
+      const wall = S.map.blocked(e.x + Math.sin(e.la!) * 1.4, e.z + Math.cos(e.la!) * 1.4);
+      if (wall || e.st > 0.8) {
+        if (wall) S.emit('slam', { x: e.x, z: e.z, r: 2, foe: 1 });
+        e.bit = 0;
+        set(e, 'rest', wall ? -0.6 : 0); // dizzy for longer after a wall
+      }
     } else if (e.state === 'rest') {
       if (e.st > 1.1) {
         set(e, 'idle');
@@ -427,7 +543,12 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
       }
     } else {
       go(S, e, e.def.spd, dt);
-      if (d < 4.4 && e.cd <= 0 && e.los) {
+      if (d > 7 && d < 13 && e.cd <= 0 && e.los) {
+        // too far to hit you: tucks in and rolls
+        set(e, 'tuck');
+        e.la = S.lead(e, 15, 0.5);
+        S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la, len: 13, w: 2.4, dur: 0.75, dmg: 0, src: e, mute: 1 });
+      } else if (d < 4.4 && e.cd <= 0 && e.los) {
         set(e, 'wind');
         e.rot = S.dirTo(e, S.p);
         e.q = { x: e.x + Math.sin(e.rot) * 2.4, z: e.z + Math.cos(e.rot) * 2.4 };
@@ -454,7 +575,7 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
         if (!e.los) go(S, e, e.def.spd * 1.5, dt);
         if (e.st > 1.5 / k) {
           e.seed = S.R();
-          const L = ['charge', 'leap', 'spray'].filter(x => x !== e.last);
+          const L = ['charge', 'leap', 'spray', 'quake'].filter(x => x !== e.last);
           const n = e.los ? S.R.pick(L) : 'leap';
           e.last = n;
           set(e, n);
@@ -532,6 +653,32 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
         }
         break;
       }
+      case 'quake':
+        // both claws come down, and the floor splits outwards: twice, the second time between the first cracks
+        e.pose[1] = e.st < 0.75 / k ? 1 : 0;
+        if (!e.n) {
+          e.n = 1;
+          const c = rage ? 8 : 6,
+            a0 = S.dirTo(e, p);
+          for (let j = 0; j < (rage ? 3 : 2); j++)
+            for (let i = 0; i < c; i++)
+              S.zone({
+                shape: 'line',
+                x: e.x,
+                z: e.z,
+                rot: a0 + ((i + (j % 2) / 2) / c) * TAU,
+                len: 15,
+                w: 1.5,
+                dur: (0.95 + j * 0.65) / k,
+                dmg: e.dmg * 0.9,
+                src: e,
+                mute: i ? 1 : 0,
+                onFire: i ? undefined : () => S.emit('slam', { x: e.x, z: e.z, r: 3, foe: 1, big: 1 }),
+              });
+          S.emit('sfx', { k: 'roar' });
+        }
+        if (e.st > (rage ? 2.7 : 2) / k) set(e, 'idle');
+        break;
       case 'spray':
         face(e, S.dirTo(e, p), 3, dt);
         e.pose[1] = 1;
@@ -554,7 +701,7 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
       case 'idle':
         hover(S, e, 5, 8, dt);
         if (e.st > 1.4 / k) {
-          const L = ['spiral', 'lunge', 'dark'].filter(x => x !== e.last),
+          const L = ['spiral', 'lunge', 'dark', 'gulp'].filter(x => x !== e.last),
             n = S.R.pick(L);
           e.last = n;
           set(e, n);
@@ -566,6 +713,46 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
           }
         }
         break;
+      case 'gulp': {
+        // breathes in, dragging everyone in front of it towards its teeth
+        if (!e.n) {
+          e.n = 1;
+          e.la = S.dirTo(e, p);
+          S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la, len: 12, w: 5.5, dur: 2.1, dmg: 0, src: e, mute: 1 });
+          S.emit('sfx', { k: 'swell' });
+        }
+        face(e, e.la!, 8, dt);
+        e.pose[0] = 1;
+        const X = Math.sin(e.la!),
+          Z = Math.cos(e.la!);
+        if (e.st > 0.4 && e.st < 2.1)
+          for (const q of S.team) {
+            const f = (q.x - e.x) * X + (q.z - e.z) * Z,
+              s = (q.x - e.x) * Z - (q.z - e.z) * X;
+            if (q.dead || q.dash || f < 1.6 || f > 12 || Math.abs(s) > 2.75) continue;
+            const v = (rage ? 5.2 : 4.4) * dt;
+            q.x -= X * v;
+            q.z -= Z * v;
+            S.map.collide(q, q.r);
+          }
+        if (e.st > 1.6 && e.n < 2) {
+          e.n = 2;
+          S.zone({
+            shape: 'circle',
+            x: e.x + X * 2.4,
+            z: e.z + Z * 2.4,
+            r: 2.7,
+            dur: 0.55,
+            dmg: e.dmg * 1.5,
+            src: e,
+            onFire() {
+              S.emit('slam', { x: e.x + X * 2.4, z: e.z + Z * 2.4, r: 2.7, foe: 1 });
+            },
+          });
+        }
+        if (e.st > 2.5) set(e, 'idle');
+        break;
+      }
       case 'spiral':
         face(e, S.dirTo(e, p), 2, dt);
         e.pose[1] = 1;
@@ -647,10 +834,11 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
       want += Math.sin(e.st * 2.2) * 0.55;
       if (e.st > 4.2) {
         e.n = 0;
-        const n = S.R.pick(['dive', 'rush', 'spit'].filter(x => x !== e.last));
+        const n = S.R.pick(['dive', 'rush', 'spit', 'circle'].filter(x => x !== e.last));
         e.last = n;
         set(e, n);
         if (n === 'rush') S.emit('sfx', { k: 'roar' });
+        if (n === 'circle') e.o = { x: p.x, z: p.z };
       }
     } else if (e.state === 'rush') {
       sp *= 1.75;
@@ -671,6 +859,20 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
         });
       }
       if (e.st > 2.6) set(e, 'chase');
+    } else if (e.state === 'circle') {
+      // winds around where you stood, tighter and tighter, while its body fires inwards
+      const o = e.o!,
+        a = Math.atan2(e.x - o.x, e.z - o.z) + 0.75,
+        R = Math.max(3.4, 6.5 - e.st * 0.6);
+      want = Math.atan2(o.x + Math.sin(a) * R - e.x, o.z + Math.cos(a) * R - e.z);
+      sp *= 1.45;
+      e.rot += clamp(angDiff(want, e.rot), -4 * dt, 4 * dt);
+      if (e.st > 1 + e.n * (rage ? 0.4 : 0.6)) {
+        const s = e.segs![(e.n * 4 + 1) % e.segs!.length]!;
+        e.n++;
+        if (!s.hidden) for (const k of [-0.16, 0.16]) S.enemyShot(s, S.dirTo(s, o) + k, 5.6, 0.7, 'volt', { life: 2.4 });
+      }
+      if (e.st > 5.5) set(e, 'chase');
     } else if (e.state === 'spit') {
       sp *= 0.7;
       if (e.st > 0.4 + e.n * 0.55) {
@@ -762,6 +964,222 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
       }
       px = s;
       s.walk = e.walk - s.i * 0.6;
+    }
+  },
+  // A great bell on a broken chain. Every toll is a wall of sound with one way through.
+  bell(S, e, dt) {
+    e.st += dt;
+    const p = S.p,
+      rage = e.hp < e.maxHp * 0.5,
+      k = rage ? 1.25 : 1;
+    switch (e.state) {
+      case 'idle':
+        hover(S, e, 5, 8, dt);
+        if (e.st > 1.4 / k) {
+          const n = S.R.pick(['toll', 'chains', 'swing', 'dirge'].filter(x => x !== e.last));
+          e.last = n;
+          set(e, n);
+          e.n = 0;
+          e.t0 = S.dirTo(e, p) + S.R.range(-0.5, 0.5);
+        }
+        break;
+      case 'toll':
+        if (e.st > 0.5 + (e.n * 1.05) / k) {
+          const c = 34;
+          for (let i = 0; i < c; i++) {
+            const a = (i / c) * TAU;
+            if (Math.abs(angDiff(a, e.t0)) > 0.4) S.enemyShot(e, a, 5.2, 0.6, 'lure', { life: 3.6 });
+          }
+          // the way through moves, but never further than you can run
+          e.t0 += S.R.range(0.5, 0.95) * (S.R() < 0.5 ? 1 : -1);
+          e.pose[0] = e.n % 2 ? -1 : 1;
+          S.emit('sfx', { k: 'toll', x: e.x, z: e.z });
+          if (++e.n >= (rage ? 5 : 3)) set(e, 'rest');
+        }
+        break;
+      case 'chains':
+        // drops its chains across you, one after another
+        if (e.st > 0.2 + (e.n * 0.32) / k) {
+          const a = e.t0 + e.n * 1.1,
+            x = p.x + p.vx * 0.3,
+            z = p.z + p.vz * 0.3;
+          S.zone({
+            shape: 'line',
+            x: x - Math.sin(a) * 9,
+            z: z - Math.cos(a) * 9,
+            rot: a,
+            len: 18,
+            w: 1.3,
+            dur: 0.9,
+            dmg: e.dmg * 0.9,
+            src: e,
+          });
+          if (++e.n >= (rage ? 8 : 5)) set(e, 'rest');
+        }
+        break;
+      case 'swing': {
+        // swings low across the floor
+        const T = 0.7 / k,
+          u = e.st - e.t0;
+        if (!e.sub) {
+          e.sub = 1;
+          e.t0 = e.st;
+          e.bit = 0;
+          e.la = S.dirTo(e, p);
+          S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la, len: 14, w: 3.8, dur: T, dmg: 0, src: e, mute: 1 });
+        } else if (u < T) e.pose[0] = -Math.min(1, u / 0.3);
+        else if (u < T + 0.6) {
+          const v = 20 * dt;
+          e.x += Math.sin(e.la!) * v;
+          e.z += Math.cos(e.la!) * v;
+          e.rot = e.la!;
+          e.pose[0] = 1;
+          if (!e.bit && S.touch(e, 0.8, 1.2)) e.bit = 1;
+        } else if (u > T + 0.75) {
+          e.sub = 0;
+          S.emit('sfx', { k: 'toll', x: e.x, z: e.z });
+          for (let i = 0; i < 12; i++) S.enemyShot(e, (i / 12) * TAU, 6, 0.5, 'lure', { life: 2 });
+          if (++e.n >= (rage ? 3 : 2)) set(e, 'rest');
+        }
+        break;
+      }
+      case 'dirge':
+        // calls the drowned
+        e.pose[1] = 1;
+        if (e.st > 0.8 && !e.n) {
+          e.n = 1;
+          S.emit('sfx', { k: 'toll', x: e.x, z: e.z });
+          for (const t of (rage ? ['chorister', 'jelly', 'dart', 'dart'] : ['jelly', 'dart', 'dart']) as EnemyId[]) {
+            const s = S.spawnPoint(p, 6, 11);
+            if (s) S.spawn(t, s.x, s.z, { reward: 0.05 });
+          }
+        }
+        if (e.st > 1.5) set(e, 'idle');
+        break;
+      case 'rest':
+        if (e.st > 0.9) set(e, 'idle');
+        break;
+    }
+  },
+  // A duelist. It punches faster than you can see, so watch its shoulders, and stop hitting it when its guard goes up.
+  mantis(S, e, dt) {
+    e.st += dt;
+    const p = S.p,
+      rage = e.hp < e.maxHp * 0.5,
+      k = rage ? 1.25 : 1,
+      d = dist(e, p),
+      push = (v: number) => {
+        e.x += Math.sin(e.la!) * v * dt;
+        e.z += Math.cos(e.la!) * v * dt;
+      };
+    switch (e.state) {
+      case 'idle':
+        hover(S, e, 3.2, 5.5, dt);
+        if (e.st > 0.95 / k) {
+          const n = d > 9 ? 'step' : S.R.pick(['flurry', 'blow', 'step', 'guard'].filter(x => x !== e.last));
+          e.last = n;
+          set(e, n);
+          e.n = 0;
+          e.sub = 0;
+        }
+        break;
+      case 'flurry': {
+        // jab after jab, each one a step closer
+        const T = 0.46 / k;
+        if (!e.sub) {
+          e.sub = 1;
+          e.t0 = e.st;
+          e.la = S.lead(e, 20, 0.5);
+          e.rot = e.la;
+          S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la, len: 6.5, w: 2.4, dur: T, dmg: e.dmg * 0.8, src: e });
+        }
+        const u = e.st - e.t0;
+        e.pose[e.n % 2] = u < T ? -0.6 : 1;
+        if (u >= T) push(16);
+        if (u > T + 0.14) {
+          e.sub = 0;
+          if (++e.n >= (rage ? 5 : 3)) set(e, 'rest');
+        }
+        break;
+      }
+      case 'blow': {
+        // the one you must not be in front of
+        const T = 1.15 / k;
+        if (!e.n) {
+          e.n = 1;
+          e.la = S.dirTo(e, p);
+          S.emit('sfx', { k: 'roar' });
+          const la = e.la;
+          S.zone({
+            shape: 'line',
+            x: e.x,
+            z: e.z,
+            rot: la,
+            len: 17,
+            w: 3,
+            dur: T,
+            dmg: e.dmg * 1.7,
+            src: e,
+            onFire() {
+              S.emit('slam', { x: e.x + Math.sin(la) * 2.5, z: e.z + Math.cos(la) * 2.5, r: 3.4, foe: 1, big: 1 });
+              // the water itself cracks, and flies out to both sides
+              for (let i = 1; i < (rage ? 8 : 6); i++)
+                for (const s of [-1, 1])
+                  S.enemyShot(
+                    { x: e.x + Math.sin(la) * i * 2.2, z: e.z + Math.cos(la) * i * 2.2, r: 0, dmg: e.dmg, type: e.type, elite: e.elite },
+                    la + s * 1.57,
+                    6.5,
+                    0.5,
+                    'spit',
+                    { life: 2 },
+                  );
+            },
+          });
+        }
+        face(e, e.la!, 14, dt);
+        e.pose[0] = e.pose[1] = e.st < T ? -1 : 1;
+        if (e.st > T + 0.25) set(e, 'rest', -0.3);
+        break;
+      }
+      case 'step': {
+        // past you and behind you
+        if (!e.n) {
+          e.n = 1;
+          const a = S.dirTo(e, p),
+            q = S.map.freeNear(p.x + Math.sin(a) * 3.2, p.z + Math.cos(a) * 3.2, 0.8);
+          e.o = { x: e.x, z: e.z };
+          e.q = q;
+          S.zone({ shape: 'circle', x: q.x, z: q.z, r: 1.8, dur: 0.6, dmg: 0, src: e, mute: 1 });
+        }
+        const u = clamp((e.st - 0.35) / 0.25, 0, 1);
+        e.x = e.o!.x + (e.q!.x - e.o!.x) * u;
+        e.z = e.o!.z + (e.q!.z - e.o!.z) * u;
+        if (u >= 1) {
+          e.rot = S.dirTo(e, p);
+          set(e, 'flurry');
+          e.n = rage ? 2 : 1;
+          e.sub = 0;
+        }
+        break;
+      }
+      case 'guard':
+        // half damage while it holds, and hitting it anyway brings it down on you
+        if (!e.n) {
+          e.n = 1;
+          e.guard = e.hp;
+        }
+        face(e, S.dirTo(e, p), 6, dt);
+        e.shielded = 0.15;
+        e.pose[2] = 1;
+        if (e.st > 0.5 && e.guard! - e.hp > e.maxHp * 0.035) {
+          S.emit('clank', { x: e.x, z: e.z });
+          set(e, 'step');
+          e.n = 0;
+        } else if (e.st > 1.7) set(e, 'idle');
+        break;
+      case 'rest':
+        if (e.st > 0.9) set(e, 'idle');
+        break;
     }
   },
   bathyarch(S, e, dt) {

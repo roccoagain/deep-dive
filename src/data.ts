@@ -341,6 +341,8 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   dart: { name: 'Needlefish', hp: 44, dmg: 13, spd: 6.2, r: 0.45, cost: 11, minC: 0, w: 7, fly: 1 },
   spitter: { name: 'Brine Snail', hp: 82, dmg: 10, spd: 3.0, r: 0.6, cost: 14, minC: 1.1, w: 7 },
   puffer: { name: 'Bloatfish', hp: 60, dmg: 17, spd: 4.8, r: 0.65, cost: 16, minC: 1.3, w: 6, fly: 1 },
+  mortar: { name: 'Cannon Hermit', hp: 105, dmg: 15, spd: 2.4, r: 0.65, cost: 24, minC: 1.45, w: 5 },
+  ray: { name: 'Shroud Ray', hp: 95, dmg: 14, spd: 4.6, r: 0.75, cost: 28, minC: 1.7, w: 5, fly: 1 },
   jelly: { name: 'Volt Jelly', hp: 130, dmg: 14, spd: 2.9, r: 0.7, cost: 26, minC: 1.6, w: 5, fly: 1 },
   diver: { name: 'Drowned Diver', hp: 115, dmg: 24, spd: 3.4, r: 0.55, cost: 30, minC: 1.9, w: 5 },
   lurker: { name: 'Moray', hp: 190, dmg: 21, spd: 8.6, r: 0.7, cost: 38, minC: 2.2, w: 5 },
@@ -359,6 +361,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     heavy: 1,
     boss: 1,
     trophy: 'plate',
+    fury: 'Its shell splits open.',
   },
   angler: {
     name: 'Lanternjaw',
@@ -374,6 +377,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     boss: 1,
     fly: 1,
     trophy: 'lure',
+    fury: 'The light turns red.',
   },
   coil: {
     name: 'The Long Coil',
@@ -389,6 +393,38 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     boss: 1,
     fly: 1,
     trophy: 'segment',
+    fury: 'It stops hunting and starts hating.',
+  },
+  bell: {
+    name: 'The Drowned Bell',
+    sub: 'It tolls for the dive',
+    hp: 3500,
+    dmg: 21,
+    spd: 2.8,
+    r: 1.8,
+    cost: 600,
+    minC: 6,
+    w: 1.2,
+    heavy: 1,
+    boss: 1,
+    fly: 1,
+    trophy: 'clapper',
+    fury: 'The bell cracks. It rings louder.',
+  },
+  mantis: {
+    name: 'The Headsman',
+    sub: 'One blow is enough',
+    hp: 3400,
+    dmg: 22,
+    spd: 5,
+    r: 1.5,
+    cost: 600,
+    minC: 6,
+    w: 1.2,
+    heavy: 1,
+    boss: 1,
+    trophy: 'club',
+    fury: 'It throws off its hood.',
   },
   coilseg: {
     name: 'The Long Coil',
@@ -432,7 +468,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     trophy: 'eye',
   },
 };
-export const STAGE_BOSSES: BossId[] = ['crab', 'angler', 'coil'];
+export const STAGE_BOSSES: BossId[] = ['crab', 'angler', 'coil', 'bell', 'mantis'];
 
 export const ELITES: Record<EliteId, EliteDef> = {
   boiling: {
@@ -443,6 +479,7 @@ export const ELITES: Record<EliteId, EliteDef> = {
     tier: 1,
     color: '#ff7a2e',
     d: 'Leaves burning ground and bursts into rings of embers.',
+    boss: 'Vents open under your feet and stay hot.',
   },
   frigid: {
     name: 'Frigid',
@@ -452,6 +489,7 @@ export const ELITES: Record<EliteId, EliteDef> = {
     tier: 1,
     color: '#9fe8ff',
     d: 'Fires fans of ice. Its hits slow you.',
+    boss: 'Rings of ice close in on you. Find the gap.',
   },
   voltaic: {
     name: 'Voltaic',
@@ -461,6 +499,7 @@ export const ELITES: Record<EliteId, EliteDef> = {
     tier: 1,
     color: '#ffe84a',
     d: 'Launches orbs that chase you.',
+    boss: 'Live wires turn around it.',
   },
   abyssal: {
     name: 'Abyssal',
@@ -470,6 +509,7 @@ export const ELITES: Record<EliteId, EliteDef> = {
     tier: 2,
     color: '#ff3d9a',
     d: 'Enormous health, poison, and rings of bullets. Its hits stop you healing.',
+    boss: 'It has to be killed twice.',
   },
 };
 
@@ -547,6 +587,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     n: 'Coil Segment',
     d: 'Moving builds charge. At full charge your next hit discharges for 500% (+400%) in an area.',
   },
+  clapper: { t: 3, n: 'Cracked Clapper', d: 'Every 12th hit tolls: 300% (+300%) to everything within 5 m, stunning it.' },
+  club: { t: 3, n: 'Headsman’s Club', d: 'Every 5 s your next hit deals 500% (+500%) more.' },
   crown: { t: 3, n: 'Crown of the Bathyarch', d: 'Deal 40% (+40%) more damage. The pressure rises 10% faster.' },
 };
 export const ITEM_IDS = keysOf(ITEMS);
