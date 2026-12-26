@@ -1,10 +1,10 @@
 // Input, menus, HUD, records and the frame loop.
-import type { ClassDef, ClassId, Enemy, GameEvent, Input, ItemId, ModId, SkillInput, Thing } from './types';
+import type { ClassDef, ClassId, Enemy, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
 import { BROOD_MAX } from './divers';
 import { INK, Renderer, type Sheet } from './render';
 import { View } from './view';
-import { Sim, CHARGE_TIME } from './sim';
+import { Sim, CHARGE_TIME, SONAR_CD, EARSHOT } from './sim';
 import {
   CLASSES,
   DIFFS,
@@ -21,7 +21,7 @@ import {
   SITE_INFO,
   keysOf,
 } from './data';
-import { ITEM_MODELS, SKILL_MODELS, DIFF_MODELS, MODELS, type Part } from './models';
+import { ITEM_MODELS, SKILL_MODELS, SONAR_ICON, DIFF_MODELS, MODELS, type Part } from './models';
 import { N, H, GameMap } from './map';
 import { Gas } from './gas';
 import { startLogo } from './logo';
@@ -186,6 +186,8 @@ function makeIcons() {
     iconIx['diff' + i] = L.length;
     L.push(f());
   });
+  iconIx.sonar = L.length;
+  L.push(SONAR_ICON());
   sheet = R.sheet(L, 24);
   for (const c of CK)
     faces[c] = R.sheet([{ p: MODELS[c](), s: 0.78, y: c === 'anchor' ? 1.42 : 1.36, r: -0.5 }], 40).url;
@@ -414,7 +416,7 @@ function start() {
   for (const k in keys) keys[k] = false;
   buildSkills();
   toast(
-    `<div>WASD to move. Hold ${mouseIcon(false)} to attack.<br>Skills: ${mouseIcon(true)}, Space or Shift to dash or guard, Q for your ultimate.<br>F opens things, R is sonar.</div>`,
+    `<div>WASD to move. Hold ${mouseIcon(false)} to attack.<br>Skills: ${mouseIcon(true)}, Space or Shift to dash or guard, Q for your ultimate.<br>F opens things. R is sonar: it finds things, and wakes them.</div>`,
     9000,
   );
   drawItems();
@@ -433,12 +435,9 @@ const put = <T>(k: string, v: T, f: (v: T) => void) => {
 };
 function buildSkills() {
   const c = S.p.cls;
-  $('br').innerHTML = [1, 2, 3]
-    .map(
-      i =>
-        `<div class="sk" id="sk${i}"><div class="bx">${icon(c + i, 48)}<u></u><b></b><span class="n"></span></div>${SKILL_KEY[i]}</div>`,
-    )
-    .join('');
+  const slot = (id: string, k: string, key: string) =>
+    `<div class="sk" id="${id}"><div class="bx">${icon(k, 48)}<u></u><b></b><span class="n"></span></div>${key}</div>`;
+  $('br').innerHTML = slot('sonar', 'sonar', 'R') + [1, 2, 3].map(i => slot('sk' + i, c + i, SKILL_KEY[i])).join('');
 }
 function drawItems() {
   $('items').innerHTML = S.p.itemOrder
@@ -505,6 +504,32 @@ function promptFor(t: Thing) {
   }
   return '';
 }
+/** Where an arrow to something goes, or null when it is in view. */
+function edge(q: Pt) {
+  const s = R.worldToScreen(q.x, 1, q.z),
+    m = 60,
+    w = innerWidth,
+    h = innerHeight;
+  if (s.x > m && s.x < w - m && s.y > m && s.y < h - m) return null;
+  const a = Math.atan2(s.y - h / 2, s.x - w / 2),
+    k = Math.min((w / 2 - 230) / Math.abs(Math.cos(a) || 0.01), (h / 2 - 110) / Math.abs(Math.sin(a) || 0.01));
+  return `translate(${Math.round(w / 2 + Math.cos(a) * k)}px,${Math.round(h / 2 + Math.sin(a) * k)}px) rotate(${Math.round((a + Math.PI / 2) / 0.2618) * 15}deg)`;
+}
+/** What the last sonar turned up, pointed at for a few seconds. */
+let finds: (Pt & { t: number; el: HTMLElement })[] = [];
+function drawFinds(dt: number) {
+  finds = finds.filter(f => {
+    if ((f.t -= dt) <= 0) {
+      f.el.remove();
+      return false;
+    }
+    const at = edge(f);
+    f.el.hidden = !at;
+    if (at) f.el.style.transform = at;
+    f.el.style.opacity = String(Math.min(1, f.t));
+    return true;
+  });
+}
 function hud(dt: number) {
   const p = S.p,
     B = S.beacon;
@@ -547,6 +572,24 @@ function hud(dt: number) {
       },
     );
   }
+  // sonar: pulses when it would help, and turns red while the deep is still stirred up by the last few
+  {
+    const f = S.sonarCd > 0 ? Math.ceil((S.sonarCd / SONAR_CD) * 120) * 3 : 0,
+      lost = B.state === 'idle' && !S.things[0].seen && S.stageTime > 25;
+    put(
+      'sn',
+      `${f}|${f ? (S.sonarCd < 1 ? S.sonarCd.toFixed(1) : Math.ceil(S.sonarCd)) : ''}|${f ? ' off' : lost ? ' hint' : ''}${S.loud > 1.5 ? ' loud' : ''}`,
+      v => {
+        const [h, t, c] = v.split('|'),
+          e = $('sonar');
+        e.className = 'sk' + c;
+        part(e, 'u').style.setProperty('--left', h + 'deg');
+        part(e, 'u').hidden = h === '0';
+        part(e, '.bx b').textContent = t;
+      },
+    );
+  }
+  drawFinds(dt);
   if (S.mates) {
     put(
       'crewn',
@@ -614,7 +657,7 @@ function hud(dt: number) {
   const seen = S.things[0].seen;
   let o: [string, string];
   if (B.state === 'idle')
-    o = seen ? ['Wake the beacon when ready', 'Marked on the map'] : ['Find the beacon', 'Press R for sonar'];
+    o = seen ? ['Wake the beacon when ready', 'Marked on the map'] : ['Find the beacon', 'R for sonar, but you will be heard'];
   else if (B.state === 'charging') {
     const al = !B.bosses || B.bosses.some(e => !e.dead);
     o = S.arena
@@ -647,16 +690,9 @@ function hud(dt: number) {
   const ar = $('arrow');
   let show = !!g && g.seen && B.state !== 'over' && !p.dead;
   if (g && show) {
-    const s = R.worldToScreen(g.x, 1, g.z),
-      m = 60,
-      w = innerWidth,
-      h = innerHeight;
-    if (s.x > m && s.x < w - m && s.y > m && s.y < h - m) show = false;
-    else {
-      const a = Math.atan2(s.y - h / 2, s.x - w / 2),
-        k = Math.min((w / 2 - 230) / Math.abs(Math.cos(a) || 0.01), (h / 2 - 110) / Math.abs(Math.sin(a) || 0.01));
-      ar.style.transform = `translate(${Math.round(w / 2 + Math.cos(a) * k)}px,${Math.round(h / 2 + Math.sin(a) * k)}px) rotate(${Math.round((a + Math.PI / 2) / 0.2618) * 15}deg)`;
-    }
+    const at = edge(g);
+    if (at) ar.style.transform = at;
+    else show = false;
   }
   put('ar', show, v => (ar.hidden = !v));
   const low = p.hp < p.maxHp * 0.3 ? 0.22 + 0.14 * Math.sin(performance.now() / 160) : 0;
@@ -754,7 +790,9 @@ function drawMap() {
       } else dot(t.x, t.z, DOT[t.kind], t.kind === 'barrel' ? 2 : 4);
     }
   for (const q of S.picks) if (q.kind === 'item') dot(q.x, q.z, INK.gold, 3);
-  for (const e of S.enemies) if (e.boss && !e.hidden) dot(e.x, e.z, INK.red, 6);
+  for (const e of S.enemies)
+    if (e.boss && !e.hidden) dot(e.x, e.z, INK.red, 6);
+    else if (e.mark > 0 && !e.owner) dot(e.x, e.z, INK.red, 2);
   for (const q of S.team)
     if (q !== S.me && (!q.dead || q.down)) {
       dot(q.x, q.z, INK.dark, 5);
@@ -764,6 +802,8 @@ function drawMap() {
   dot(S.p.x, S.p.z, INK.white, 4);
 }
 
+/** The run whose player has been told what sonar stirs up. */
+let told: Sim | null = null;
 function onEvent(e: GameEvent) {
   sfx(e);
   if (e.t === 'down' && e.who !== S.me)
@@ -805,6 +845,25 @@ function onEvent(e: GameEvent) {
         '',
         3,
       );
+      break;
+    case 'found':
+      // nothing for barrels: there are too many
+      if (e.kind !== 'barrel' && e.kind !== 'beacon' && finds.length < 8) {
+        const el = document.createElement('div');
+        el.className = 'find';
+        el.innerHTML = '<i></i>';
+        $('hud').append(el);
+        finds.push({ x: e.x, z: e.z, t: 4, el });
+      }
+      break;
+    case 'swarm':
+      if (told !== S) {
+        told = S;
+        toast(
+          `<span><span style="color:${INK.red};font-size:26px">They heard that.</span><p>All within ${EARSHOT} m are coming, and more with them. For a few seconds they take 20% more damage. Ping again too soon and the swarm grows.</p></span>`,
+          7000,
+        );
+      }
       break;
     case 'quake':
       toast(
@@ -1104,6 +1163,8 @@ function tick(dt: number) {
   }
   if (S.map !== mapObj) {
     mapObj = S.map;
+    for (const f of finds) f.el.remove();
+    finds = [];
     V.setStage(S);
     fade = 0;
     hudCache = {};

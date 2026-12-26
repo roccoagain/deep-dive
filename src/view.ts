@@ -322,7 +322,8 @@ export class View {
     this.props = sc.props;
     this.plights = sc.lights;
     this.p.length = this.ch.length = this.gfx.length = this.fl.length = this.arcs.length = this.cry.length = 0;
-    this.ping = null;
+    // the lay of the land, once, on arrival
+    this.ping = { x: S.p.x, z: S.p.z, t: -0.5 };
     r.cam.x = S.p.x;
     r.cam.z = S.p.z;
     r.gasClean = false;
@@ -1975,6 +1976,8 @@ export class View {
       if (e.dead) continue;
       if (e.type === 'gazer') this.arms(e); // they reach well past the eye
       if (Math.abs(e.x - r.cam.x) > r.aw / PPU / 2 + 5 || Math.abs(e.z - r.cam.z) > r.ah / PPU / 1.6 + 8) continue;
+      if (e.mark > 0 && !e.owner)
+        r.field(e.x, e.z, e.r * 1.5 + 0.5, C.red, 0.6 * Math.min(1, e.mark), 1, 0.5);
       if (e.hidden) {
         if (e.type === 'lurker')
           this.B('mound', 8).add(e.x, 0, e.z, 0, {

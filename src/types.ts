@@ -517,6 +517,8 @@ export interface Enemy extends Attacker {
   wd: Flag;
   wdT: number;
   preyT: number;
+  /** Seconds left of having heard the sonar: easy to see, easy to hurt, and in a hurry. */
+  mark: number;
   // drawing
   spawnT: number;
   flash: number;
@@ -709,6 +711,8 @@ export interface EventMap {
   scout: { who: Player };
   found: Pt & { kind: ThingKind };
   sonar: {};
+  /** The deep answers a ping: loud counts the ones before it that are still ringing. */
+  swarm: Pt & { loud: number };
   // divers
   hurt: Pt & { v: number; big: boolean };
   hurtdot: { v: number };

@@ -3821,6 +3821,11 @@ export const ITEM_MODELS: Record<ItemId, Model> = {
     P(sph(0.09, 6, 5), 'magenta', { at: [0, -0.18, 0.4], em: 1 }),
   ],
 };
+/** Sonar's own icon: rings going out from a point. */
+export const SONAR_ICON: Model = () => [
+  P(sph(0.11, 8, 6), 'white', { at: [-0.3, -0.3, 0], em: 1 }),
+  ...[0.3, 0.52, 0.74].map(r => P(tor(r, 0.055, 14, PI / 2), 'cyan', { at: [-0.3, -0.3, 0], em: 0.8 })),
+];
 // Ability icons, by class.
 export const SKILL_MODELS: Record<ClassId, Model[]> = {
   anchor: [

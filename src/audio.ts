@@ -230,6 +230,11 @@ const S: Sounds & { ui(): void } = {
   sonar: () => {
     tone(1180, 1140, 1.1, 0.16, 'sine', { echo: 1 });
   },
+  // something answers, lower and longer the more it has heard
+  swarm: e => {
+    tone(150 - e.loud * 14, 58, 0.9 + e.loud * 0.2, 0.16 + e.loud * 0.04, 'sawtooth', { echo: 1, a: 0.3 });
+    hiss(500, 120, 0.8, 0.14 + e.loud * 0.04, 0.8, 'lowpass');
+  },
   found: () => gate('found', 0.05) && tone(1700, 1700, 0.12, 0.04, 'sine', { echo: 1 }),
   beacon: () => {
     tone(110, 220, 1.6, 0.28, 'sawtooth', { echo: 1 });

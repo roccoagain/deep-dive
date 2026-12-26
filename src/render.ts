@@ -570,7 +570,22 @@ void main() {
     col = mix(col, texelFetch(tRamp, ivec2(5, ramp), 0).rgb, a.a);
   if (bare) col = uFog * .3;
   if (id < 2 && uIcon < .5 && !bare) {
-    // areas that color the floor, its rock and its lines
+    // sonar: a front that draws the lie of the land behind it, which then fades
+    if (uRing.w > 0.) {
+      float r = length(P.xz - uRing.xy), t = uRing.z - r / 34.;
+      if (t > 0. && r < 54.) {
+        float k = max(0., 1. - t / 3.);
+        float o = 1. / uPPU, l = level(P.xz, P.y);
+        vec4 bu = texelFetch(tB, min(c + ivec2(0, 1), mx), 0), br = texelFetch(tB, min(c + ivec2(1, 0), mx), 0);
+        vec3 Pu = uCam + uR * v.x + uU * (v.y + o) + uF * bu.w, Pr = uCam + uR * (v.x + o) + uU * v.y + uF * br.w;
+        bool line = id < 1 && (level(Pu.xz, Pu.y) != l || level(Pr.xz, Pr.y) != l);
+        col = mix(col, uSonar * (grey(col) * 1.5 + .06), .7 * k);
+        if (line) col = mix(col, uSonar, .85 * k * k);
+        if (t < .012) col = mix(col, uSonar, .95);
+        else if (t < .07) col += uSonar * .22;
+      }
+    }
+    // over that, areas that color the floor, its rock and its lines
     for (int i = 0; i < ${MAXF}; i++) {
       if (i >= uNF) break;
       vec2 q = P.xz - uFA[i].xy;
@@ -589,21 +604,6 @@ void main() {
       col = mix(col, k * (grey(col) * 1.5 + .09), w * (along < uFA[i].w ? 1. : .5));
       if (along < uFA[i].w) col += k * .13 * w;
       if (e < 1.5 / uPPU) col = mix(col, k, w);
-    }
-    // sonar: a front that draws the lie of the land behind it, which then fades
-    if (uRing.w > 0.) {
-      float r = length(P.xz - uRing.xy), t = uRing.z - r / 34.;
-      if (t > 0. && r < 54.) {
-        float k = max(0., 1. - t / 3.);
-        float o = 1. / uPPU, l = level(P.xz, P.y);
-        vec4 bu = texelFetch(tB, min(c + ivec2(0, 1), mx), 0), br = texelFetch(tB, min(c + ivec2(1, 0), mx), 0);
-        vec3 Pu = uCam + uR * v.x + uU * (v.y + o) + uF * bu.w, Pr = uCam + uR * (v.x + o) + uU * v.y + uF * br.w;
-        bool line = id < 1 && (level(Pu.xz, Pu.y) != l || level(Pr.xz, Pr.y) != l);
-        col = mix(col, uSonar * (grey(col) * 1.5 + .06), .7 * k);
-        if (line) col = mix(col, uSonar, .85 * k * k);
-        if (t < .012) col = mix(col, uSonar, .95);
-        else if (t < .07) col += uSonar * .22;
-      }
     }
   }
   if (uIcon > .5) {

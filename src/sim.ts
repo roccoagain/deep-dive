@@ -76,6 +76,11 @@ export const BLEED = 28,
   REVIVE = 2.6;
 export const CHARGE_TIME = 70,
   ZONE_R = 13;
+/** Sonar: seconds between pings, how far off enemies hear one, how long they stay marked, and how much more a marked one is hurt. */
+export const SONAR_CD = 9,
+  EARSHOT = 36,
+  MARK_T = 7,
+  MARK_HURT = 1.2;
 
 export const TRIO = [
   [0, -1.55],
@@ -181,6 +186,10 @@ export class Sim {
   dark!: number;
   sonar!: (Pt & { r: number }) | null;
   sonarCd!: number;
+  /** Pings still ringing in the deep. Each one makes the next swarm bigger. */
+  loud!: number;
+  /** What is coming to the last ping. */
+  swarm!: Director | null;
   reveal!: Uint8Array;
   revealT!: number;
   dirs!: Director[];
@@ -404,6 +413,8 @@ export class Sim {
     this.dark = 0;
     this.sonar = null;
     this.sonarCd = 0;
+    this.loud = 0;
+    this.swarm = null;
     this.reveal = new Uint8Array(N * N);
     this.revealT = 0;
     const p = this.me;
@@ -901,6 +912,7 @@ export class Sim {
       dist = Math.hypot(at.x - from.x, at.z - from.z);
     if (dist < 5.5 && this.n('knife')) d *= 1 + 0.18 * this.n('knife');
     if (e.boss && this.n('tooth')) d *= 1 + 0.2 * this.n('tooth');
+    if (e.mark > 0) d *= MARK_HURT;
     if (e.toxin) d *= 1 + Math.min(e.toxin, 20) * 0.02;
     if (e.shielded > 0) d *= 0.5;
     if (
@@ -1313,6 +1325,7 @@ export class Sim {
         wd: 0,
         wdT: 0,
         preyT: 0,
+        mark: 0,
         i: 0,
         tr: 0,
         bitT: 0,
@@ -1729,9 +1742,16 @@ export class Sim {
   }
   ping() {
     if (this.sonarCd > 0) return;
-    this.sonarCd = 9;
+    this.sonarCd = SONAR_CD;
     this.sonar = { x: this.p.x, z: this.p.z, r: 0 };
     this.emit('sonar');
+    if (this.arena && this.beacon.state === 'done') return;
+    // Everything out there heard that too.
+    const cr = (22 + 16 * this.C) * (1 + 0.5 * this.loud) * this.mod('spawn') * ((this.players + 1) / 2);
+    this.swarm = { m: 0, cr: Math.min(cr, 500), t: 1.2, lo: 0.4, hi: 1, w: null };
+    if (this.loud >= 2) this.eliteT = 0;
+    this.emit('swarm', { x: this.p.x, z: this.p.z, loud: this.loud });
+    this.loud = Math.min(4, this.loud + 1);
   }
 
   // ---------- main step ----------
@@ -1773,6 +1793,11 @@ export class Sim {
       const k = this.beacon.state === 'done' ? 0.55 : 1;
       for (const d of this.dirs) this.runDir(d, dt, k);
     }
+    if (this.swarm) {
+      this.runDir(this.swarm, dt);
+      if (this.swarm.cr < ENEMIES.skitter.cost || this.sonarCd <= 0) this.swarm = null;
+    }
+    this.loud = Math.max(0, this.loud - dt / 30);
     this.eliteT -= dt;
     if (!this.arena) this.stepArea(dt);
     this.world(dt);
@@ -1807,6 +1832,12 @@ export class Sim {
           t.seen = true;
           this.emit('found', { x: t.x, z: t.z, kind: t.kind });
         }
+      for (const e of this.enemies) {
+        const d = Math.hypot(e.x - s.x, e.z - s.z);
+        if (e.dead || e.mark > 0 || d > EARSHOT || d > s.r || d < s.r - 34 * dt * 2) continue;
+        e.mark = MARK_T;
+        e.awake = true;
+      }
       if (s.r > 54) this.sonar = null;
     }
     this.revealT -= dt;
@@ -2099,6 +2130,7 @@ export class Sim {
         if (e.dead) continue;
       }
       if (e.shielded > 0) e.shielded -= dt;
+      if (e.mark > 0) e.mark -= dt;
       e.x += e.kx * dt;
       e.z += e.kz * dt;
       const kd = Math.exp(-7 * dt);
@@ -2127,7 +2159,7 @@ export class Sim {
         e.los = M.los(e.x, e.z, p.x, p.z);
       }
       const slow = (e.chill > 0 ? 0.6 : 1) * (g > 0.06 ? 1 - Math.min(0.5, 0.22 + e.toxin * 0.016) : 1);
-      e.mul = slow * sw * (e.root > 0 ? 0 : 1);
+      e.mul = slow * sw * (e.root > 0 ? 0 : 1) * (e.mark > 0 && !e.boss ? 1.3 : 1);
       e.hold = slow;
       const ox = e.x,
         oz = e.z;

@@ -1186,6 +1186,17 @@
       .sk.off .ic {
         filter: brightness(0.8) saturate(0.6);
       }
+      .sk.loud .bx {
+        border-color: var(--red);
+      }
+      .sk.hint .bx {
+        animation: hint 0.6s infinite alternate;
+      }
+      @keyframes hint {
+        to {
+          border-color: var(--sea);
+        }
+      }
       .sk.up .bx {
         border-color: var(--accent);
       }
@@ -1366,17 +1377,22 @@
         color: #cad0db;
         margin-top: 6px;
       }
-      #arrow {
+      #arrow,
+      .find {
         position: absolute;
         width: 30px;
         height: 30px;
         margin: -15px;
       }
-      #arrow i {
+      #arrow i,
+      .find i {
         position: absolute;
         inset: 0;
         background: var(--sea);
         clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+      }
+      .find i {
+        inset: 5px;
       }
       #vig {
         position: fixed;
