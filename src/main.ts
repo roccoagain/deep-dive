@@ -446,6 +446,8 @@ function buildSkills() {
     `<div class="sk" id="${id}"><div class="bx">${icon(k, 48)}<u></u><b></b><span class="n"></span></div>${key}</div>`;
   $('br').innerHTML = `<div id="heard" hidden></div>` + slot('sonar', 'sonar', 'R: Sonar') + [1, 2, 3].map(i => slot('sk' + i, c + i, SKILL_KEY[i])).join('');
 }
+/** What an item does, and in red what a cursed one costs. */
+const about = (i: ItemId) => ITEMS[i].d + (ITEMS[i].bad ? ` <span style="color:${INK.red}">${ITEMS[i].bad}</span>` : '');
 function drawItems() {
   $('items').innerHTML = S.p.itemOrder
     .map(i => `<span class="t${ITEMS[i].t}">${icon(i, 32)}${S.n(i) > 1 ? `<em>${S.p.items[i]}</em>` : ''}</span>`)
@@ -455,7 +457,7 @@ const invHtml = () =>
   S.p.itemOrder
     .map(
       i =>
-        `<div>${icon(i, 40)}<span><span class="t${ITEMS[i].t}">${ITEMS[i].n}${S.n(i) > 1 ? ' ×' + S.p.items[i] : ''}</span><p>${ITEMS[i].d}</p></span></div>`,
+        `<div>${icon(i, 40)}<span><span class="t${ITEMS[i].t}">${ITEMS[i].n}${S.n(i) > 1 ? ' ×' + S.p.items[i] : ''}</span><p>${about(i)}</p></span></div>`,
     )
     .join('') || '<p>No items yet. Open a chest.</p>';
 function toast(html: string, ms = 3600) {
@@ -494,6 +496,8 @@ function promptFor(t: Thing) {
       return `${K}${L} ${c}<p>Under even odds of an item. The price climbs each try.</p>`;
     case 'altar':
       return `${K}${L}<p>Calls an elite pack. They carry extra salvage.</p>`;
+    case 'idol':
+      return `${K}Take <span class="t4">${ITEMS[t.item!].n}</span><p>${about(t.item!)}</p><p>Free, but you can never put it down.</p>`;
     case 'vent':
       return `${K}${L} ${c}<p>Restores half your health</p>`;
     case 'swap': {
@@ -579,7 +583,7 @@ function hud(dt: number) {
       f = i && p.ch[i] < p.maxCh[i] && !(i === 1 && p.weapon) ? Math.min(360, Math.ceil((p.cd[i] / cd) * 120) * 3) : 0;
     put(
       's' + i,
-      `${+ready}|${+!!act}|${f}|${ready ? '' : p.cd[i] < 1 ? p.cd[i].toFixed(1) : Math.ceil(p.cd[i])}|${p.maxCh[i] > 1 ? p.ch[i] : ''}`,
+      `${+ready}|${+!!act}|${f}|${ready ? '' : !p.maxCh[i] ? '×' : p.cd[i] < 1 ? p.cd[i].toFixed(1) : Math.ceil(p.cd[i])}|${p.maxCh[i] > 1 ? p.ch[i] : ''}`,
       v => {
         const [r, c, h, t, n] = v.split('|'),
           e = $('sk' + i);
@@ -787,6 +791,7 @@ const DOT: Record<Thing['kind'], string> = {
   trio: INK.cyan,
   clam: INK.cyan,
   altar: INK.cyan,
+  idol: TIERS[4].color,
   swap: INK.cyan,
   vent: INK.soft,
   barrel: '#7d858e',
@@ -849,7 +854,7 @@ function onEvent(e: GameEvent) {
       const i = ITEMS[e.id];
       drawItems();
       toast(
-        `${icon(e.id, 48)}<span><span class="t${i.t}" style="font-size:26px">${i.n}</span><p>${i.d}</p></span>`,
+        `${icon(e.id, 48)}<span><span class="t${i.t}" style="font-size:26px">${i.n}</span><p>${about(e.id)}</p></span>`,
         4600,
       );
       break;
@@ -1000,7 +1005,7 @@ function drawPause() {
   $('pinv').innerHTML =
     L.map(
       i =>
-        `<div class="it">${icon(i, 40)}<span><span class="t${ITEMS[i].t}">${ITEMS[i].n}${S.n(i) > 1 ? ' ×' + p.items[i] : ''}</span><p>${ITEMS[i].d}</p></span></div>`,
+        `<div class="it">${icon(i, 40)}<span><span class="t${ITEMS[i].t}">${ITEMS[i].n}${S.n(i) > 1 ? ' ×' + p.items[i] : ''}</span><p>${about(i)}</p></span></div>`,
     ).join('') || '<p>Nothing yet. Open a chest.</p>';
   $('pcrew').innerHTML = S.mates ? crewHtml() : '';
   $('pinv').scrollTop = 0;

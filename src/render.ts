@@ -88,10 +88,10 @@ export const ROLE = {
   near: 10,
   /** One for each tier of item. */
   tier: 11,
-  shot: 15,
-  gold: 16,
-  boss: 17,
-  heal: 18,
+  shot: 16,
+  gold: 17,
+  boss: 18,
+  heal: 19,
 } as const;
 export const INK = {
   white: '#ffffff',
@@ -102,7 +102,7 @@ export const INK = {
   green: '#62e07a',
   dark: '#07080b',
 };
-const ROLES = 19;
+const ROLES = 20;
 
 // ---------- shared shader pieces ----------
 const v3 = (x = 0, y = 0, z = 0): Uniform<Vec3> => ({ value: [x, y, z] }),

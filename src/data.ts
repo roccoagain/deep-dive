@@ -518,8 +518,9 @@ export const TIERS = [
   { name: 'Relic', color: '#62e07a' },
   { name: 'Leviathan', color: '#b884ff' },
   { name: 'Trophy', color: '#ffc83a' },
+  { name: 'Cursed', color: '#ff9ec2' },
 ];
-// tier 0..3. Text in () is what each extra copy adds.
+// tier 0..4. Text in () is what each extra copy adds.
 export const ITEMS: Record<ItemId, ItemDef> = {
   bearings: { t: 0, n: 'Brass Bearings', d: 'Attack 13% faster (+13%).' },
   flippers: { t: 0, n: 'Long Flippers', d: 'Move 12% faster (+12%).' },
@@ -537,6 +538,17 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   bell: { t: 0, n: 'Opening Bell', d: 'Deal 60% (+60%) more damage to enemies above 90% health.' },
   knife: { t: 0, n: 'Gutting Knife', d: 'Deal 18% (+18%) more damage to enemies close to you.' },
   scales: { t: 0, n: 'Slick Scales', d: '10% chance to shrug off a hit entirely. Stacks with falling returns.' },
+  compass: { t: 0, n: 'Shark Compass', d: 'Deal 14% (+14%) more damage to bosses and elites.' },
+  shoal: { t: 0, n: 'Shoal Charm', d: 'Deal 5% (+5%) more damage for each other enemy close to your target, up to 5.' },
+  whistle: { t: 0, n: 'Bosun’s Whistle', d: 'Using sonar makes you attack and move 20% (+20%) faster for 8 s.' },
+  limpet: { t: 1, n: 'Limpet Drill', d: 'Each hit makes that enemy take 2% more damage from you, up to 30% (+30%).' },
+  icepick: { t: 1, n: 'Ice Pick', d: 'Deal 30% (+30%) more damage to anything frozen, stunned, rooted or slowed by frost.' },
+  cell: { t: 1, n: 'Storm Cell', d: 'Gain 5% crit. Crits arc lightning through 2 (+1) enemies for 60% of the hit.' },
+  spores: {
+    t: 1,
+    n: 'Rust Spores',
+    d: '6% chance on hit to corrode. When a corroded enemy dies, everything within 5 m (+1.5 m) corrodes too.',
+  },
   eel: { t: 1, n: 'Bottled Eel', d: '22% chance on hit to arc lightning through 3 (+2) enemies for 70% of the hit.' },
   harpoon: {
     t: 1,
@@ -576,6 +588,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     n: 'Leviathan Tooth',
     d: 'Execute non-boss enemies below 13% health, with falling returns. Deal 20% (+20%) more to bosses.',
   },
+  wake: { t: 2, n: 'Leviathan’s Wake', d: 'Every 8 kills in quick succession send out a wave for 600% (+400%) within 8 m.' },
+  spear: { t: 2, n: 'Narwhal Spear', d: 'Every 6 s, strike the toughest enemy within 14 m for 500% (+500%) damage.' },
+  mirror: { t: 2, n: 'Mirror Scale', d: 'Gain 10% crit. Crits deal triple damage instead of double. Each extra copy adds one more time.' },
   plate: { t: 3, n: 'Ironclaw Plate', d: 'Using your ultimate grants a shield of 25% (+20%) maximum health.' },
   lure: {
     t: 3,
@@ -590,6 +605,34 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   clapper: { t: 3, n: 'Cracked Clapper', d: 'Every 12th hit tolls: 300% (+300%) to everything within 5 m, stunning it.' },
   club: { t: 3, n: 'Headsman’s Club', d: 'Every 5 s your next hit deals 500% (+500%) more.' },
   crown: { t: 3, n: 'Crown of the Bathyarch', d: 'Deal 40% (+40%) more damage. The pressure rises 10% faster.' },
+  // Only idols hold these, one of each at most.
+  glass: { t: 4, n: 'Glass Lung', d: 'Deal double damage.', bad: 'Your maximum health is halved.' },
+  siren: {
+    t: 4,
+    n: 'Siren’s Bell',
+    d: 'Your sonar deals 600% damage to every enemy that hears it.',
+    bad: 'The swarm it calls is twice as big.',
+  },
+  ballast: {
+    t: 4,
+    n: 'Dead Man’s Ballast',
+    d: 'While you stand still, take 60% less damage and deal 40% more.',
+    bad: 'You lose your Space ability.',
+  },
+  watch: { t: 4, n: 'Stopped Watch', d: 'Abilities recharge twice as fast.', bad: 'The pressure rises 50% faster.' },
+  ledger: {
+    t: 4,
+    n: 'Drowned Ledger',
+    d: 'Enemies drop 80% more salvage.',
+    bad: 'Every hit you take costs you 15% of the salvage you carry.',
+  },
+  heart: { t: 4, n: 'Borrowed Heart', d: 'Every kill restores 3% of your health.', bad: 'Nothing else heals you.' },
+  tide: {
+    t: 4,
+    n: 'Blood Tide',
+    d: 'Deal 4% more damage for each enemy within 10 m, up to 80%.',
+    bad: 'Hordes are half again as big.',
+  },
 };
 export const ITEM_IDS = keysOf(ITEMS);
 export const byTier = (t: number) => ITEM_IDS.filter(i => ITEMS[i].t === t);
@@ -640,6 +683,7 @@ export const CHEST_LINES: Record<ThingKind, string> = {
   trio: 'Salvage pod',
   clam: 'Gambling clam',
   altar: 'Chum altar',
+  idol: 'Drowned idol',
   barrel: 'Sunken barrel',
   swap: 'Barter crab',
   vent: 'Warm vent',

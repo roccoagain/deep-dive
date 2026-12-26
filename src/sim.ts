@@ -295,6 +295,11 @@ export class Sim {
       coil: 0,
       tolls: 0,
       clubT: 0,
+      whistleT: 0,
+      spearT: 0,
+      wakeN: 0,
+      wakeT: 0,
+      still: 0,
       lureT: 0,
       lureA: 0,
       moving: 0,
@@ -660,6 +665,9 @@ export class Sim {
       } else if (k === 'swap') add(k, { item: R.pick(byTier(R() < 0.3 ? 1 : 0)) });
       else add(k);
     }
+    // One cursed relic a stage, and never one you already carry.
+    const cursed = byTier(4).filter(i => !this.me.items[i]);
+    if (!this.arena && cursed.length) add('idol', { item: R.pick(cursed) });
     if (this.mod('legend', 0)) add('legend', { cost: price(200) });
     if (this.arena) add('legend', { cost: price(200) });
   }
@@ -673,21 +681,23 @@ export class Sim {
       S = p.s;
     const grow = 1 + 0.3 * l;
     const old = p.maxHp;
-    p.maxHp = Math.round((c.hp + 28 * n('bulkhead')) * grow);
+    p.maxHp = Math.round((c.hp + 28 * n('bulkhead')) * grow * (n('glass') ? 0.5 : 1));
     if (p.maxHp > old && !p.dead) p.hp += p.maxHp - old;
     p.hp = Math.min(p.hp, p.maxHp);
     const ad = p.buffs.adrenal.n * 0.09,
-      va = p.buffs.valve.n * 0.1;
-    S.dmg = c.dmg * (1 + 0.2 * l) * (1 + 0.4 * n('crown')) * (p.brain ? MATE_DMG : 1);
-    S.as = 1 + 0.13 * n('bearings') + ad + va;
-    S.spd = c.spd * (1 + 0.12 * n('flippers') + ad) * this.modSafe('swift');
-    S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0);
+      va = p.buffs.valve.n * 0.1,
+      wh = p.whistleT > 0 ? 0.2 * n('whistle') : 0;
+    S.dmg = c.dmg * (1 + 0.2 * l) * (1 + 0.4 * n('crown')) * (n('glass') ? 2 : 1) * (p.brain ? MATE_DMG : 1);
+    S.as = 1 + 0.13 * n('bearings') + ad + va + wh;
+    S.spd = c.spd * (1 + 0.12 * n('flippers') + ad + wh) * this.modSafe('swift');
+    S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0) + (n('cell') ? 0.05 : 0) + (n('mirror') ? 0.1 : 0);
     S.armor = c.armor + 14 * n('sponge');
     S.flat = 4 * n('barnacle') * (1 + 0.14 * l);
     S.regen = 1 + 0.2 * l;
     S.block = hyper(0.115, n('scales'));
-    S.cdr = Math.pow(0.89, n('chamber'));
+    S.cdr = Math.pow(0.89, n('chamber')) * (n('watch') ? 0.5 : 1);
     p.maxCh[1] = 1 + n('spare');
+    p.maxCh[2] = n('ballast') ? 0 : p.cls === 'riveter' ? 2 : 1;
   }
   modSafe(k: ModStat) {
     return this.mods ? this.mod(k) : 1;
@@ -741,20 +751,20 @@ export class Sim {
       p.xp -= this.xpNeed(p.level);
       p.level++;
       this.calc();
-      if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.2);
+      if (!p.dead && !this.n('heart')) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.2);
       this.emit('level', { x: p.x, z: p.z });
     }
   }
   give(id: ItemId, solo?: boolean) {
     const p = this.p;
-    if (p === this.me && !solo)
+    if (p === this.me && !solo && ITEMS[id].t < 4)
       for (const b of this.team)
         if (b !== p)
           this.as(b, () =>
             this.give(
               this.R.pick(
                 byTier(ITEMS[id].t)
-                  .filter(i => i !== 'doubloon' && i !== 'crown')
+                  .filter(i => i !== 'doubloon' && i !== 'crown' && i !== 'whistle')
                   .concat(ITEMS[id].t === 3 ? ['plate'] : []),
               ),
             ),
@@ -779,9 +789,10 @@ export class Sim {
       p.itemOrder = p.itemOrder.filter(i => i !== id);
     }
   }
-  heal(v: number, quiet?: boolean) {
+  /** With a Borrowed Heart only what a kill gives (`fed`) counts. */
+  heal(v: number, quiet?: boolean, fed?: boolean) {
     const p = this.p;
-    if (p.dead || v <= 0) return;
+    if (p.dead || v <= 0 || (!fed && this.n('heart'))) return;
     const a = Math.min(v, p.maxHp - p.hp);
     p.hp += a;
     if (a >= 1 && !quiet) this.emit('heal', { x: p.x, z: p.z, v: a });
@@ -800,6 +811,8 @@ export class Sim {
     let d = (raw * this.diff.hurt * 100) / (100 + S.armor);
     if (!o.dot) d = Math.max(1, d - S.flat);
     if (p.cls === 'anchor' && p.pool) d *= 0.7;
+    if (this.braced(p)) d *= 0.4;
+    if (!o.dot && this.n('ledger')) p.gold -= Math.floor(p.gold * 0.15);
     d *= 1 - huddled(p);
     const full = p.hp > p.maxHp * 0.9;
     if (p.shield > 0) {
@@ -872,6 +885,10 @@ export class Sim {
     }
     return true;
   }
+  /** Standing still under a Dead Man's Ballast. */
+  braced(p: Player) {
+    return !!p.items.ballast && p.still > 0.35;
+  }
   // Knocked-down divers: anyone alive standing close brings them back.
   stepDown(dt: number) {
     for (const p of this.team) {
@@ -925,6 +942,16 @@ export class Sim {
     const from = o.from || p,
       dist = Math.hypot(at.x - from.x, at.z - from.z);
     if (dist < 5.5 && this.n('knife')) d *= 1 + 0.18 * this.n('knife');
+    let k: number;
+    if ((k = this.n('compass')) && (e.boss || e.elite)) d *= 1 + 0.14 * k;
+    if ((k = this.n('icepick')) && (e.frozen > 0 || e.stun > 0 || e.root > 0 || e.chill > 0)) d *= 1 + 0.3 * k;
+    if ((k = this.n('shoal')) && !o.dot) d *= 1 + 0.05 * k * this.crowd(e, 4, 5, e);
+    if (this.n('tide') && !o.dot) d *= 1 + 0.04 * this.crowd(p, 10, 20);
+    if (this.braced(p)) d *= 1.4;
+    if ((k = this.n('limpet')) && proc > 0) {
+      d *= 1 + 0.02 * Math.min(15 * k, e.limpet || 0);
+      e.limpet = (e.limpet || 0) + 1;
+    }
     if (!o.dot && proc > 0 && p.clubT <= 0 && this.n('club')) {
       p.clubT = 5;
       d += S.dmg * 5 * this.n('club');
@@ -947,7 +974,7 @@ export class Sim {
     let crit = false;
     if (!o.nocrit && S.crit > 0 && this.roll(S.crit)) {
       crit = true;
-      d *= 2;
+      d *= this.n('mirror') ? 2 + this.n('mirror') : 2;
       const v = this.n('valve');
       if (v) {
         const b = p.buffs.valve;
@@ -992,6 +1019,8 @@ export class Sim {
       if (!e.boss) e.stun = Math.max(e.stun, o.stun);
     }
     if (proc > 0) this.onHit(e, at, d, proc, o.chain || {});
+    if (crit && proc > 0 && (k = this.n('cell')) && !o.chain?.cell)
+      this.arc(at, d * 0.6, 1 + k, 7, { ...o.chain, cell: 1 });
     const tooth = this.n('tooth');
     if (!e.boss && tooth && e.hp > 0 && e.hp < e.maxHp * hyper(0.15, tooth)) {
       e.hp = 0;
@@ -1000,6 +1029,17 @@ export class Sim {
     if (e.hp <= 0 && !e.dead) this.kill(e);
     return d;
   }
+  /** How many enemies are within r of a spot, counting up to max. */
+  crowd(q: Pt, r: number, max: number, not?: Enemy) {
+    let c = 0;
+    for (const f of this.enemies)
+      if (f !== not && !f.dead && !f.hidden && !f.owner && Math.hypot(f.x - q.x, f.z - q.z) < r && ++c >= max) break;
+    return c;
+  }
+  corrode(e: Enemy, at: Pt) {
+    e.dots.push({ dps: this.p.s.dmg * 0.8, t: 3, own: this.p });
+    this.emit('rust', { x: at.x, z: at.z });
+  }
   onHit(e: Enemy, at: Enemy, d: number, proc: number, chain: Chain) {
     const p = this.p,
       S = p.s,
@@ -1007,10 +1047,8 @@ export class Sim {
       use = (k: ItemId): Chain => ({ ...chain, [k]: 1 });
     let k: number;
     if (n('leech')) this.heal(1.5 * n('leech') * proc, true);
-    if ((k = n('rust')) && this.roll(0.12 * k * proc)) {
-      e.dots.push({ dps: S.dmg * 0.8, t: 3, own: p });
-      this.emit('rust', { x: at.x, z: at.z });
-    }
+    if ((k = n('rust')) && this.roll(0.12 * k * proc)) this.corrode(e, at);
+    if (n('spores') && this.roll(0.06 * proc)) this.corrode(e, at);
     if ((k = n('roe')) && !chain.roe && this.roll(hyper(0.075, k) * proc)) {
       if (e.boss) e.chill = 2;
       else e.frozen = Math.max(e.frozen, 1.4);
@@ -1124,7 +1162,7 @@ export class Sim {
       n = (i: ItemId) => this.n(i),
       rew = e.value * e.reward;
     const gold =
-      ((2 * this.C * rew * (1 + 0.12 * n('doubloon')) * this.mod('gold') * 0.46) / this.players) *
+      ((2 * this.C * rew * (1 + 0.12 * n('doubloon') + 0.8 * n('ledger')) * this.mod('gold') * 0.46) / this.players) *
       (1 + 0.25 * this.mates);
     if ((e.elite || e.boss) && !(e.bounty > 1) && this.team.some(q => q.cls === 'mako'))
       this.spoils.push({ x: e.x, z: e.z, r: e.r, paid: gold, t: this.time + 2 });
@@ -1147,6 +1185,24 @@ export class Sim {
       b.n = Math.min(2 + 2 * k, b.n + 1);
       b.t = 4;
       this.calc();
+    }
+    if (n('heart')) this.heal(p.maxHp * 0.03, true, true);
+    if ((k = n('spores')) && e.dots.length) {
+      const r = 3.5 + 1.5 * k;
+      for (const f of this.enemies)
+        if (!f.dead && !f.hidden && !f.owner && f.spawnT <= 0 && !f.dots.length && Math.hypot(f.x - e.x, f.z - e.z) < r)
+          this.corrode(f, f);
+    }
+    if ((k = n('wake'))) {
+      p.wakeT = 3;
+      if (++p.wakeN >= 8) {
+        p.wakeN = 0;
+        const v = 2 + 4 * k;
+        this.after(0.1, () => {
+          this.emit('conch', { x: p.x, z: p.z, r: 8 });
+          this.blast(p.x, p.z, 8, p.s.dmg * v, { proc: 0, quiet: 1 });
+        });
+      }
     }
     if ((k = n('chum')))
       for (let i = 0; i < 1 + k; i++)
@@ -1518,7 +1574,7 @@ export class Sim {
     }
     const n = Math.min(
       this.most,
-      Math.round(((10 + 6 * C) * this.diff.horde * this.mod('spawn') * (this.players + 1)) / 2),
+      Math.round(((10 + 6 * C) * this.diff.horde * this.mod('spawn') * (this.me.items.tide ? 1.5 : 1) * (this.players + 1)) / 2),
     );
     this.horde = {
       t: 2.5,
@@ -1745,7 +1801,7 @@ export class Sim {
       this.seenBiomes = [];
     }
     this.stage++;
-    for (const p of this.team) if (!p.dead) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
+    for (const p of this.team) if (!p.dead && !p.items.heart) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
     this.loadStage(g.biome!, g.mods!);
   }
 
@@ -1894,6 +1950,11 @@ export class Sim {
         if (t.uses >= 3) t.used = true;
         break;
       }
+      case 'idol':
+        opened();
+        this.addItem(t.item!);
+        this.emit('curse', { x: t.x, z: t.z, id: t.item! });
+        break;
       case 'vent':
         if (this.pay(t)) {
           this.heal(p.maxHp * 0.5);
@@ -1921,10 +1982,14 @@ export class Sim {
     this.sonarCd = SONAR_CD;
     this.sonar = { x: this.p.x, z: this.p.z, r: 0 };
     this.emit('sonar');
+    if (this.n('whistle')) {
+      this.p.whistleT = 8;
+      this.calc();
+    }
     if (this.arena && this.beacon.state === 'done') return;
     // Everything out there heard that too.
-    const cr = (22 + 16 * this.C) * (1 + 0.5 * this.loud) * this.mod('spawn') * ((this.players + 1) / 2);
-    this.swarm = { m: 0, cr: Math.min(cr, 500), t: 1.2, lo: 0.4, hi: 1, w: null };
+    const cr = (22 + 16 * this.C) * (1 + 0.5 * this.loud) * this.mod('spawn') * ((this.players + 1) / 2) * (this.n('siren') ? 2 : 1);
+    this.swarm = { m: 0, cr: Math.min(cr, 500 * (this.n('siren') ? 2 : 1)), t: 1.2, lo: 0.4, hi: 1, w: null };
     if (this.loud >= 2) this.eliteT = 0;
     this.emit('swarm', { x: this.p.x, z: this.p.z, loud: this.loud });
     this.loud = Math.min(4, this.loud + 1);
@@ -1939,7 +2004,7 @@ export class Sim {
     }
     this.time += dt;
     this.stageTime += dt;
-    if (!(this.arena && this.beacon.state === 'done')) this.pressTime += dt * (1 + 0.1 * this.n('crown'));
+    if (!(this.arena && this.beacon.state === 'done')) this.pressTime += dt * (1 + 0.1 * this.n('crown') + 0.5 * this.n('watch'));
     if (!this.me.dead) this.player(dt, I);
     for (const b of this.team)
       if (b.brain && !b.dead && !this.over)
@@ -2014,6 +2079,7 @@ export class Sim {
         if (e.dead || e.mark > 0 || d > EARSHOT || d > s.r || d < s.r - 34 * dt * 2) continue;
         e.mark = MARK_T;
         e.awake = true;
+        if (this.n('siren') && !e.owner) this.hit(e, p.s.dmg * 6, { proc: 0 });
       }
       if (s.r > 54) this.sonar = null;
     }
@@ -2064,6 +2130,8 @@ export class Sim {
       }
     }
     if (p.clubT > 0) p.clubT -= dt;
+    if (p.wakeT > 0 && (p.wakeT -= dt) <= 0) p.wakeN = 0;
+    if (p.whistleT > 0 && (p.whistleT -= dt) <= 0) this.calc();
     if (p.shield > 0) p.shield = Math.max(0, p.shield - dt * p.maxHp * 0.03);
     if (!(p.noheal > 0)) {
       this.heal(S.regen * dt, true);
@@ -2149,6 +2217,7 @@ export class Sim {
     }
     const v = Math.min(40, Math.hypot(p.x - ox, p.z - oz) / dt);
     p.moving = v;
+    p.still = v < 0.6 ? p.still + dt : 0;
     p.walk += v * dt * 2.1;
     if (this.n('segment')) p.coil = Math.min(1, p.coil + (v * dt) / 38);
     p.rot += angDiff(p.aim, p.rot) * (1 - Math.exp(-p.c.heft[2] * dt));
@@ -2176,6 +2245,19 @@ export class Sim {
           if (i === 3) this.onSpec();
         } else I[key] = false;
       } else if (!kept) I[key] = false;
+    }
+    const sp = this.n('spear');
+    if (sp && (p.spearT -= dt) <= 0) {
+      let b: Enemy | null = null;
+      for (const e of this.enemies)
+        if (!e.dead && !e.hidden && !e.shut && !e.owner && e.spawnT <= 0 && Math.hypot(e.x - p.x, e.z - p.z) < 14 + e.r)
+          if (!b || e.hp > b.hp) b = e;
+      if (b) {
+        p.spearT = 6;
+        this.emit('beam', { a: [p.x, 1.4, p.z], b: [b.x, 1, b.z], col: 'gold' });
+        this.emit('slam', { x: b.x, z: b.z, r: 1.4 });
+        this.hit(b, S.dmg * 5 * sp, { proc: 0.4 });
+      }
     }
     const lu = this.n('lure');
     if (lu) {

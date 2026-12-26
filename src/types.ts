@@ -76,12 +76,29 @@ export type ItemId =
   | 'segment'
   | 'crown'
   | 'clapper'
-  | 'club';
+  | 'club'
+  | 'compass'
+  | 'shoal'
+  | 'whistle'
+  | 'limpet'
+  | 'icepick'
+  | 'cell'
+  | 'spores'
+  | 'wake'
+  | 'spear'
+  | 'mirror'
+  | 'glass'
+  | 'siren'
+  | 'ballast'
+  | 'watch'
+  | 'ledger'
+  | 'heart'
+  | 'tide';
 export type BiomeId = 'shelf' | 'kelp' | 'ruins' | 'wreck' | 'vents' | 'glass' | 'whale' | 'hadal';
 export type ModId = 'rich' | 'feeding' | 'quiet' | 'dark' | 'swift' | 'twin' | 'toll';
 export type SiteKind = 'vault' | 'market' | 'spring' | 'nest' | 'garden';
 export type ThingKind =
-  'chest' | 'big' | 'legend' | 'trio' | 'clam' | 'altar' | 'barrel' | 'swap' | 'vent' | 'beacon' | 'gate';
+  'chest' | 'big' | 'legend' | 'trio' | 'clam' | 'altar' | 'barrel' | 'swap' | 'vent' | 'idol' | 'beacon' | 'gate';
 export type ShotKind =
   | 'rivet'
   | 'breach'
@@ -169,6 +186,8 @@ export interface ItemDef {
   t: number;
   n: string;
   d: string;
+  /** What a cursed relic takes from you. */
+  bad?: string;
 }
 export interface BiomeDef {
   name: string;
@@ -408,6 +427,13 @@ export interface Player extends Pt {
   /** Hits counted towards the next toll, and seconds until the Headsman's Club is ready. */
   tolls: number;
   clubT: number;
+  /** Seconds left of the whistle, seconds until the spear, kills towards the next wave and how long they still count. */
+  whistleT: number;
+  spearT: number;
+  wakeN: number;
+  wakeT: number;
+  /** Seconds spent standing still. */
+  still: number;
   lureT: number;
   lureA: number;
   // shared by several divers
@@ -532,6 +558,8 @@ export interface Enemy extends Attacker {
   toxin: number;
   toxT: number;
   crystal: number;
+  /** Hits taken from someone with a Limpet Drill. */
+  limpet?: number;
   dots: { dps: number; t: number; own: Player }[];
   gv: number;
   gn: number;
@@ -814,6 +842,7 @@ export interface EventMap {
   win: Pt;
   lose: Pt;
   altar: Pt;
+  curse: Pt & { id: ItemId };
   // skills
   shot: Pt & { kind: ShotKind; a: number; hot?: Flag };
   overclock: Pt;

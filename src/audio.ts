@@ -264,6 +264,10 @@ const S: Sounds & { ui(): void } = {
   },
   charged: () => [262, 392, 523, 784].forEach((f, i) => tone(f, f, 0.9, 0.1, 'triangle', { at: i * 0.11, echo: 1 })),
   overpay: () => [523, 784].forEach((f, i) => tone(f, f, 0.3, 0.1, 'square', { at: i * 0.08, echo: 1 })),
+  curse: () => {
+    [147, 156, 220].forEach((f, i) => tone(f, f * 0.94, 1.8, 0.12, 'sawtooth', { at: i * 0.09, echo: 1 }));
+    boom(0.6);
+  },
   altar: () => tone(100, 55, 1.2, 0.3, 'sawtooth', { echo: 1 }),
   phase: () => {
     boom(1.3);

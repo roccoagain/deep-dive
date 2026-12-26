@@ -2,6 +2,11 @@
 
 Things to do, roughly in order. Move a finished one to Done.
 
+## Next
+- One slot for an active item, on its own key.
+- Unlocks: feats that add new items, or a second version of a diver's skill.
+- Stage events: a blackout, a current, a wandering miniboss guarding a chest.
+
 ## Done
 - Better sonar: a ping wakes, marks and enrages everything in earshot and calls a swarm, bigger if you ping again too soon.
 - Riveter is back as the plain soldier: a gun, a piercing shot and two rolls.
@@ -10,3 +15,5 @@ Things to do, roughly in order. Move a finished one to Done.
   the boss weakens, two new bosses (the Drowned Bell and the Headsman), and elite bosses with their own powers on harder dives.
 - Sharper enemies: new models for all of them, plus the Cannon Hermit and the Shroud Ray.
 - Enemy gas is hatched, with a line where it starts to hurt, and marbles with Plume's gas instead of hiding under it.
+- Cursed relics: an idol on every stage offers one of seven, each with a big upside and a price. Ten new items too, some for
+  bosses and some for hordes.

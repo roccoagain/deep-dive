@@ -1192,6 +1192,12 @@ export class View {
         case 'lose':
           this.burst(e.x, 0.8, e.z, 9, { v: 1.4, u: 3, life: 0.9, c: C.ice, s: 4, sh: 2, k: 0.5, g: -2 });
           break;
+        case 'curse':
+          this.shake(4);
+          this.flash(e.x, 1.4, e.z, 10, TC[4]!, 1.5, 0.7);
+          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, 4 + i * 3, TC[4]!, 0.4 + i * 0.18);
+          this.burst(e.x, 1.4, e.z, 26, { v: 3, u: 5, life: 1, cs: [TC[4]!, C.white], add: 1, s: 4 });
+          break;
         case 'altar':
           this.shake(5);
           this.flash(e.x, 1, e.z, 12, C.red, 1.4, 0.8);
@@ -2310,14 +2316,15 @@ export class View {
             r.light(t.x + TRIO[i][0], 1.4, t.z + TRIO[i][1] + 0.4, 4, C.gold, 1);
           }
         }
-      if (t.kind === 'swap' && !t.used)
-        this.B(`it_${t.item!}`, 24).add(t.x, 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: ROLE.tier + ITEMS[t.item!].t });
+      if ((t.kind === 'swap' || t.kind === 'idol') && !t.used)
+        this.B(`it_${t.item!}`, 24).add(t.x, t.kind === 'idol' ? 3.35 + Math.sin(this.t * 1.5) * 0.08 : 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: ROLE.tier + ITEMS[t.item!].t });
       if (!t.used) {
         if (t.kind === 'chest') r.light(t.x, 1, t.z + 0.6, 3, C.cyan, 0.55);
         if (t.kind === 'big') r.light(t.x, 1, t.z + 0.8, 4, C.cyan, 0.7);
         if (t.kind === 'legend') r.light(t.x, 1.4, t.z, 7, C.cyan, 1);
         if (t.kind === 'trio') r.light(t.x, 1.2, t.z + 0.6, 4, C.cyan, 0.6);
         if (t.kind === 'clam') r.light(t.x, 0.9, t.z, 3.4, C.cyan, 0.6);
+        if (t.kind === 'idol') r.light(t.x, 1.6, t.z + 0.8, 5, TC[4]!, 0.9);
         if (t.kind === 'altar') r.light(t.x, 1.2, t.z, 4.5, C.cyan, 0.8);
         if (t.kind === 'vent') {
           r.light(t.x, 1, t.z, 5, C.soft, 0.8);
