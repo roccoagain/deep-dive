@@ -19,6 +19,8 @@ export const clearKit = (p: Player) => {
 };
 /** Brood's crabs that are on her right now, and the share of damage they keep off. */
 export const aboard = (p: Player) => (p.crabs ? p.crabs.reduce((n, c) => n + +(c.at === 'home'), 0) : 0);
+/** The molted ones among them, each good for one blow. */
+export const guards = (p: Player) => (p.crabs ? p.crabs.reduce((n, c) => n + +(c.at === 'home' && !!c.big), 0) : 0);
 export const shelled = (p: Player) => 0.06 * aboard(p);
 export function stepKit(p: Player, dt: number) {
   for (const k of ['heave', 'over'] as const) if (p[k] > 0) p[k] -= dt;

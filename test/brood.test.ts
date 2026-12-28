@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { FULL } from '../src/brood';
-import { aboard } from '../src/kits';
+import { FULL, MOLT, crack } from '../src/brood';
+import { aboard, guards } from '../src/kits';
 import { Sim } from '../src/sim';
 import type { Enemy, Input } from '../src/types';
 
@@ -39,7 +39,7 @@ const lost = (e: Enemy) => e.maxHp - e.hp;
 test('crabs stay on her and never start a fight', () => {
   const { p, L, run } = pit([[1.6, 0]]);
   run(4);
-  expect(aboard(p)).toBe(5);
+  expect(aboard(p)).toBe(4);
   expect(lost(L[0]!)).toBe(0);
 });
 
@@ -58,7 +58,7 @@ test('a thrown crab latches on and feeds, and she is down that much armor', () =
   run(0.6);
   expect(aboard(p)).toBe(0);
   expect(p.crabs!.every(c => c.e === L[0])).toBe(true);
-  expect(armored).toBeCloseTo(hurt() * 0.7);
+  expect(armored).toBeCloseTo(hurt() * 0.76);
 });
 
 test('the longer it has fed the harder it rips free, up to full', () => {
@@ -89,10 +89,10 @@ test('on the way home they run over whoever stands between, once each', () => {
   S2.p.z += 4.8; // the way back now crosses the second one
   S2.I.alt = true;
   S2.run(0.8);
-  expect(lost(S2.L[1]!)).toBeCloseTo(5 * 0.8 * S2.p.s.dmg);
+  expect(lost(S2.L[1]!)).toBeCloseTo(4 * S2.p.s.dmg);
   I.alt = true;
   run(0.8);
-  expect(aboard(p)).toBe(5);
+  expect(aboard(p)).toBe(4);
   expect(lost(L[0]!)).toBeGreaterThan(0);
 });
 
@@ -100,7 +100,6 @@ test('scuttle goes farther with more crabs on her, and tramples', () => {
   const go = (crabs: number) => {
     const { S, p, L, I, run } = pit([[2.5, 0]]);
     p.crabs!.length = crabs;
-    p.hatchT = 99;
     const x = p.x;
     I.mx = 1;
     I.util = true;
@@ -109,7 +108,7 @@ test('scuttle goes farther with more crabs on her, and tramples', () => {
     run(1);
     return [p.x - x, lost(L[0]!)] as const;
   };
-  const [far, hit] = go(5),
+  const [far, hit] = go(4),
     [near, none] = go(0);
   expect(far).toBeGreaterThan(near + 2);
   expect(hit).toBeGreaterThan(0);
@@ -126,7 +125,7 @@ test('the king takes every crab, fights, and gives every one of them back', () =
   expect(lost(L[0]!)).toBeGreaterThan(p.s.dmg * 6);
   run(8);
   expect(p.king).toBe(null);
-  expect(p.crabs!.length).toBe(5);
+  expect(p.crabs!.length).toBe(4);
 });
 
 test('calling them home breaks the king up early', () => {
@@ -136,7 +135,7 @@ test('calling them home breaks the king up early', () => {
   I.alt = true;
   run(1);
   expect(p.king).toBe(null);
-  expect(aboard(p)).toBe(5);
+  expect(aboard(p)).toBe(4);
 });
 
 test('a new stage or a knockdown leaves no crab behind', () => {
@@ -145,5 +144,56 @@ test('a new stage or a knockdown leaves no crab behind', () => {
   run(2);
   S.loadStage('kelp', []);
   expect(p.king).toBe(null);
-  expect(aboard(p)).toBe(5);
+  expect(aboard(p)).toBe(4);
+});
+
+test('a molted crab on her takes one hit, then has to grow again', () => {
+  const { S, p, L, I, run } = pit([[5, 0]]);
+  p.crabs![0]!.big = 1;
+  p.crabs![0]!.fed = 40;
+  const hit = () => {
+    p.inv = 0;
+    p.hp = p.maxHp * 0.8;
+    S.hurt(40, null);
+    return p.maxHp * 0.8 - p.hp;
+  };
+  expect(guards(p)).toBe(1);
+  expect(hit()).toBe(0);
+  expect(p.crabs!.length).toBe(4);
+  expect(guards(p)).toBe(0);
+  expect(hit()).toBeGreaterThan(0);
+  I.fire = true;
+  run(1.2);
+  I.fire = false;
+  run(MOLT * 0.5 + 0.5);
+  expect(p.crabs!.every(c => c.e === L[0] && c.big)).toBe(true);
+  // out on an enemy, they guard nobody
+  expect(crack(S, p)).toBe(false);
+});
+
+test('small crabs are thrown before molted ones', () => {
+  const { p, I, run } = pit([]);
+  p.crabs![0]!.big = 1;
+  I.fire = true;
+  run(0.55);
+  expect(guards(p)).toBe(1);
+  expect(aboard(p)).toBeLessThan(4);
+});
+
+test('kills hatch nothing, and a stage boss hatches one', () => {
+  const { S, p, I } = pit([]);
+  for (let i = 0; i < 20; i++) {
+    const e = S.spawn('skitter', p.x + 5, p.z, { quiet: 1 })!;
+    e.spawnT = 0;
+    S.hit(e, 1e9);
+  }
+  expect(p.crabs!.length).toBe(4);
+  S.startBeacon();
+  for (let i = 0; i < 60 * 5; i++) {
+    p.hp = p.maxHp;
+    p.inv = 1;
+    S.step(dt, I);
+    for (const e of S.enemies) if (e.boss && !e.dead) S.hit(e, 1e9);
+  }
+  expect(p.crabs!.length).toBe(5);
 });

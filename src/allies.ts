@@ -443,7 +443,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
         if (((full && full * 2 >= out.length) || (hurt && out.length > 2)) && can(0.1)) I.alt = true;
       }
       if (hurt && td < 5 && can(0.04)) I.util = true;
-      if ((near > 3 || big) && crabs > 4 && can(0.02)) I.spec = true;
+      if ((near > 3 || big) && crabs > 3 && can(0.02)) I.spec = true;
       break;
     case 'flare':
       if (big && td < 9 && can(0.04)) I.alt = true;

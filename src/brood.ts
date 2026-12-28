@@ -3,32 +3,33 @@
 // No import from sim.js: it imports this file.
 import type { Crab, Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
-import { aboard } from './kits';
+import { aboard, guards } from './kits';
 
 export const BROOD_MAX = 8;
-/** She lays up to this many by herself. The rest hatch from kills. */
-const LAID = 5,
-  LAY_T = 4;
+/** How many she sets out with. Each stage boss that dies hatches one more. */
+const LAID = 4;
 /** Bites in one sitting that fill a crab: past this it rips no harder. */
 export const FULL = 8;
-/** Bites, over its whole life, until a crab molts. */
-const MOLT = 14;
+/** Bites, on however many enemies, until a crab molts. A cracked one starts over. */
+export const MOLT = 14;
+/** Seconds she cannot be hurt after a crab takes a blow for her. */
+const CRACK_INV = 0.3;
 const BITE_T = 0.5,
-  BITE = 0.55,
+  BITE = 0.66,
   /** How much harder a molted crab bites, rips and tramples. */
   GROWN = 1.5;
-const FLING = 0.9,
+const FLING = 1.1,
   FLING_V = 25,
   FLING_LONG = 10;
 /** Ripping free: this, and this much more for each bite. */
-const RIP = 0.6,
-  RIP_FED = 0.3,
+const RIP = 0.7,
+  RIP_FED = 0.36,
   /** What a crab does to those it runs over on the way back, and how fast that is. */
-  RUSH = 0.8,
+  RUSH = 1,
   RUSH_V = 25;
 /** How long a crab sits where it fell, ready to grab what steps on it, before it walks home. */
 const SIT = 2.5;
-const CLAW = 1.6,
+const CLAW = 1.9,
   CLAW_LONG = 2.9,
   CLAW_ARC = 1.9;
 /** The king: how long it holds together, how long it takes to form, and the time between its blows. */
@@ -36,7 +37,7 @@ export const KING_T = 8,
   KING_FORM = 0.45,
   KING_BLOW = 0.85;
 /** One blow, for each crab in it. */
-const KING_HIT = 1.4;
+const KING_HIT = 1.7;
 
 const hyp = Math.hypot,
   root = (e: Enemy) => e.owner || e,
@@ -51,6 +52,16 @@ export function hatch(S: Sim, p: Player, x: number, z: number, n = 1) {
     C.push({ x, z, y: 0, vx: 0, vz: 0, rot: S.R() * 6.28, cd: 0, a: 0, walk: 0, age: 0, bite: 0, at: far ? 'walk' : 'home', t: 0, meal: 0, fed: 0, e: null });
     S.emit('hatch', { x, z });
   }
+}
+/** A molted crab on her takes the blow. Its shell cracks, and it is small again. False when there is none. */
+export function crack(S: Sim, p: Player) {
+  const c = p.crabs?.find(c => c.at === 'home' && c.big);
+  if (!c) return false;
+  c.big = 0;
+  c.fed = 0;
+  p.inv = Math.max(p.inv, CRACK_INV);
+  S.emit('crack', { x: p.x, z: p.z, n: guards(p) });
+  return true;
 }
 /** Falls to the floor where it is. */
 const drop = (S: Sim, c: Crab) => {
@@ -259,16 +270,12 @@ function stepKing(S: Sim, p: Player, I: Input, dt: number) {
 export function stepBrood(S: Sim, p: Player, I: Input, dt: number) {
   const s = p.s;
   if (!p.crabs) hatch(S, p, p.x, p.z, LAID);
-  if (p.crabs!.length < LAID && (p.hatchT = (p.hatchT ?? LAY_T) - dt * s.as) <= 0) {
-    p.hatchT = LAY_T;
-    hatch(S, p, p.x, p.z);
-  }
   for (const c of [...p.crabs!]) stepCrab(S, p, c, dt);
   if (p.king) stepKing(S, p, I, dt);
   p.shot = Math.max(0, p.shot - dt * s.as);
   if (!I.fire || p.shot > 0 || p.dash) return;
-  // the best fed goes first
-  const c = p.crabs!.filter(c => c.at === 'home').sort((a, b) => b.fed - a.fed)[0];
+  // the small ones first, nearest to molting: they have growing to do, and the molted ones are her armor
+  const c = p.crabs!.filter(c => c.at === 'home').sort((a, b) => +!!a.big - +!!b.big || b.fed - a.fed)[0];
   if (c) {
     p.shot = 0.24;
     p.pose[0] = 1;
