@@ -1934,7 +1934,7 @@ export class View {
       r.parts.put(x, 1, z, 7 + (this.fr % 2) * 2, 0, 5, 0, 1, ...C.white, 1);
     }
     if (p.melt > 0) {
-      const low = Math.min(1, p.melt / 0.8),
+      const low = Math.min(1, 0.3 + p.melt * 3),
         f = 0.8 + 0.2 * Math.sin(this.t * 27);
       // a blaze at the diver's back, and tongues in a ring round everything in reach
       this.flame(p.x, 0.25, p.z - 0.6, 71, (0.85 + 0.15 * f) * low, 0.37, C.flame, 8);

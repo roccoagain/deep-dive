@@ -345,7 +345,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'A crowd keeps itself burning. Turn the torch on whoever has not caught yet.',
       'A burning enemy throws sparks as it dies, so the fire moves on to the next.',
       'Alone, a boss goes out quickly. Stick a flare to it, or stand beside it in Meltdown.',
-      'Start Meltdown in the thick of it and healthy. Kills keep it going, and it costs you all the while.',
+      'Switch Meltdown on when the crowd closes in, and off before the next hit could finish you.',
     ],
     name: 'Flare',
     role: 'Arsonist, spreading fire',
@@ -376,13 +376,13 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       ],
       [
         'Meltdown',
-        'Catch fire yourself for 5 s. Everything close to you burns, even what just went out, and twice as hot. You count as four burning neighbors. It costs 7% of your health a second, but never the last of it. Burning kills add 0.4 s.',
+        'Switch it on to catch fire yourself, and off again whenever you like. Everything close to you burns, even what just went out, and twice as hot. You count as four burning neighbors. It costs 7% of your health a second and goes out by itself at 20%. Items that work on your ultimate do so once every 14 s.',
         [
           ['Beside you, a second', 3.08],
         ],
       ],
     ],
-    cds: [0, 6, 5, 14],
+    cds: [0, 6, 5, 2],
   },
 };
 

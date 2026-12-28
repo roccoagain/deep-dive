@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ignite, MELT_T, throwFlare } from '../src/fire';
+import { ignite, throwFlare } from '../src/fire';
 import { Sim } from '../src/sim';
 import type { ClassId, Enemy, Input } from '../src/types';
 
@@ -129,30 +129,53 @@ test('Meltdown lights what is close, ashes too, and nothing further off', () => 
   expect(L[1]!.burn).toBe(0);
 });
 
-test('Meltdown costs health, but never the last of it, and then goes out', () => {
+test('Meltdown costs health until it is switched off', () => {
   const { S, p, I } = melt([[20, 0]]);
-  const full = p.maxHp;
-  for (let i = 0; i < 60; i++) S.step(dt, I);
-  expect(p.hp / full).toBeCloseTo(0.93, 1);
-  expect(p.hp).toBeLessThan(full * 0.95);
-  p.hp = 3;
-  for (let i = 0; i < (MELT_T - 1.2) * 60; i++) S.step(dt, I);
-  expect(p.hp).toBeGreaterThanOrEqual(1);
-  expect(p.dead).toBe(false);
+  for (let i = 0; i < 120; i++) S.step(dt, I);
+  expect(p.hp / p.maxHp).toBeCloseTo(0.86, 1);
+  I.spec = true;
+  S.step(dt, I);
+  expect(p.melt).toBe(0);
+  const left = p.hp;
   for (let i = 0; i < 30; i++) S.step(dt, I);
+  expect(p.hp).toBeGreaterThanOrEqual(left);
+  // a press a moment later is too soon, and after the pause it works again
+  p.hp = p.maxHp;
+  for (let i = 0; i < 100; i++) S.step(dt, I);
+  I.spec = true;
+  S.step(dt, I);
+  expect(p.melt).toBeGreaterThan(0);
+});
+
+test('Meltdown goes out by itself at a fifth of health, and will not light below it', () => {
+  const { S, p, I } = melt([[20, 0]]);
+  p.s.regen = 0;
+  for (let i = 0; i < 20 * 60 && p.melt > 0; i++) S.step(dt, I);
+  expect(p.melt).toBe(0);
+  expect(p.hp / p.maxHp).toBeCloseTo(0.2, 2);
+  p.hp = p.maxHp * 0.1;
+  p.ch[3] = 1;
+  I.spec = true;
+  S.step(dt, I);
   expect(p.melt).toBe(0);
 });
 
-test('a burning kill makes Meltdown last longer, up to its full length', () => {
-  const { S, p, L } = melt([[-3, 0], [-3, 1.5]]);
-  ignite(S, L[0]!, p);
-  ignite(S, L[1]!, p);
-  p.melt = 2;
-  S.hit(L[0]!, 1e9);
-  expect(p.melt).toBeCloseTo(2.4, 5);
-  p.melt = MELT_T;
-  S.hit(L[1]!, 1e9);
-  expect(p.melt).toBe(MELT_T);
+test('switching Meltdown on and off does not set items off every time', () => {
+  const { S, p, I } = pit([[20, 0]]);
+  S.give('plate');
+  const press = () => {
+    p.ch[3] = 1;
+    I.spec = true;
+    S.step(dt, I);
+  };
+  press();
+  expect(p.shield).toBeGreaterThan(0);
+  press();
+  expect(p.melt).toBe(0);
+  p.shield = 0;
+  press();
+  expect(p.melt).toBeGreaterThan(0);
+  expect(p.shield).toBe(0);
 });
 
 test('a lone enemy burns far hotter beside Meltdown', () => {

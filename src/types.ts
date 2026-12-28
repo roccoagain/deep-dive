@@ -472,8 +472,9 @@ export interface Player extends Pt {
   focus: Enemy | null;
   huddle: number;
   // Flare
-  /** Seconds of Meltdown left. */
+  /** Seconds Meltdown has been on, 0 when it is off, and when it can next set off items. */
   melt: number;
+  meltAt: number;
   // Mako
   grey: number;
   gaff: { t: number } | null;

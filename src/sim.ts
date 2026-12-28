@@ -60,7 +60,7 @@ import { GameMap, rng, N, H } from './map';
 import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
-import { newFire, sparks, stepFire, stoke, type Fire } from './fire';
+import { newFire, sparks, stepFire, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, huddled } from './kits';
 import { think, pickName } from './allies';
 
@@ -328,6 +328,7 @@ export class Sim {
       over: 0,
       heave: 0,
       melt: 0,
+      meltAt: 0,
       fist: false,
       mist: 0,
       mt: 0,
@@ -1238,10 +1239,7 @@ export class Sim {
     if ((k = n('smoker')))
       for (let i = 0; i < 1 + 2 * k; i++)
         this.after(0.35 + i * 0.45, () => this.blast(e.x, e.z, 3, S.dmg * 2.2, { proc: 0.3, col: 'fire' }));
-    if (e.burn > 0) {
-      sparks(this, e);
-      stoke(e);
-    }
+    if (e.burn > 0) sparks(this, e);
     if (this.gasOwner.cls === 'plume' && e.toxin > 1) {
       this.gas.add(0, e.x, e.z, 1.9, 0.75);
       this.emit('leak', { x: e.x, z: e.z });
@@ -2176,7 +2174,7 @@ export class Sim {
     }
     for (let i = 1; i < 4; i++)
       if (p.ch[i] < p.maxCh[i]) {
-        const hold = i === 1 && p.weapon;
+        const hold = (i === 1 && p.weapon) || (i === 3 && p.melt > 0);
         if (!hold) p.cd[i] -= dt;
         if (p.cd[i] <= 0) {
           p.ch[i]++;
@@ -2259,6 +2257,10 @@ export class Sim {
         I[key] = false;
         continue;
       }
+      if (i === 3 && K.specFree?.(this, p)) {
+        I[key] = false;
+        continue;
+      }
       if (p.ch[i] > 0 && !(p.dash && K.dash === i)) {
         const did = K.cast[i]!(this, p, I);
         if (did === 'wait') {
@@ -2268,7 +2270,7 @@ export class Sim {
           if (p.ch[i] === p.maxCh[i]) p.cd[i] = this.cdOf(i);
           p.ch[i]--;
           if (i === 2) this.onUtil();
-          if (i === 3) this.onSpec();
+          if (i === 3 && !K.ownSpec) this.onSpec();
         } else I[key] = false;
       } else if (!kept) I[key] = false;
     }

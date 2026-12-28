@@ -29,15 +29,16 @@ const LOOK = 0.1,
 const FLARE_N = 3;
 const FLARE_T = 6,
   FLIGHT = 0.25;
-/** Meltdown: how long it lasts, how far it reaches past a body, and what each burning kill adds. */
-export const MELT_T = 5,
-  MELT_R = 3.6;
-const MELT_KILL = 0.4,
-  /** Burning neighbors the diver stands in for, and how much hotter all fire in reach burns. */
-  MELT_N = 4,
+/** Meltdown: how far it reaches past a body, and the share of full health at which it goes out by itself. */
+export const MELT_R = 3.6,
+  MELT_OUT = 0.2;
+/** Burning neighbors the diver stands in for, and how much hotter all fire in reach burns. */
+const MELT_N = 4,
   MELT_HOTTER = 2,
-  /** Share of full health it costs a second. It never takes the last of it. */
-  MELT_COST = 0.07;
+  /** Share of full health it costs a second. */
+  MELT_COST = 0.07,
+  /** Seconds between two lightings that set off the items an ultimate sets off. */
+  MELT_ITEMS = 14;
 
 export interface ThrownFlare extends Pt {
   own: Player;
@@ -87,22 +88,34 @@ export function sparks(S: Sim, e: Enemy) {
   for (const f of S.enemies)
     if (f !== e && can(f) && gap(e, f) < e.r + f.r + REACH && S.map.los(e.x, e.z, f.x, f.z)) warm(S, f, SPARKS, own, e);
 }
-/** Whoever lit an enemy that died burning gets a little more Meltdown out of it. */
-export function stoke(e: Enemy) {
-  const p = e.burnBy;
-  if (p && p.melt > 0) p.melt = Math.min(MELT_T, p.melt + MELT_KILL);
-}
 const melting = (S: Sim, p: Player, e: Enemy) =>
   gap(p, e) < e.r + MELT_R && S.map.los(p.x, p.z, e.x, e.z);
-/** Flare is the fire: everything in reach burns, ashes or not, and so does the diver. */
+/** Meltdown on. False when there is too little health left to burn. */
+export function light(S: Sim, p: Player) {
+  if (p.hp <= p.maxHp * MELT_OUT) return false;
+  p.melt = 0.001;
+  S.emit('meltdown', { x: p.x, z: p.z });
+  // it can go on and off all fight long, so items cannot count every time
+  if (S.time >= p.meltAt) {
+    p.meltAt = S.time + MELT_ITEMS * p.s.cdr;
+    S.onSpec();
+  }
+  return true;
+}
+/** Meltdown off. Only now does it start to recharge. */
+export function douse(S: Sim, p: Player) {
+  p.melt = 0;
+  p.ch[3] = 0;
+  p.cd[3] = S.cdOf(3);
+  S.emit('burnout', { x: p.x, z: p.z });
+}
+/** While it is on, everything in reach burns, ashes or not, and so does the diver. */
 export function stepMelt(S: Sim, p: Player, dt: number) {
   if (!(p.melt > 0)) return;
-  p.hp = Math.max(Math.min(p.hp, 1), p.hp - p.maxHp * MELT_COST * dt);
+  p.melt += dt;
+  p.hp -= p.maxHp * MELT_COST * dt;
   for (const e of S.enemies) if (can(e.owner || e) && !e.dead && !e.hidden && melting(S, p, e)) ignite(S, e, p);
-  if ((p.melt -= dt) <= 0) {
-    p.melt = 0;
-    S.emit('burnout', { x: p.x, z: p.z });
-  }
+  if (p.hp <= p.maxHp * MELT_OUT) douse(S, p);
 }
 export function throwFlare(S: Sim, own: Player, to: Pt) {
   S.fire.flares.push({ own, x0: own.x, z0: own.z, x: to.x, z: to.z, t: 0, e: null });

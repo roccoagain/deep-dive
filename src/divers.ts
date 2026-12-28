@@ -2,7 +2,7 @@
 // No import from sim.js: it imports this file.
 import type { Crab, Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
-import { ignite, MELT_T, stepMelt, throwFlare } from './fire';
+import { douse, ignite, light, stepMelt, throwFlare } from './fire';
 const angDiff = (a: number, b: number) => {
   let d = (a - b) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -353,6 +353,10 @@ export interface SkillSet {
   dash?: number;
   /** Use the first skill's key without spending a charge. */
   altFree?(S: Sim, p: Player): boolean;
+  /** The same for the ultimate. */
+  specFree?(S: Sim, p: Player): boolean;
+  /** Sees to the items an ultimate sets off by itself. */
+  ownSpec?: boolean;
   update(S: Sim, p: Player, I: Input, dt: number): void;
   /** By skill index, 1 to 3. */
   cast: Record<number, Cast>;
@@ -536,6 +540,12 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
   },
   flare: {
     dash: 2,
+    ownSpec: true,
+    specFree(S, p) {
+      if (!(p.melt > 0)) return false;
+      douse(S, p);
+      return true;
+    },
     speed: (S, p) => (p.shot > 0 ? 0.85 : 1),
     update(S, p, I, dt) {
       stepMelt(S, p, dt);
@@ -574,9 +584,9 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
         S.emit('dash', { x: p.x, z: p.z, kind: 'carry' });
       },
       3(S, p) {
-        if (p.melt > 0) return 'wait';
-        p.melt = MELT_T;
-        S.emit('meltdown', { x: p.x, z: p.z });
+        if (light(S, p)) return;
+        S.emit('poor');
+        return false;
       },
     },
   },
