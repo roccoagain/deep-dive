@@ -92,6 +92,7 @@ const RAMP_DEF = {
   suitB: '#ff94bd',
   suitK: '#ff9c4a',
   suitR: '#f4ecc2',
+  suitF: '#dff3ff',
   accent: '#ffffff',
 };
 export type RampId = keyof typeof RAMP_DEF;
@@ -795,6 +796,73 @@ export const MODELS: Record<ModelId, Model> = {
       P(cyl(0.055, 0.055, 0.2, 9), 'iron', { at: [-0.38, 0.92, 0.46], rot: TUBE, ...L1 }),
       P(cyl(0.12, 0.05, 0.14, 12), 'copper', { at: [-0.38, 0.92, 0.6], rot: TUBE, ...L1 }),
       P(cyl(0.09, 0.09, 0.02, 12), 'suitP', { at: [-0.38, 0.92, 0.665], rot: TUBE, em: 0.8, ...L1 }),
+    ];
+  },
+  // Wreck cutter: welder's mask with one bright slit, long apron, magnesium rods on the back, cutting torch.
+  flare: () => {
+    const R1: PartOpts = { mv: [0, -0.06] },
+      L1: PartOpts = { piv: [-0.34, 1.16, 0], ax: X, pose: [0, -1.4], walk: [0.2, 0] };
+    return [
+      ...limb('black', 'iron', 'suitF', 'black', 0.17, 1),
+      P(cyl(0.32, 0.22, 0.52, 13), 'iron', { at: [0, 0.99, 0], scl: [1, 1, 0.8] }),
+      P(cyl(0.24, 0.25, 0.09, 12), 'black', { at: [0, 0.74, 0], scl: [1, 1, 0.88] }),
+      // apron
+      Q(
+        [
+          [-0.2, -0.42],
+          [0.2, -0.42],
+          [0.23, 0.02],
+          [0.15, 0.4],
+          [-0.15, 0.4],
+          [-0.23, 0.02],
+        ],
+        0.07,
+        'brown',
+        [0, 0.82, 0.26],
+        { sway: 0.08 },
+      ),
+      P(box(0.34, 0.05, 0.05), 'suitF', { at: [0, 1.06, 0.31], em: 0.5 }),
+      // hood and mask
+      P(sph(0.27, 14, 11), 'black', { at: [0, 1.5, -0.03] }),
+      Q(
+        [
+          [-0.13, -0.27],
+          [0.13, -0.27],
+          [0.23, -0.02],
+          [0.21, 0.24],
+          [-0.21, 0.24],
+          [-0.23, -0.02],
+        ],
+        0.14,
+        'steel',
+        [0, 1.49, 0.2],
+      ),
+      P(box(0.32, 0.12, 0.05), 'black', { at: [0, 1.55, 0.28] }),
+      P(box(0.27, 0.06, 0.05), 'suitF', { at: [0, 1.55, 0.3], em: 1 }),
+      P(tor(0.29, 0.035, 16), 'suitF', { at: [0, 1.56, 0], rot: [0, PI / 2, 0], em: 0.3 }),
+      // spare rods, one already glowing
+      ...[-0.2, -0.07, 0.07, 0.2].map((x, i) =>
+        P(cyl(0.045, 0.045, 0.8 + (i % 2) * 0.16, 8), i === 2 ? 'suitF' : 'steel', {
+          at: [x, 1.24, -0.34],
+          rot: [-0.12, 0, x * -0.9],
+          em: i === 2 ? 1 : 0,
+        }),
+      ),
+      P(box(0.52, 0.12, 0.16), 'brown', { at: [0, 1.02, -0.32] }),
+      // arms
+      ...mir(s => [
+        P(dome(0.17, 12, 5), 'suitF', { at: [0.35 * s, 1.18, 0], rot: [0, 0, -0.5 * s] }),
+      ]),
+      P(cap(0.09, 0.2, 9), 'iron', { at: [0.4, 1.02, 0.1], rot: [0.6, 0, 0], ...R1 }),
+      P(cyl(0.085, 0.11, 0.26, 9), 'brown', { at: [0.38, 0.93, 0.31], rot: [1.3, 0, -0.1], ...R1 }),
+      P(cap(0.09, 0.2, 9), 'iron', { at: [-0.4, 1.02, 0.08], rot: [0.5, 0, 0], ...L1 }),
+      P(cyl(0.085, 0.11, 0.26, 9), 'brown', { at: [-0.38, 0.92, 0.28], rot: [1.2, 0, 0.2], ...L1 }),
+      // the torch and its line
+      P(cyl(0.05, 0.06, 0.5, 9), 'brass', { at: [0.36, 0.95, 0.62], rot: TUBE, ...R1 }),
+      P(cyl(0.035, 0.035, 0.3, 8), 'copper', { at: [0.36, 1.03, 0.6], rot: TUBE, ...R1 }),
+      P(cone(0.09, 0.2, 10), 'steel', { at: [0.36, 0.95, 0.94], rot: TUBE, ...R1 }),
+      P(sph(0.07, 9, 7), 'suitF', { at: [0.36, 0.95, 1.04], em: 1, ...R1 }),
+      hose('black', 0.36, 1.0, 0.02, 0.32, [0, PI / 2, 0], PI, 0.03),
     ];
   },
   // Swordfish duelist: long bill, sail crest, countershaded armor, crescent tail for a coat, curved blade.
@@ -4611,6 +4679,29 @@ export const SKILL_MODELS: Record<ClassId, Model[]> = {
       ].map(([a, x]) => P(box(0.07, 0.96, 0.06), a ? 'red' : 'white', { at: [x, 0, a * 0.1], rot: [0, 0, a], em: 1 })),
       P(ico(0.16, 0), 'violet', { at: [0, 0, 0.1], flat: 1, em: 1 }),
     ],
+  ],
+  flare: [
+    () => [
+      P(cyl(0.08, 0.1, 0.5, 8), 'brass', { at: [-0.26, -0.26, 0], rot: [0, 0, -0.8] }),
+      P(cone(0.2, 0.7, 7), 'white', { at: [0.16, 0.16, 0], rot: [0, 0, 2.34], em: 1 }),
+      P(cone(0.1, 0.4, 7), 'ice', { at: [0.02, 0.02, 0.12], rot: [0, 0, 2.34], em: 1 }),
+    ],
+    () => [
+      P(cyl(0.09, 0.09, 0.66, 8), 'steel', { at: [-0.14, -0.16, 0], rot: [0, 0, -0.7] }),
+      P(ico(0.2, 0), 'white', { at: [0.18, 0.2, 0.05], flat: 1, em: 1 }),
+      ...[0, 1, 2, 3, 4].map(i =>
+        P(box(0.05, 0.2, 0.05), 'ice', {
+          at: [0.18 + Math.sin(i * 1.257) * 0.34, 0.2 + Math.cos(i * 1.257) * 0.34, 0],
+          rot: [0, 0, -i * 1.257],
+          em: 1,
+        }),
+      ),
+    ],
+    () => [
+      P(cone(0.2, 0.5, 5), 'white', { at: [0.28, 0, 0], rot: [0, 0, -PI / 2], em: 1 }),
+      ...[-0.2, 0, 0.2].map((y, i) => P(box(0.44, 0.08, 0.06), i === 1 ? 'white' : 'ice', { at: [-0.22, y, 0], em: 0.8 })),
+    ],
+    () => [P(tor(0.38, 0.07, 14), 'iron'), P(box(0.72, 0.08, 0.08), 'iron', { rot: [0, 0, 0.79] })],
   ],
   plume: [
     () => [

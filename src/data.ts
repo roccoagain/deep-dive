@@ -333,6 +333,51 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     ],
     cds: [0, 4, 5.5, 14],
   },
+  // A prototype of the spreading fire: the ultimate is still to come.
+  flare: {
+    traits: [2, 3, 2],
+    passive: [
+      'Catching',
+      'Burning enemies set others beside them alight, and burn 30% harder for each burning neighbor, up to 5. An enemy alone goes out in 3 s. Two burning neighbors keep it going.',
+    ],
+    look: ['#dff3ff', '#c3ccd6'],
+    tips: [
+      'Enemies are your fuel. Let them bunch up, then light one.',
+      'A crowd keeps itself burning. Turn the torch on whoever has not caught yet.',
+      'A burning enemy throws sparks as it dies, so the fire moves on to the next.',
+      'Alone, a boss goes out quickly. Stick a flare to it.',
+    ],
+    name: 'Flare',
+    role: 'Arsonist, spreading fire',
+    hp: 110,
+    spd: 7,
+    heft: [16, 18, 24],
+    dmg: 12,
+    armor: 6,
+    skills: [
+      [
+        'Cutting torch',
+        'Hold for a short white-hot jet that burns 8 times a second for 28% each and sets everything it touches alight.',
+        [
+          ['Torch', 0.28],
+          ['Burning alone, a second', 0.7],
+          ['In a crowd, a second', 1.75],
+        ],
+      ],
+      [
+        'Flare',
+        'Throw a flare that burns for 6 s, stuck to the enemy it hits or lying on the floor. It counts as two burning neighbors.',
+        [],
+      ],
+      [
+        'Carry',
+        'Dash to your cursor, untouchable. Pass through anything burning and everything you touch catches too.',
+        [],
+      ],
+      ['Meltdown', 'Not built yet.', []],
+    ],
+    cds: [0, 6, 5, 14],
+  },
 };
 
 // cost = director credits, also sets reward. minC = pressure needed before it can appear.

@@ -147,6 +147,10 @@ const S: Sounds & { ui(): void } = {
     return gate('fl', 0.05) && (tone(280, 520, 0.12, 0.12, 'triangle'), hiss(700, 1500, 0.1, 0.08));
   },
   overclock: () => tone(110, 880, 0.5, 0.2, 'sawtooth', { echo: 1 }),
+  torch: () => gate('to', 0.09) && hiss(r(2600, 3400), 1500, 0.14, 0.09, 1.2),
+  ignite: () => gate('ig', 0.07) && (hiss(700, 4200, 0.16, 0.15, 1.1), tone(r(200, 260), 520, 0.1, 0.05, 'triangle')),
+  fizzle: () => gate('fi', 0.12) && hiss(2600, 300, 0.3, 0.06, 1.2),
+  flare: () => (hiss(900, 5200, 0.35, 0.2, 1.1), tone(180, 620, 0.2, 0.1, 'triangle')),
   hit: e => {
     if (e.dot) return gate('dot', 0.12) && tone(r(700, 900), 500, 0.03, 0.02, 'triangle');
     if (e.crit) return gate('crit', 0.06) && (tone(1250, 620, 0.1, 0.1), hiss(4200, 1500, 0.06, 0.12));

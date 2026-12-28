@@ -60,6 +60,7 @@ import { GameMap, rng, N, H } from './map';
 import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
+import { newFire, sparks, stepFire, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, huddled } from './kits';
 import { think, pickName } from './allies';
 
@@ -175,6 +176,8 @@ export class Sim {
   enemies!: Enemy[];
   shots!: Shot[];
   zones!: Zone[];
+  /** Flare's: what is alight, and the flares lying about. */
+  fire!: Fire;
   picks!: Pickup[];
   things!: Thing[];
   delayed!: { t: number; fn: () => void; st: number; own: Player }[];
@@ -416,6 +419,7 @@ export class Sim {
     this.enemies = [];
     this.shots = [];
     this.zones = [];
+    this.fire = newFire();
     this.picks = [];
     this.things = [];
     this.delayed = [];
@@ -959,7 +963,8 @@ export class Sim {
     }
     if (e.boss && this.n('tooth')) d *= 1 + 0.2 * this.n('tooth');
     if (e.mark > 0) d *= MARK_HURT;
-    if (e.toxin) d *= 1 + Math.min(e.toxin, 20) * 0.02;
+    // Flare's fire gets nothing from Plume's toxin: the two never need each other
+    if (e.toxin && o.kind !== 'burn') d *= 1 + Math.min(e.toxin, 20) * 0.02;
     if (e.shielded > 0) d *= 0.5;
     if (
       e.type === 'shellback' &&
@@ -986,7 +991,8 @@ export class Sim {
     e.hp -= d;
     p.dealt = (p.dealt || 0) + Math.min(d, Math.max(0, e.hp + d));
     if (p === this.me) this.dmgTotal += d;
-    e.flash = 0.09;
+    // fire is bright enough without the enemy blinking under it
+    if (o.kind !== 'burn') e.flash = 0.09;
     e.awake = true;
     {
       let v = d,
@@ -998,6 +1004,14 @@ export class Sim {
         else {
           v = e.gv;
           e.gv = 0;
+        }
+      } else if (o.kind === 'burn') {
+        // one number for the torch and the fire together, each time the fire hurts
+        e.burnV += d;
+        if (!o.dot) show = false;
+        else {
+          v = e.burnV;
+          e.burnV = 0;
         }
       }
       if (show)
@@ -1223,6 +1237,7 @@ export class Sim {
     if ((k = n('smoker')))
       for (let i = 0; i < 1 + 2 * k; i++)
         this.after(0.35 + i * 0.45, () => this.blast(e.x, e.z, 3, S.dmg * 2.2, { proc: 0.3, col: 'fire' }));
+    if (e.burn > 0) sparks(this, e);
     if (this.gasOwner.cls === 'plume' && e.toxin > 1) {
       this.gas.add(0, e.x, e.z, 1.9, 0.75);
       this.emit('leak', { x: e.x, z: e.z });
@@ -1410,6 +1425,12 @@ export class Sim {
         t0: 0,
         dust: 0,
         crystal: 0,
+        burn: 0,
+        burnN: 0,
+        burnTk: 0,
+        burnV: 0,
+        heat: 0,
+        ash: 0,
         gv: 0,
         gn: 0,
         sMe: 0,
@@ -2061,6 +2082,7 @@ export class Sim {
     }
     this.gas.step(dt);
     this.stepEnemies(dt);
+    stepFire(this, dt);
     this.stepShots(dt);
     this.stepZones(dt);
     this.stepPicks(dt);

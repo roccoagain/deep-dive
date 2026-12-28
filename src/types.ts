@@ -21,7 +21,7 @@ export interface Rng {
 export type Flow = Int16Array;
 
 // ---------- ids ----------
-export type ClassId = 'riveter' | 'anchor' | 'plume' | 'marlin' | 'brood' | 'mako';
+export type ClassId = 'riveter' | 'anchor' | 'plume' | 'marlin' | 'brood' | 'mako' | 'flare';
 export type DiffId = 'shallows' | 'open' | 'crush';
 export type BossId = 'crab' | 'angler' | 'coil' | 'bell' | 'mantis' | 'bathyarch' | 'gazer';
 export type EnemyId =
@@ -117,7 +117,7 @@ export type ShotKind =
   | 'bolt'
   | 'ember'
   | 'frost';
-export type HitKind = ShotKind | 'cut' | 'back' | 'gas' | 'rust' | 'arc';
+export type HitKind = ShotKind | 'cut' | 'back' | 'gas' | 'rust' | 'arc' | 'burn';
 /** The skills as inputs: 1 is the main one, 2 the dash or guard, 3 the ultimate. */
 export type SkillInput = 'alt' | 'util' | 'spec';
 
@@ -558,6 +558,16 @@ export interface Enemy extends Attacker {
   toxin: number;
   toxT: number;
   crystal: number;
+  /** Flare's fire: seconds left of it, burning neighbors, time since it last hurt (and below, who lit it). */
+  burn: number;
+  burnN: number;
+  burnTk: number;
+  /** Damage not yet shown as a number. */
+  burnV: number;
+  burnBy?: Player;
+  /** How close to catching, 0 to 1, and seconds until it can again after burning out. */
+  heat: number;
+  ash: number;
   /** Hits taken from someone with a Limpet Drill. */
   limpet?: number;
   dots: { dps: number; t: number; own: Player }[];
@@ -846,7 +856,7 @@ export interface EventMap {
   // skills
   shot: Pt & { kind: ShotKind; a: number; hot?: Flag };
   overclock: Pt;
-  dash: Pt & { kind: 'skewer' | 'backwash' | 'roll' };
+  dash: Pt & { kind: 'skewer' | 'backwash' | 'roll' | 'carry' };
   windup: Pt;
   refund: Pt;
   swing: Pt & { a: number; dir: number };
@@ -886,6 +896,12 @@ export interface EventMap {
   mark: Pt;
   cull: Pt & { kills: number };
   bounty: Pt & { n: number };
+  torch: Pt & { a: number };
+  /** An enemy caught fire, or stopped burning. */
+  ignite: Pt & { r: number };
+  fizzle: Pt;
+  /** A thrown flare landed. */
+  flare: Pt;
   /** Cull can now execute something. Raised by the view, for its sound; the simulation never sends it. */
   prey: Pt;
 }

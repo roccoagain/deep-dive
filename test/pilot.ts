@@ -10,6 +10,7 @@ const RANGE: Record<ClassId, number> = {
     marlin: 2.6,
     brood: 11.5,
     mako: 2.4,
+    flare: 4.5,
   },
   hyp = Math.hypot,
   D: Pt = { x: 0, z: 0 };

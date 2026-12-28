@@ -14,10 +14,11 @@ const RANGE: Record<ClassId, number> = {
     marlin: 1.7,
     brood: 7,
     mako: 1.7,
+    flare: 3.2,
   },
   D: Pt = { x: 0, z: 0 };
 // The skill that gets each diver somewhere faster.
-const RUN: Partial<Record<ClassId, SkillInput>> = { riveter: 'util', marlin: 'util', mako: 'util', anchor: 'util' };
+const RUN: Partial<Record<ClassId, SkillInput>> = { riveter: 'util', marlin: 'util', mako: 'util', anchor: 'util', flare: 'util' };
 // Personality: wander, nerve, loyalty, each 0 to 1 (five steps on the sliders).
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
@@ -432,6 +433,10 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
       if ((near > 2 || big) && crabs > 2 && can(0.03)) I.alt = true;
       if (hurt && td < 5 && can(0.04)) I.util = true;
       if ((near > 3 || big) && crabs > 5 && can(0.02)) I.spec = true;
+      break;
+    case 'flare':
+      if (big && td < 9 && can(0.04)) I.alt = true;
+      if (near > 2 && td < 5 && can(0.02)) I.util = true;
       break;
     case 'mako': {
       if (mark) break;

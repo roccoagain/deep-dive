@@ -214,7 +214,7 @@ const mark = (t: string) =>
   esc(t)
     .replace(/(\d[\d.,]*%(?: damage)?|\d[\d.]* s\b)/g, '<em class="d">$1</em>')
     .replace(
-      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|jumps?|jumping)\b/gi,
+      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|alight|burning|catches|goes out|jumps?|jumping)\b/gi,
       '<em class="k">$1</em>',
     );
 function pickCls(i: number) {
@@ -666,6 +666,7 @@ function hud(dt: number) {
     anchor: () => ['Slam', p.weapon ? 0 : p.combo / 2],
     marlin: () => ['Combo', p.combo / 2],
     mako: () => ['Cold blood', p.grey / (p.maxHp * 0.4)],
+    flare: () => ['Alight', Math.min(1, S.enemies.filter(e => e.burn > 0 && !e.dead).length / 10)],
     brood: () => ['Crabs', (p.crabs?.length || 0) / BROOD_MAX],
   };
   const ga = gauges[p.cls]?.();

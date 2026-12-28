@@ -21,6 +21,7 @@ import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
 import { ITEMS, TIERS, ELITES } from './data';
 import { CULL_REACH, prey } from './divers';
+import { flight, lit } from './fire';
 import { ZONE_R, CHARGE_TIME, TAU, TRIO, clamp, type Sim } from './sim';
 
 // Red is out to hurt you, white is you and your crew, cyan is there to be used, gold is loot and green heals. See INK.
@@ -90,9 +91,10 @@ const LINEUP: Record<ClassId, Vec3> = {
   riveter: [-3.8, 0.7, 0.35],
   anchor: [-0.36, -0.55, -0.08],
   plume: [-2.7, 0.2, 0.3],
-  marlin: [0.85, 0.6, -0.15],
-  brood: [1.95, 0.1, -0.35],
+  marlin: [0.7, 0.6, -0.15],
+  brood: [1.65, 0.1, -0.35],
   mako: [-1.6, 0.6, 0.2],
+  flare: [2.55, 0.65, -0.4],
 };
 
 // A teammate's fight across the map stays quiet.
@@ -139,6 +141,10 @@ const FAR = new Set<EventType>([
   'sfx',
   'clank',
   'spawn',
+  'torch',
+  'ignite',
+  'fizzle',
+  'flare',
 ]);
 // Theirs to know, not yours to see.
 const QUIET = new Set<EventType>(['level', 'item', 'ready', 'gold', 'poor', 'shield']);
@@ -777,6 +783,44 @@ export class View {
           this.flash(e.x, 1, e.z, 9, C.ice, 1.5, 0.2);
           if (!this.al) this.stop = Math.max(this.stop, 0.08);
           this.shake(5);
+          break;
+        case 'torch': {
+          // a jet of light, breaking into bubbles at the end
+          const X = Math.sin(e.a),
+            Z = Math.cos(e.a),
+            x = e.x + X * 1.05 + Z * 0.36,
+            z = e.z + Z * 1.05 - X * 0.36;
+          for (let i = 0; i < 7; i++) {
+            const a = e.a + rr(-0.24, 0.24),
+              v = rr(15, 23);
+            this.part(x, 0.95, z, {
+              vx: Math.sin(a) * v,
+              vz: Math.cos(a) * v,
+              vy: rr(-0.4, 0.8),
+              c: i % 3 ? C.white : C.hot,
+              add: 1,
+              s: 3,
+              s2: 6,
+              d: 3,
+              life: rr(0.16, 0.3),
+            });
+          }
+          this.part(x + X * 2.6, 0.9, z + Z * 2.6, { vx: X * 5, vz: Z * 5, vy: 2, c: C.ice, s: 3, s2: 5, sh: 2, k: 0.5, life: 0.6 });
+          this.flash(x + X * 1.4, 1, z + Z * 1.4, 5.5, C.hot, 1, 0.13);
+          break;
+        }
+        case 'ignite':
+          this.g(3, e.x, e.z, e.r * 3 + 1.6, C.hot, 0.25);
+          this.flash(e.x, 1, e.z, e.r * 3 + 3, C.white, 1.1, 0.16);
+          this.burst(e.x, 0.9, e.z, 9, { v: 5, u0: 1, u: 6, life: 0.45, cs: [C.white, C.hot], add: 1, s: 3, g: 3 });
+          break;
+        case 'fizzle':
+          this.burst(e.x, 1, e.z, 7, { v0: 0.2, v: 1, u0: 1, u: 2.4, life: 0.9, c: C.smoke, s: 5, s2: 8, sh: 1, a: 0.7 });
+          break;
+        case 'flare':
+          this.g(3, e.x, e.z, 5, C.white, 0.3);
+          this.flash(e.x, 1, e.z, 8, C.white, 1.3, 0.25);
+          this.burst(e.x, 0.6, e.z, 16, { v: 7, u: 6, life: 0.5, cs: [C.white, C.hot], add: 1, s: 3, g: 8 });
           break;
         case 'molt':
           this.g(3, e.x, e.z, 3.4, C.white, 0.3);
@@ -1842,6 +1886,19 @@ export class View {
         s2: 1,
         life: 0.3,
       });
+    if (p.cls === 'flare' && p.pose[0] > 0.3 && !p.dash) {
+      // the jet: a white core in a ragged sheath
+      const X = Math.sin(p.aim),
+        Z = Math.cos(p.aim),
+        x = p.x + X * 1.05 + Z * 0.36,
+        z = p.z + Z * 1.05 - X * 0.36;
+      for (let i = -3; i <= 3; i++) {
+        const a = p.aim + i * 0.085,
+          l = (4.1 - Math.abs(i) * 0.45) * rr(0.75, 1.05),
+          c = i ? C.hot : C.white;
+        r.beams.put(x, 0.95, z, i ? 2 : 5, x + Math.sin(a) * l, 0.9, z + Math.cos(a) * l, 0, ...c, i ? 0.6 : 1);
+      }
+    }
     if (p.huddle > 0) r.ground.put(p.x, 0.08, p.z, 0, 3.6, 3.6, 0, 10, ...C.soft, 0.8);
     if (p.cls === 'mako') {
       const h = p.hook;
@@ -2097,6 +2154,9 @@ export class View {
       }
       if (e.toxin > 3 && R() < 0.1)
         this.part(e.x + rr(-0.4, 0.4), 1.3, e.z, { vy: 1.6, c: C.green, s: 3, sh: 2, k: 0.4, life: 0.6 });
+      if (own.burn > 0) this.flames(S, e, dt);
+      else if (e.heat > 0.15 && R() < e.heat * dt * 14)
+        this.part(e.x + rr(-e.r, e.r), rr(0.4, 1.2), e.z + rr(-e.r, e.r), { vy: 2, c: C.hot, add: 1, s: 2, life: 0.35 });
       if (el && R() < 0.16)
         this.part(e.x + rr(-e.r, e.r), rr(0.3, 1.6), e.z + rr(-e.r, e.r), {
           vy: 1.8,
@@ -2162,6 +2222,54 @@ export class View {
         r.beams.put(e.x - w - 0.06, h, e.z, 4, e.x + w + 0.06, h, e.z, 0, 0.04, 0.05, 0.1, 1);
         r.beams.put(e.x - w, h, e.z, 2, e.x - w + 2 * w * f, h, e.z, 0, ...C.red, 1);
       }
+    }
+  }
+  /** White fire that streams upward, with the water boiling off it. More of it the hotter it burns. */
+  flames(S: Sim, e: Enemy, dt: number) {
+    const own = e.owner || e,
+      hot = 1 + 0.3 * own.burnN,
+      low = Math.min(1, own.burn / 1.2),
+      big = e.scale || 1,
+      // Plume's gas colors a fire inside it, like salts in a flame. That is all it does.
+      gas = S.gas.total > 0 && S.gas.at(0, e.x, e.z) > 0.06;
+    for (let n = dt * 15 * hot * (0.4 + 0.6 * low) * Math.min(2, big + e.r * 0.4); n > 0; n--) {
+      if (R() > n) break;
+      const a = R() * TAU,
+        d = e.r * Math.sqrt(R()) * 0.9;
+      this.part(e.x + Math.sin(a) * d, rr(0.9, 1.5) * big, e.z + Math.cos(a) * d, {
+        vx: -Math.sin(a) * d * 1.2,
+        vz: -Math.cos(a) * d * 1.2,
+        vy: rr(2.2, 4) * (0.8 + 0.12 * own.burnN),
+        c: gas && R() < 0.6 ? C.green : R() < 0.3 ? C.white : C.hot,
+        add: 1,
+        s: 3 + own.burnN * 0.4,
+        s2: 1,
+        g: -2,
+        d: 0.6,
+        life: rr(0.25, 0.5),
+      });
+    }
+    if (R() < dt * 5)
+      this.part(e.x + rr(-e.r, e.r), 1.6 * big, e.z, { vy: rr(2, 3), c: C.ice, s: 3, s2: 4, sh: 2, k: 0.5, life: 0.8, a: 0.8, g: -1 });
+    const f = 0.75 + 0.25 * Math.sin(this.t * 23 + e.seed * 40);
+    this.r.light(e.x, 1.2, e.z, e.r + 2.4 + 0.25 * own.burnN, C.hot, 0.4 * low * f);
+    this.r.ground.put(e.x, 0.08, e.z, 0, e.r * 2.6 + 0.8, e.r * 2.6 + 0.8, 0, 10, ...C.hot, 0.3 + 0.3 * low);
+  }
+  /** Flares in the air, lying about, and stuck to things. */
+  flares(S: Sim, dt: number) {
+    for (const f of S.fire.flares) {
+      const u = flight(f),
+        x = f.x0 + (f.x - f.x0) * u,
+        z = f.z0 + (f.z - f.z0) * u,
+        y = lit(f) ? (f.e ? 1.5 : 0.25) : 1 + Math.sin(u * Math.PI) * 1.4,
+        k = Math.min(1, 6.25 - f.t) * (0.8 + 0.2 * Math.sin(this.t * 31 + f.x0));
+      this.r.light(x, y + 0.4, z, 6.5, C.white, 1.1 * k);
+      this.r.parts.put(x, y, z, 9, 0, 0, 0, 1, ...C.hot, 0.8);
+      this.r.parts.put(x, y, z, 5, 0, 0, 0, 1, ...C.white, 1);
+      if (lit(f)) this.r.ground.put(x, 0.09, z, 0, 3.6, 3.6, 0, 10, ...C.white, 0.7 * k);
+      if (R() < dt * 30)
+        this.part(x, y, z, { vx: rr(-3, 3), vz: rr(-3, 3), vy: rr(2, 5), c: C.white, add: 1, s: 3, g: 6, life: 0.4 });
+      if (R() < dt * 9) this.part(x, y, z, { vy: 2.6, c: C.ice, s: 3, s2: 5, sh: 2, k: 0.5, life: 0.9, g: -1 });
     }
   }
   arms(e: Enemy) {
@@ -2409,6 +2517,7 @@ export class View {
     this.preyCue(S);
     this.foes(S, dt);
     this.shots(S);
+    this.flares(S, dt);
     this.crew(S, dt);
     this.gasBits(S, dt);
     this.stepFx(dt);
