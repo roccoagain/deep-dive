@@ -1386,22 +1386,22 @@ export class Sim {
     this.zones.push(z);
     return z;
   }
-  inZone(z: Zone, x: number, zz: number, r: number): boolean {
+  /** R and w stand in for the zone's own radius and width. */
+  inZone(z: Zone, x: number, zz: number, r: number, R = z.r, w = z.w): boolean {
     const dx = x - z.x,
-      dz = zz - z.z,
-      d = Math.hypot(dx, dz);
+      dz = zz - z.z;
     switch (z.shape) {
       case 'circle':
-        return d < z.r + r * 0.6;
+        return under(dx, dz, R + r * 0.6);
       case 'ring':
-        return d < z.r + r * 0.5 && d > z.r0 - r * 0.5;
+        return under(dx, dz, R + r * 0.5) && Math.hypot(dx, dz) > z.r0 - r * 0.5;
       case 'line': {
         const f = dx * Math.sin(z.rot) + dz * Math.cos(z.rot),
           s = Math.abs(dx * Math.cos(z.rot) - dz * Math.sin(z.rot));
-        return f > -r && f < z.len + r * 0.5 && s < z.w / 2 + r * 0.6;
+        return f > -r && f < z.len + r * 0.5 && s < w / 2 + r * 0.6;
       }
       case 'cone':
-        return d < z.r + r * 0.5 && Math.abs(angDiff(Math.atan2(dx, dz), z.rot)) < z.arc / 2 + 0.08;
+        return under(dx, dz, R + r * 0.5) && Math.abs(angDiff(Math.atan2(dx, dz), z.rot)) < z.arc / 2 + 0.08;
     }
   }
 

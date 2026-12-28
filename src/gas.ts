@@ -31,8 +31,13 @@ export class Gas {
   private moving: Bounds | null = null;
   /** Whether there may be any of each gas, and between which cells of each row. */
   private some: [boolean, boolean] = [false, false];
+  /** And in the last step's. */
+  private had: [boolean, boolean] = [false, false];
   private from: [Int16Array, Int16Array] = [new Int16Array(G).fill(G), new Int16Array(G).fill(G)];
   private to: [Int16Array, Int16Array] = [new Int16Array(G).fill(-1), new Int16Array(G).fill(-1)];
+  // the same for t, while a step is worked out
+  private left = new Int16Array(G);
+  private right = new Int16Array(G);
   /** Nothing moves faster than this along either axis: in the box of the last step, and left behind outside it. */
   private fast = 0;
   private rest = 0;
@@ -144,7 +149,8 @@ export class Gas {
     if (this.stale) {
       const [i0, i1, j0, j1] = this.stale;
       for (const c of [0, 1] as const)
-        for (let j = j0; j <= j1; j++) this.p[c].set(this.d[c].subarray(j * G + i0, j * G + i1 + 1), j * G + i0);
+        if (this.some[c] || this.had[c]) for (let j = j0; j <= j1; j++) this.p[c].set(this.d[c].subarray(j * G + i0, j * G + i1 + 1), j * G + i0);
+      this.had = [...this.some];
       this.stale = null;
     }
     this.version++;
@@ -191,12 +197,16 @@ export class Gas {
       sp = this.spread[c],
       cut = c ? 0.0022 : 0.0034,
       // how many cells away gas can have come from
+      left = this.left,
+      right = this.right,
       far = Math.ceil(Math.max(this.fast, this.rest) * T * 2) + 1;
     let sum = this.total,
       a0 = G,
       a1 = 0,
       b0 = G,
       b1 = 0;
+    left[j0 - 1] = left[j1 + 1] = G;
+    right[j0 - 1] = right[j1 + 1] = -1;
     // Carried. Most of the box is empty, so only the part of each row that gas can reach is worked out.
     for (let j = j0; j <= j1; j++) {
       let l = G,
@@ -207,6 +217,8 @@ export class Gas {
       }
       l = Math.max(i0, l - far);
       h = Math.min(i1, h + far);
+      left[j] = G;
+      right[j] = -1;
       if (l > h) {
         t.fill(0, j * G + i0, j * G + i1 + 1);
         continue;
@@ -233,6 +245,10 @@ export class Gas {
           v = (s[q] * (1 - fx) + s[q + 1] * fx) * (1 - fz) + (s[q + G] * (1 - fx) + s[q + G + 1] * fx) * fz;
         }
         t[k] = v;
+        if (v !== 0) {
+          if (left[j] === G) left[j] = i;
+          right[j] = i;
+        }
       }
     }
     // Spread and thinned. Only where there is something here or right beside.
@@ -240,8 +256,11 @@ export class Gas {
       let l = i0,
         h = i1;
       const o = j * G;
-      while (l <= h && t[o + l] === 0 && t[o + l + 1] === 0 && t[o + l - 1] === 0 && t[o + l - G] === 0 && t[o + l + G] === 0) l++;
-      while (h > l && t[o + h] === 0 && t[o + h + 1] === 0 && t[o + h - 1] === 0 && t[o + h - G] === 0 && t[o + h + G] === 0) h--;
+      // just outside the box there can be leftovers of the last gas carried, and they count
+      if (!(j === j0 && this.any(o - G + i0, o - G + i1)) && !(j === j1 && this.any(o + G + i0, o + G + i1))) {
+        if (t[o + i0 - 1] === 0) l = Math.max(i0, Math.min(left[j - 1], left[j], left[j + 1]) - 1);
+        if (t[o + i1 + 1] === 0) h = Math.min(i1, Math.max(right[j - 1], right[j], right[j + 1]) + 1);
+      }
       // what was here before and is gone now
       const f = from[j],
         g = to[j];
@@ -277,6 +296,10 @@ export class Gas {
     this.total = sum;
     this.some[c] = b1 > 0;
     if (b1 > 0) this.b = join(this.b, [a0, a1, b0, b1]);
+  }
+  private any(a: number, b: number) {
+    for (let k = a; k <= b; k++) if (this.t[k] !== 0) return true;
+    return false;
   }
   // Pressure: dense gas pushes outward, then the current slows and smooths.
   private flow([i0, i1, j0, j1]: Bounds) {

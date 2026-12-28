@@ -342,7 +342,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
   let dx = 0,
     dz = 0;
   for (const z of S.zones)
-    if (z.dmg && !z.thin && S.inZone({ ...z, r: z.r + 0.5, w: (z.w || 0) + 0.9 }, p.x, p.z, p.r)) {
+    if (z.dmg && !z.thin && S.inZone(z, p.x, p.z, p.r, z.r + 0.5, z.w + 0.9)) {
       if (z.shape === 'line') {
         const s = (p.x - z.x) * Math.cos(z.rot) - (p.z - z.z) * Math.sin(z.rot) > 0 ? 1 : -1;
         dx += Math.cos(z.rot) * s;
