@@ -2,6 +2,7 @@
 import type {
   BiomeId,
   ClassId,
+  Crab,
   EliteId,
   Enemy,
   EventType,
@@ -20,7 +21,7 @@ import { rgb, glyph, PPU, SWIM_K, setView, INK, ROLE, type Batch, type CopyOpts,
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
 import { ITEMS, TIERS, ELITES } from './data';
-import { CULL_REACH, prey } from './divers';
+import { CULL_REACH, CULL_T, prey } from './divers';
 import { ZONE_R, CHARGE_TIME, TAU, TRIO, angDiff, clamp, type Sim } from './sim';
 
 // Red is out to hurt you, white is you and your crew, cyan is there to be used, gold is loot and green heals. See INK.
@@ -245,6 +246,13 @@ export class View {
   held = new WeakMap<Player, { pa: number; pb: number; pitch: number; stab: number }>();
   /** Marlin's headfirst swim: which way, where the stroke is, how flat he lies, and seconds since the dash ended. */
   swims = new WeakMap<Player, { rot: number; ph: number; up: number; since: number }>();
+  /** How far each diver is into a move that is only drawn: seconds since Undertow, a roll and Cull's landing, and how
+   * huddled they are, 0 to 1. */
+  moves = new WeakMap<Player, { gust: number; roll: number; land: number; duck: number; rot: number }>();
+  /** How far each crab has climbed into the shell around Brood, 0 to 1. */
+  shell = new WeakMap<Crab, number>();
+  /** Undertow's waves on their way out. gas: how much of the crest is Plume's gas. */
+  waves: (Pt & { a: number; t: number; gas: number })[] = [];
   /** How a struck enemy rocks: seconds since the hit, and which way it was shoved. */
   rock = new WeakMap<Enemy, { t: number; x: number; z: number; was: number }>();
   /** Counts drawn frames, for what must keep moving during hit stop. */
@@ -728,8 +736,8 @@ export class View {
           this.burst(e.x, 0.4, e.z, 14, { v: 4, u: 5, life: 0.5, cs: [C.soft, C.hot], add: 1, s: 4, s2: 1 });
           break;
         case 'huddle':
-          this.g(4, e.x, e.z, 7, C.soft, 0.35);
           this.g(3, e.x, e.z, 3.6, C.white, 0.25);
+          this.burst(e.x, 0.15, e.z, 12, { v0: 2, v: 4, u: 1.2, life: 0.4, c: C.dust, s: 5, s2: 2, sh: 1, d: 4 });
           break;
         case 'mark':
           for (const a of [0.785, -0.785])
@@ -748,20 +756,39 @@ export class View {
           this.g(3, e.x, e.z, 6.8, C.soft, 0.34);
           break;
         case 'cull':
+          for (const q of S.team) if (q.cls === 'mako' && Math.hypot(q.x - e.x, q.z - e.z) < 1) this.move(q).land = 0;
+          // the splash stands up around the blade
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * TAU;
+            this.part(e.x + Math.sin(a) * 1.4, 0.2, e.z + Math.cos(a) * 1.4, {
+              vx: Math.sin(a) * rr(2, 4),
+              vz: Math.cos(a) * rr(2, 4),
+              vy: rr(5, 10),
+              g: 20,
+              d: 0.6,
+              c: i % 3 ? C.ice : C.white,
+              s: 5,
+              s2: 1,
+              life: rr(0.4, 0.7),
+            });
+          }
+          // the cross opens around Mako instead of covering the landing
           for (const a of [0.785, -0.785])
-            for (const w of [9, 4])
+            for (const w of [8, 4]) {
+              const X = Math.sin(a),
+                Z = Math.cos(a),
+                y = w > 5 ? 0.1 : 0.5;
               this.arcs.push({
-                seg: [
-                  [
-                    [e.x - Math.sin(a) * 3.8, w > 5 ? 0.1 : 0.6, e.z - Math.cos(a) * 3.8],
-                    [e.x + Math.sin(a) * 3.8, w > 5 ? 0.1 : 0.6, e.z + Math.cos(a) * 3.8],
-                  ],
-                ],
+                seg: [-1, 1].map((q): [Vec3, Vec3] => [
+                  [e.x + X * 1.5 * q, y, e.z + Z * 1.5 * q],
+                  [e.x + X * 3.8 * q, y, e.z + Z * 3.8 * q],
+                ]),
                 c: w > 5 ? C.soft : C.white,
-                life: w > 5 ? 0.4 : 0.2,
+                life: w > 5 ? 0.34 : 0.16,
                 t: 0,
                 w,
               });
+            }
           this.g(11, e.x, e.z, 7, C.dark, 0.9);
           this.flash(e.x, 1, e.z, 11, C.soft, 1.6, 0.24);
           this.burst(e.x, 0.3, e.z, 30, { v0: 3, v: 10, u: 5, life: 0.5, cs: [C.soft, C.white, C.white], add: 1, s: 4 });
@@ -963,13 +990,19 @@ export class View {
           this.burst(e.x, 0.4, e.z, 9, { v: 6, u: 5, life: 0.4, cs: [C.green, C.ice, C.white], s: 2, g: 12 });
           break;
         case 'gust': {
-          for (let i = 0; i < 46; i++) {
+          // what gas the wave picks up on its way
+          let gas = 0;
+          for (const d of [1.5, 3, 4.5, 6])
+            for (const s of [-0.45, 0, 0.45])
+              gas = Math.max(gas, S.gas.at(0, e.x + Math.sin(e.a + s) * d, e.z + Math.cos(e.a + s) * d));
+          gas = Math.min(1, gas * 2);
+          for (let i = 0; i < 24; i++) {
             const a = e.a + rr(-0.7, 0.7),
               s = rr(9, 22);
             this.part(e.x + Math.sin(a) * 0.6, rr(0.3, 1.5), e.z + Math.cos(a) * 0.6, {
               vx: Math.sin(a) * s,
               vz: Math.cos(a) * s,
-              c: i % 3 ? C.ice : C.green,
+              c: R() < gas ? C.green : C.ice,
               s: 3,
               s2: 1,
               life: 0.42,
@@ -977,8 +1010,10 @@ export class View {
               a: 0.8,
             });
           }
-          for (let i = 0; i < 3; i++)
-            this.g(4, e.x, e.z, 7 + i * 4.5, C.ice, 0.26 + i * 0.07, { rot: e.a, y: 0.8, dir: i % 2 ? 1 : -1 });
+          this.waves.push({ x: e.x, z: e.z, a: e.a, t: 0, gas });
+          for (const q of S.team)
+            if (q.cls === 'plume' && Math.hypot(q.x - e.x, q.z - e.z) < 0.6) this.move(q).gust = 0;
+          this.kick(e.a, 0.2);
           this.shake(2.5);
           break;
         }
@@ -1331,6 +1366,7 @@ export class View {
       this.arcs[k++] = a;
     }
     this.arcs.length = k;
+    this.surge(dt);
     k = 0;
     const cy = this.B('crystal', 200);
     for (const c of this.cry) {
@@ -1591,7 +1627,7 @@ export class View {
       if (p.dead) continue;
       S.as(p, () => this.actor(S, dt));
       if (me) {
-        if (!(p.mist > 0)) r.ground.put(p.x, 0.07, p.z, 0, 1.7, 1.7, 0, 10, 1, 1, 1, 0.8);
+        if (!(p.mist > 0) && !p.cull) r.ground.put(p.x, 0.07, p.z, 0, 1.7, 1.7, 0, 10, 1, 1, 1, 0.8);
         continue;
       }
       if (Math.abs(p.x - r.cam.x) > 20 || Math.abs(p.z - r.cam.z) > 16) continue;
@@ -1635,7 +1671,13 @@ export class View {
       return;
     }
     if (p.inv > 0.4 && Math.floor(this.t * 16) % 2 && !p.dash) return;
-    if (p.cull) return;
+    if (p.cull) {
+      this.breach(p, o);
+      return;
+    }
+    const mv = this.move(p);
+    mv.gust += dt;
+    mv.land += dt;
     if (p.cls === 'anchor') {
       const busy = p.weapon || p.queued || p.swingT > 0 || p.pool,
         rest = busy ? 0 : (this.rest.get(p) ?? 1) + dt;
@@ -1731,9 +1773,28 @@ export class View {
       r.light(p.x, 1, p.z, 5, C.white, 0.5);
       if (R() < 0.4) this.part(p.x + rr(-0.4, 0.4), rr(0.8, 1.5), p.z, { vy: 2, c: C.white, add: 1, s: 3, s2: 1, life: 0.4 });
     }
-    // a roll: tucked low
-    if (p.cls === 'riveter' && p.dash) o.squash = 0.35;
-    if (p.dash && p.cls !== 'marlin') {
+    if (p.cls === 'riveter') face = this.roll(p, o, p === S.me, dt);
+    else if (p.cls === 'plume' && mv.gust < 0.45) {
+      // braced low, thrown back by the blast, then up again
+      const k = Math.min(1, mv.gust / 0.03) * (1 - clamp((mv.gust - 0.14) / 0.31, 0, 1) ** 2);
+      o.fold = [-0.16 * k, 0.85 * k, 0.3 * k, 0];
+      o.pb = 0.12 * k;
+      o.mv = (o.mv || 0) * (1 - k);
+      lean = -1.1 * k;
+      reachOut = -0.12 * k;
+    } else if (p.cls === 'brood') {
+      mv.duck = clamp(mv.duck + (p.huddle > 0 ? dt / 0.12 : -dt / 0.22), 0, 1);
+      const k = mv.duck * mv.duck * (3 - 2 * mv.duck);
+      if (k > 0) o.fold = [0, 1.05 * k, 0.6 * k, k];
+    } else if (p.cls === 'mako' && mv.land < 0.34) {
+      // down on the gaff, then up off it
+      const u = clamp((mv.land - 0.08) / 0.26, 0, 1),
+        k = 1 - u * u * (3 - 2 * u);
+      o.fold = [0.35 * k, 1.1 * k, 0.75 * k, 0];
+      o.pa = 0;
+      o.mv = (o.mv || 0) * (1 - k);
+    }
+    if (p.dash && p.cls !== 'marlin' && p.cls !== 'riveter') {
       this.part(p.x, 0.9, p.z, { c: C.soft, s: 9, s2: 3, sh: 1, life: 0.22, a: 0.5 });
     }
     if (p.cls === 'anchor') {
@@ -1899,15 +1960,33 @@ export class View {
       }
     } else if (p.cls === 'brood') {
       for (const c of p.crabs || []) {
-        const g = Math.min(1, c.age * 4);
+        const g = Math.min(1, c.age * 4),
+          in0 = this.shell.get(c) ?? 0,
+          // the ones with nothing to bite climb into a shell around Brood
+          home = p.huddle > 0 && !c.t && !c.leap && Math.hypot(c.x - p.x, c.z - p.z) < 2.6,
+          up = clamp(in0 + (home ? dt / 0.2 : -dt / 0.14), 0, 1),
+          u = up * up * (3 - 2 * up),
+          n = p.crabs!.indexOf(c),
+          top = n >= 5,
+          a = top ? (n - 5) * 2.094 + 0.5 : n * 1.2566 + 0.3,
+          out = top ? 0.34 : 0.62,
+          x = c.x + (p.x + Math.sin(a) * out - c.x) * u,
+          z = c.z + (p.z + Math.cos(a) * out - c.z) * u;
+        this.shell.set(c, up);
         if (Math.abs(c.x - r.cam.x) > 19 || Math.abs(c.z - r.cam.z) > 16) continue;
-        this.B('crabling', 40).add(c.x, c.y, c.z, q16(c.rot), {
-          s: (c.big ? 1.25 : 0.8) * g,
-          id: ROLE.crew,
-          walk: c.walk,
-          mv: Math.min(1, Math.hypot(c.vx, c.vz) / 3),
-          pa: c.bite,
-        });
+        this.B('crabling', 40).add(
+          x,
+          c.y + u * (top ? 1.05 : 0.3) + Math.sin(u * Math.PI) * 0.4,
+          z,
+          q16(c.rot + angDiff(a, c.rot) * u),
+          {
+            s: (c.big ? 1.25 : 0.8) * g,
+            id: ROLE.crew,
+            walk: c.walk + (up > 0 && up < 1 ? this.t * 30 : 0),
+            mv: Math.max(Math.min(1, Math.hypot(c.vx, c.vz) / 3), up < 1 ? up : 0.15),
+            pa: Math.max(c.bite, u * (0.75 + 0.25 * Math.sin(this.t * 7 + n * 2))), // claws out
+          },
+        );
       }
       if (p.focus && !p.focus.dead && p === S.me)
         r.ground.put(
@@ -1925,6 +2004,135 @@ export class View {
           0.9,
         );
     }
+  }
+  move(p: Player) {
+    let m = this.moves.get(p);
+    if (!m) this.moves.set(p, (m = { gust: 9, roll: 9, land: 9, duck: 0, rot: 0 }));
+    return m;
+  }
+  // Undertow: the wave leaves the horn, spreads, and sinks where the gust ends.
+  surge(dt: number) {
+    this.waves = this.waves.filter(w => (w.t += dt) < 0.42);
+    for (const w of this.waves) {
+      const u = Math.min(1, w.t / 0.3),
+        s = 1.2 + 6.6 * (1 - (1 - u) ** 1.7),
+        rise = 0.62 * clamp((w.t - 0.22) / 0.2, 0, 1),
+        X = Math.sin(w.a),
+        Z = Math.cos(w.a),
+        o: CopyOpts = { s, id: ROLE.none, rise };
+      this.B('breaker', 8).add(w.x, 0, w.z, w.a, { ...o, ramp: RI.ice });
+      this.B('foam', 8).add(w.x, 0, w.z, w.a, {
+        ...o,
+        id: w.gas > 0.12 ? ROLE.heal : ROLE.none,
+        ramp: w.gas > 0.12 ? RI.toxic : RI.white,
+      });
+      this.r.light(w.x + X * s, 1, w.z + Z * s, 5, w.gas > 0.12 ? C.green : C.ice, 0.7);
+      // spray off the lip
+      if (R() < dt * 120)
+        for (let i = 0; i < 3; i++) {
+          const a = w.a + rr(-0.6, 0.6);
+          this.part(w.x + Math.sin(a) * s * 1.05, s * 0.16, w.z + Math.cos(a) * s * 1.05, {
+            vx: Math.sin(a) * 7,
+            vz: Math.cos(a) * 7,
+            vy: rr(1, 3.5),
+            g: 12,
+            c: R() < w.gas ? C.green : C.white,
+            s: 4,
+            s2: 1,
+            life: 0.35,
+          });
+        }
+    }
+  }
+  // Cull: Mako breaches like a shark, nose up out of the jump, over the top and down on the point of the gaff.
+  breach(p: Player, o: CopyOpts) {
+    const c = p.cull!,
+      far = Math.hypot(c.x - p.x, c.z - p.z),
+      face = far > 0.3 ? Math.atan2(c.x - p.x, c.z - p.z) : p.rot,
+      now = clamp(1 - c.t / CULL_T, 0, 1),
+      top = 2.2 + far * 0.12,
+      at = (u: number): Vec3 => [p.x + (c.x - p.x) * u, 4 * top * u * (1 - u), p.z + (c.z - p.z) * u],
+      pose = (u: number): CopyOpts => ({
+        ...o,
+        mv: 0,
+        pa: 0,
+        pb: 0,
+        // the back arches on the way up and closes on the way down
+        fold: [-0.75 + 2.2 * u * u * (3 - 2 * u), 0.5 * u, -0.45 + 0.9 * u, 0],
+      });
+    this.B('mako', 40).add(...at(now), q32(face), pose(now));
+    for (let i = 1; i < 4; i++) {
+      const u = now - i * 0.13;
+      if (u > 0)
+        this.B('mako', 40).add(...at(u), q32(face), {
+          ...pose(u),
+          s: 1 - i * 0.05,
+          id: ROLE.none,
+          ramp: RI.ice,
+          flash: 0.5,
+        });
+    }
+    const q = at(now);
+    for (let i = 0; i < 2; i++)
+      this.part(q[0] + rr(-0.3, 0.3), q[1] + rr(0.3, 1), q[2] + rr(-0.3, 0.3), {
+        vy: rr(-1, 1),
+        c: i ? C.soft : C.white,
+        g: 9,
+        s: 4,
+        s2: 1,
+        life: 0.35,
+      });
+  }
+  // Riveter's roll: head down, once over along the way he is going, and up with the gun already on target. Returns the way
+  // the body faces.
+  roll(p: Player, o: CopyOpts, me: boolean, dt: number) {
+    const m = this.move(p),
+      T = 0.22;
+    if (p.dash) {
+      if (m.roll > T) m.rot = Math.atan2(p.dash.x, p.dash.z);
+      m.roll = clamp(T - p.dash.t, 0, T);
+    } else {
+      if (m.roll <= T) {
+        // the boots come down
+        m.roll = T;
+        for (let i = 0; i < 9; i++)
+          this.part(p.x + rr(-0.4, 0.4), 0.15, p.z + rr(-0.3, 0.3), {
+            vx: rr(-2.5, 2.5),
+            vz: rr(-2.5, 2.5),
+            vy: rr(0.3, 1.5),
+            c: C.dust,
+            s: 6,
+            s2: 2,
+            sh: 1,
+            a: 0.7,
+            d: 3,
+            life: 0.45,
+          });
+        if (me) this.shake(1.6);
+      }
+      m.roll += dt;
+    }
+    if (m.roll > T + 0.16) return p.rot;
+    const u = m.roll / T,
+      over = clamp(u, 0, 1),
+      // tucked by a sixth of the way, opening from three quarters on
+      tuck = Math.min(1, u / 0.16) * (1 - clamp((u - 0.72) / 0.28, 0, 1) * 0.55) * (1 - clamp((u - 1) / 0.7, 0, 1)),
+      turn = clamp((u - 0.7) / 0.3, 0, 1);
+    o.fold = [u < 1 ? TAU * (over * 0.75 + 0.25 * over * over * (3 - 2 * over)) : 0, 1.9 * tuck, 1.15 * tuck, tuck];
+    o.mv = (o.mv || 0) * (1 - tuck);
+    o.pa = 0;
+    if (p.dash && R() < dt * 50)
+      this.part(p.x + rr(-0.3, 0.3), 0.15, p.z + rr(-0.3, 0.3), {
+        vy: rr(0.3, 1),
+        c: C.dust,
+        s: 6,
+        s2: 2,
+        sh: 1,
+        a: 0.6,
+        d: 3,
+        life: 0.4,
+      });
+    return m.rot + angDiff(p.rot, m.rot) * turn;
   }
   // Skewer: Marlin goes flat in a frame or two and kicks along the line of the dash, then glides a moment and finds his feet.
   // Returns the way he faces. Drawing only: he can already walk and cut while he glides.

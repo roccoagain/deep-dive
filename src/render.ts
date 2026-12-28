@@ -176,6 +176,37 @@ const SWIM = `
   p.x += wide * .7 * sin(at + .6);
   n.z -= ${SWIM_K} * wide * (n.y * cos(at) + n.x * .7 * cos(at + .6));
 `;
+// A diver folding up: x tips the whole body forward about its middle, y bends the legs (1 crouches with the feet still under
+// the hips, 2 brings the knees to the chest), z bends the back and w draws the arms in.
+const FOLD = `
+  float h = position.y, deep = min(1., iFold.y);
+  bool arm = aPose.x != 0. || aPose.y != 0.;
+  vec3 X = vec3(1., 0., 0.), hip = vec3(0., .84, 0.);
+  p.x = sign(p.x) * (min(abs(p.x), .24) + max(0., abs(p.x) - .24) * (1. - .55 * iFold.w));
+  p.z = min(p.z, .3) + max(0., p.z - .3) * (1. - .6 * iFold.w);
+  float shin = .85 * deep;
+  if (h < .8 && !arm) {
+    vec3 knee = vec3(0., .45, 0.), at = p - hip;
+    if (h < .43) {
+      at = rotA(knee - hip, X, -iFold.y) + rotA(p - knee, X, shin);
+      n = rotA(n, X, shin);
+    } else {
+      at = rotA(at, X, -iFold.y);
+      n = rotA(n, X, -iFold.y);
+    }
+    p = hip + at;
+  } else {
+    float b = iFold.z * (arm ? 1. : smoothstep(.76, 1.05, h));
+    vec3 neck = vec3(0., 1.28, 0.);
+    float nod = arm ? 0. : iFold.z * .45 * smoothstep(1.24, 1.36, h);
+    p = hip + rotA(neck - hip, X, b) + rotA(p - neck, X, b + nod);
+    n = rotA(n, X, b + nod);
+  }
+  p.y -= .39 * (1. - cos(deep)) + .4 * (1. - cos(shin));
+  vec3 mid = vec3(0., .7, .05);
+  p = mid + rotA(p - mid, X, iFold.x);
+  n = rotA(n, X, iFold.x);
+`;
 const rigVertex = (swing: string, tumble: string) => `
 precision highp float;
 precision highp int;
@@ -183,7 +214,7 @@ ${PROJ}
 in vec3 position, normal;
 in vec4 aMat, aWalk, aPose;
 in vec3 aPiv, aAxis;
-in vec4 iPos, iScl, iPose, iLook, iLean, iSwim;
+in vec4 iPos, iScl, iPose, iLook, iLean, iSwim, iFold;
 uniform float uSnap, uAnim;
 uniform vec3 uPush;
 flat out vec4 vMat;
@@ -206,6 +237,9 @@ void main() {
   if (aMat.z > 2.5 ? abs(iPose.z - aMat.z + 1.) > .5 : aMat.z > 1.5 ? abs(iPose.z - 1.) > .5 : (aMat.z > .5 && iPose.z > .5)) p = vec3(0., -50., 0.);
   if (iSwim.x > 0.) {
     ${SWIM}
+  }
+  if (iFold != vec4(0.)) {
+    ${FOLD}
   }
   p *= iScl.x;
   ${tumble}
@@ -993,6 +1027,7 @@ const RIG: Layout = [
     ['iLook', 4],
     ['iLean', 3],
     ['iSwim', 4],
+    ['iFold', 4],
   ],
   LAND: Layout = [
     ['position', 3],
@@ -1029,6 +1064,8 @@ export interface CopyOpts {
   squash?: number;
   /** Swimming headfirst: how flat (0 to 1), where the wave is, how strong it is, and roll about the way it is going. */
   swim?: readonly [number, number, number, number];
+  /** Folding up: how far the body tips forward, how bent the legs are (0 to 2), how bent the back is, and arms drawn in. */
+  fold?: readonly [number, number, number, number];
 }
 // Many copies of one rigged model in one draw.
 export class Batch extends Mesh {
@@ -1071,7 +1108,12 @@ export class Batch extends Mesh {
     d[i++] = w ? w[0] : 0;
     d[i++] = w ? w[1] : 0;
     d[i++] = w ? w[2] : 0;
-    d[i] = w ? w[3] : 0;
+    d[i++] = w ? w[3] : 0;
+    const f = o.fold;
+    d[i++] = f ? f[0] : 0;
+    d[i++] = f ? f[1] : 0;
+    d[i++] = f ? f[2] : 0;
+    d[i] = f ? f[3] : 0;
   }
   flush() {
     this.n = this.k;
