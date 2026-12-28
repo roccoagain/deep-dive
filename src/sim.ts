@@ -56,7 +56,7 @@ import {
   MIDDLE,
   keysOf,
 } from './data';
-import { GameMap, rng, N, H } from './map';
+import { GameMap, rng, under, N, H } from './map';
 import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
@@ -72,6 +72,9 @@ export const angDiff = (a: number, b: number) => {
   if (d < -Math.PI) d += TAU;
   return d;
 };
+// scratch for keeping bodies apart
+const BODIES: Enemy[] = [],
+  SPOTS: number[] = [];
 const hyper = (a: number, n: number) => 1 - 1 / (1 + a * n);
 const MATE_DMG = 0.75;
 export const BLEED = 28,
@@ -316,6 +319,7 @@ export class Sim {
       s: { dmg: 0, as: 1, spd: 0, crit: 0, armor: 0, flat: 0, regen: 0, block: 0, cdr: 1 },
       dealt: 0,
       flow: new Int16Array(0),
+      flowed: { at: 0, of: 0, old: false },
       noheal: 0,
       gasT: 0,
       comboT: 0,
@@ -344,6 +348,14 @@ export class Sim {
       hook: null,
       echo: null,
       cull: null,
+      name: undefined,
+      brain: undefined,
+      I: undefined,
+      fx: undefined,
+      fz: undefined,
+      gh: undefined,
+      hover: undefined,
+      crabs: undefined,
     };
   }
   // Run something as another player: hits, items and skills all read this.p.
@@ -357,7 +369,16 @@ export class Sim {
     }
   }
   get playerFlow() {
-    return this.p.flow;
+    return this.flowTo(this.p);
+  }
+  /** The way to a diver, from where they stood at the last look. Only worked out once someone asks. */
+  flowTo(q: Player) {
+    const f = q.flowed;
+    if (f.of !== f.at) {
+      this.map.flow((f.at % N) + 0.5 - H, Math.floor(f.at / N) + 0.5 - H, q.flow);
+      f.of = f.at;
+    }
+    return q.flow;
   }
   alive() {
     return this.team.filter(q => !q.dead);
@@ -471,6 +492,8 @@ export class Sim {
         }
       p.swingT = 0;
       p.flow = this.map.flow(p.x, p.z);
+      const at = this.map.idx(p.x, p.z);
+      p.flowed = { at, of: at, old: false };
       if (p.brain) p.brain.T = null;
     });
 
@@ -555,6 +578,11 @@ export class Sim {
     const M = this.map,
       d = M.door;
     if (!d) return;
+    // until the next look, the old ways are the ones they know
+    for (const q of this.team) {
+      this.flowTo(q);
+      q.flowed.old = true;
+    }
     M.openDoor();
     this.gas.rewall();
     const s = d.site;
@@ -590,12 +618,11 @@ export class Sim {
       if (s.shut) continue;
       for (const p of this.team) {
         if (p.dead) continue;
-        const d = Math.hypot(p.x - s.x, p.z - s.z);
-        if (p === this.me && !s.met && d < s.r + 0.5) {
+        if (p === this.me && !s.met && under(p.x - s.x, p.z - s.z, s.r + 0.5)) {
           s.met = true;
           this.emit('site', { kind: s.kind, x: s.x, z: s.z });
         }
-        if (s.kind === 'spring' && d < 3 && p.hp < p.maxHp) this.as(p, () => this.heal(p.maxHp * 0.05 * dt, true));
+        if (s.kind === 'spring' && p.hp < p.maxHp && under(p.x - s.x, p.z - s.z, 3)) this.as(p, () => this.heal(p.maxHp * 0.05 * dt, true));
       }
     }
   }
@@ -1046,7 +1073,7 @@ export class Sim {
   crowd(q: Pt, r: number, max: number, not?: Enemy) {
     let c = 0;
     for (const f of this.enemies)
-      if (f !== not && !f.dead && !f.hidden && !f.owner && Math.hypot(f.x - q.x, f.z - q.z) < r && ++c >= max) break;
+      if (f !== not && !f.dead && !f.hidden && !f.owner && under(f.x - q.x, f.z - q.z, r) && ++c >= max) break;
     return c;
   }
   corrode(e: Enemy, at: Pt) {
@@ -1145,8 +1172,7 @@ export class Sim {
     for (const e of [...this.enemies]) {
       const root = e.owner || e;
       if (e.dead || seen.has(root)) continue;
-      const d = Math.hypot(e.x - x, e.z - z);
-      if (d < r + e.r) {
+      if (under(e.x - x, e.z - z, r + e.r)) {
         seen.add(root);
         if (this.hit(e, dmg, { ...o, dir: Math.atan2(e.x - x, e.z - z) })) c++;
       }
@@ -1305,6 +1331,22 @@ export class Sim {
       z0: 0,
       x1: 0,
       z1: 0,
+      chain: undefined,
+      kb: undefined,
+      stun: undefined,
+      homing: undefined,
+      target: undefined,
+      accel: undefined,
+      min: undefined,
+      curve: undefined,
+      ghost: undefined,
+      yank: undefined,
+      wound: undefined,
+      steady: undefined,
+      src: undefined,
+      onWall: undefined,
+      lob: undefined,
+      land: undefined,
       ...o,
       vx: Math.sin(o.a) * o.spd,
       vz: Math.cos(o.a) * o.spd,
@@ -1329,27 +1371,37 @@ export class Sim {
       linger: 0,
       lt: 0,
       tk: 0,
+      every: undefined,
+      spin: undefined,
+      src: undefined,
+      follow: undefined,
+      track: undefined,
+      fired: undefined,
+      orphan: undefined,
+      mute: undefined,
+      thin: undefined,
+      onFire: undefined,
       ...o,
     };
     this.zones.push(z);
     return z;
   }
-  inZone(z: Zone, x: number, zz: number, r: number): boolean {
+  /** R and w stand in for the zone's own radius and width. */
+  inZone(z: Zone, x: number, zz: number, r: number, R = z.r, w = z.w): boolean {
     const dx = x - z.x,
-      dz = zz - z.z,
-      d = Math.hypot(dx, dz);
+      dz = zz - z.z;
     switch (z.shape) {
       case 'circle':
-        return d < z.r + r * 0.6;
+        return under(dx, dz, R + r * 0.6);
       case 'ring':
-        return d < z.r + r * 0.5 && d > z.r0 - r * 0.5;
+        return under(dx, dz, R + r * 0.5) && Math.hypot(dx, dz) > z.r0 - r * 0.5;
       case 'line': {
         const f = dx * Math.sin(z.rot) + dz * Math.cos(z.rot),
           s = Math.abs(dx * Math.cos(z.rot) - dz * Math.sin(z.rot));
-        return f > -r && f < z.len + r * 0.5 && s < z.w / 2 + r * 0.6;
+        return f > -r && f < z.len + r * 0.5 && s < w / 2 + r * 0.6;
       }
       case 'cone':
-        return d < z.r + r * 0.5 && Math.abs(angDiff(Math.atan2(dx, dz), z.rot)) < z.arc / 2 + 0.08;
+        return under(dx, dz, R + r * 0.5) && Math.abs(angDiff(Math.atan2(dx, dz), z.rot)) < z.arc / 2 + 0.08;
     }
   }
 
@@ -1443,6 +1495,37 @@ export class Sim {
         tr: 0,
         bitT: 0,
         phase: 0,
+        // Every field from the start, set or not: objects that gain fields later, each in their own order, are much slower to read.
+        owner: undefined,
+        part: undefined,
+        fx: undefined,
+        fz: undefined,
+        event: undefined,
+        capped: undefined,
+        tg: undefined,
+        la: undefined,
+        last: undefined,
+        q: undefined,
+        o: undefined,
+        sub: undefined,
+        zone: undefined,
+        burnBy: undefined,
+        panic: undefined,
+        lick: undefined,
+        limpet: undefined,
+        cutBy: undefined,
+        poseHold: undefined,
+        links: undefined,
+        shut: undefined,
+        segs: undefined,
+        trail: undefined,
+        tail: undefined,
+        st0: undefined,
+        under: undefined,
+        home: undefined,
+        arms: undefined,
+        twice: undefined,
+        guard: undefined,
       };
     if (o.event) e.event = true;
     this.enemies.push(e);
@@ -1834,7 +1917,10 @@ export class Sim {
       bd = 2.4;
     for (const t of this.things) {
       if (t.used) continue;
-      const d = Math.hypot(t.x - p.x, t.z - p.z) - t.r;
+      const dx = t.x - p.x,
+        dz = t.z - p.z;
+      if (dx * dx + dz * dz > (t.r + 2.5) ** 2) continue; // nowhere near
+      const d = Math.hypot(dx, dz) - t.r;
       if (t.kind === 'barrel' && d < 0.7) {
         this.open(t, 0);
         continue;
@@ -2072,7 +2158,13 @@ export class Sim {
     this.flowT -= dt;
     if (this.flowT <= 0) {
       this.flowT = 0.22;
-      for (const q of this.team) if (!M.blocked(q.x, q.z)) M.flow(q.x, q.z, q.flow);
+      for (const q of this.team) {
+        if (M.blocked(q.x, q.z)) continue;
+        const f = q.flowed;
+        f.at = M.idx(q.x, q.z);
+        if (f.old) f.of = -1;
+        f.old = false;
+      }
     }
     for (let i = this.delayed.length - 1; i >= 0; i--) {
       const d = this.delayed[i];
@@ -2118,7 +2210,7 @@ export class Sim {
             b = cj + j;
           if (a >= 0 && b >= 0 && a < N && b < N) this.reveal[b * N + a] = 1;
         }
-      for (const t of this.things) if (!t.seen && Math.hypot(t.x - p.x, t.z - p.z) < 11) t.seen = true;
+      for (const t of this.things) if (!t.seen && under(t.x - p.x, t.z - p.z, 11)) t.seen = true;
       // Whatever a teammate finds goes on your map too.
       for (const q of this.team)
         if (q.brain && !q.dead) {
@@ -2222,9 +2314,10 @@ export class Sim {
       if (e.def.heavy && !e.dead && !e.hidden && !p.dash && e.spawnT <= 0) {
         const dx = p.x - e.x,
           dz = p.z - e.z,
-          d = Math.hypot(dx, dz),
           m = e.r * 0.85 + p.r;
-        if (d < m && d > 0.01) {
+        if (!under(dx, dz, m)) continue;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.01) {
           p.x += (dx / d) * (m - d);
           p.z += (dz / d) * (m - d);
           this.map.collide(p, p.r);
@@ -2437,7 +2530,7 @@ export class Sim {
       if (e.chill > 0) e.chill -= dt;
       if (e.root > 0) e.root -= dt;
       if (!e.awake) {
-        if (Math.hypot(e.x - p.x, e.z - p.z) < 13 && M.los(e.x, e.z, p.x, p.z)) e.awake = true;
+        if (under(e.x - p.x, e.z - p.z, 13) && M.los(e.x, e.z, p.x, p.z)) e.awake = true;
         else continue;
       }
       e.losT -= dt;
@@ -2491,28 +2584,45 @@ export class Sim {
       }
     }
     this.p = me;
-    // Keep bodies apart.
-    for (let i = 0; i < E.length; i++) {
-      const a = E[i];
-      if (a.dead || a.owner || a.hidden || a.boss) continue;
-      for (let j = i + 1; j < E.length; j++) {
-        const b = E[j];
-        if (b.dead || b.owner || b.hidden) continue;
-        const dx = b.x - a.x,
-          dz = b.z - a.z,
-          m = a.r + b.r;
-        if (Math.abs(dx) > m || Math.abs(dz) > m) continue;
+    // Keep bodies apart. Every pair is looked at, so where they are is copied out first: three numbers to a body.
+    const B = BODIES,
+      at = SPOTS;
+    B.length = at.length = 0;
+    for (const e of E)
+      if (!e.dead && !e.owner && !e.hidden) {
+        B.push(e);
+        at.push(e.x, e.z, e.r);
+      }
+    for (let i = 0; i < B.length; i++) {
+      const a = B[i];
+      if (a.boss) continue;
+      const r = at[i * 3 + 2];
+      let x = at[i * 3],
+        z = at[i * 3 + 1];
+      for (let k = i * 3 + 3; k < at.length; k += 3) {
+        const m = r + at[k + 2],
+          dx = at[k] - x;
+        if (dx > m || dx < -m) continue;
+        const dz = at[k + 1] - z;
+        if (dz > m || dz < -m || dx * dx + dz * dz > m * m * 1.000001) continue;
         const d = Math.hypot(dx, dz) || 0.01;
         if (d >= m) continue;
-        const k = ((m - d) / d) * 0.35,
+        const b = B[k / 3],
+          f = ((m - d) / d) * 0.35,
           h = b.def.heavy ? 1 : a.def.heavy ? 0 : 0.5;
-        a.x -= dx * k * h;
-        a.z -= dz * k * h;
+        x -= dx * f * h;
+        z -= dz * f * h;
         if (!b.boss) {
-          b.x += dx * k * (1 - h);
-          b.z += dz * k * (1 - h);
+          at[k] += dx * f * (1 - h);
+          at[k + 1] += dz * f * (1 - h);
         }
       }
+      at[i * 3] = x;
+      at[i * 3 + 1] = z;
+    }
+    for (let i = 0; i < B.length; i++) {
+      B[i].x = at[i * 3];
+      B[i].z = at[i * 3 + 1];
     }
     for (const e of E)
       if (!e.dead && !e.owner && e.type !== 'coil') {
@@ -2538,7 +2648,7 @@ export class Sim {
   touch(e: Enemy, r: number, mul = 1) {
     let hit = false;
     for (const q of this.team)
-      if (!q.dead && Math.hypot(q.x - e.x, q.z - e.z) < e.r + r) {
+      if (!q.dead && under(q.x - e.x, q.z - e.z, e.r + r)) {
         hit = true;
         this.as(q, () => this.hurt(e.dmg * mul, e));
       }
@@ -2646,7 +2756,7 @@ export class Sim {
           if (s.onWall) s.onWall(s);
         } else if (s.team === 'e') {
           for (const q of this.team)
-            if (!q.dead && Math.hypot(s.x - q.x, s.z - q.z) < s.r + q.r * 0.72 && q.inv <= 0) {
+            if (!q.dead && q.inv <= 0 && under(s.x - q.x, s.z - q.z, s.r + q.r * 0.72)) {
               this.as(q, () => this.hurt(s.dmg, s.src));
               gone = true;
               this.emit('poof', { x: s.x, z: s.z, kind: s.kind });
