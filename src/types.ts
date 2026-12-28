@@ -327,6 +327,10 @@ export interface Hook extends Pt {
 export interface Ghost extends Pt {
   rot: number;
   pa?: number;
+  /** Held mid-stroke, if it was left by a dash. */
+  swim?: readonly [number, number, number, number];
+  /** Where it darts in from. */
+  from?: Pt;
   t: number;
 }
 export interface Wander extends Pt {

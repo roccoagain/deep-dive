@@ -16,12 +16,12 @@ import type {
 } from './types';
 import { H } from './map';
 import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
-import { rgb, glyph, PPU, setView, INK, ROLE, type Batch, type CopyOpts, type Renderer } from './render';
+import { rgb, glyph, PPU, SWIM_K, setView, INK, ROLE, type Batch, type CopyOpts, type Renderer } from './render';
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
 import { ITEMS, TIERS, ELITES } from './data';
 import { CULL_REACH, prey } from './divers';
-import { ZONE_R, CHARGE_TIME, TAU, TRIO, clamp, type Sim } from './sim';
+import { ZONE_R, CHARGE_TIME, TAU, TRIO, angDiff, clamp, type Sim } from './sim';
 
 // Red is out to hurt you, white is you and your crew, cyan is there to be used, gold is loot and green heals. See INK.
 const C = {
@@ -243,6 +243,8 @@ export class View {
   steps = new WeakMap<Player, number>();
   /** How each diver last held a weapon, so a swing settles instead of snapping back. stab: seconds since Mako's stab. */
   held = new WeakMap<Player, { pa: number; pb: number; pitch: number; stab: number }>();
+  /** Marlin's headfirst swim: which way, where the stroke is, how flat he lies, and seconds since the dash ended. */
+  swims = new WeakMap<Player, { rot: number; ph: number; up: number; since: number }>();
   /** How a struck enemy rocks: seconds since the hit, and which way it was shoved. */
   rock = new WeakMap<Enemy, { t: number; x: number; z: number; was: number }>();
   /** Counts drawn frames, for what must keep moving during hit stop. */
@@ -584,6 +586,7 @@ export class View {
         case 'dash':
           if (e.kind === 'skewer') {
             this.g(3, e.x, e.z, 3, C.soft, 0.2);
+            if (p.dash) this.kick(Math.atan2(p.dash.x, p.dash.z), 0.22);
             break;
           }
           for (let i = 0; i < 12; i++)
@@ -834,7 +837,7 @@ export class View {
             { seg: [[A, B2]], c: e.k % 3 ? C.soft : C.soft, life: 0.26, t: 0, w: 5 },
             { seg: [[A, B2]], c: C.white, life: 0.12, t: 0, w: 2 },
           );
-          this.ev.push({ x: e.b.x, z: e.b.z, rot: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), t: 0 });
+          this.ev.push({ x: e.b.x, z: e.b.z, from: e.a, rot: Math.atan2(e.b.x - e.a.x, e.b.z - e.a.z), t: 0 });
           this.flash(e.x, 1, e.z, 5, C.soft, 1, 0.1);
           this.burst(e.x, 1, e.z, 6, { v: 7, u: 3, life: 0.25, cs: [C.soft, C.white], add: 1, s: 3 });
           this.shake(1.8);
@@ -1620,6 +1623,8 @@ export class View {
       twist = 0,
       lean = 0,
       reachOut = 0,
+      // which way the body faces
+      face = p.rot,
       H1 = this.held.get(p);
     if (!H1) this.held.set(p, (H1 = { pa: 0, pb: 0, pitch: 0, stab: 9 }));
     // the trail, drawn from where the weapon is
@@ -1679,6 +1684,7 @@ export class View {
         end = p.combo === 0,
         q = quick(1 - Math.max(0, p.swingT) / (end ? 0.34 : 0.25)),
         side = p.swingDir || 1;
+      face = this.swim(p, o, dt);
       if (on) sweep(q.trail, side, end ? 8.2 : 7, C.soft);
       o.pa =
         p.parry > 0
@@ -1688,11 +1694,13 @@ export class View {
             : on
               ? side * q.w * (end ? 0.95 : 0.8)
               : H1.pa + (-0.12 - H1.pa) * (1 - Math.exp(-11 * dt));
-      if (on && !p.dash && !(p.parry > 0)) {
+      // laid out along the dash, the blade still goes where the cut does
+      if (on && o.swim) o.pa += angDiff(p.aim, face) / 1.5;
+      if (on && !o.swim && !(p.parry > 0)) {
         twist = side * q.w * (end ? 0.6 : 0.35);
         lean = q.lean * (end ? 1 : 0.6);
       }
-      this.ghosts(p, o, dt);
+      this.ghosts(p, o, face, dt);
       if (p.evis) {
         r.light(p.x, 1.5, p.z, 9, C.soft, 0.7);
         return;
@@ -1754,8 +1762,8 @@ export class View {
     this.gear(S, p, dt);
     H1.pa = o.pa || 0;
     H1.pb = o.pb || 0;
-    const fx = Math.sin(p.rot),
-      fz = Math.cos(p.rot),
+    const fx = Math.sin(face),
+      fz = Math.cos(face),
       step = lean * 0.2 + reachOut;
     o.lx = fx * lean * 0.17;
     o.lz = fz * lean * 0.17;
@@ -1764,7 +1772,7 @@ export class View {
       p.x + fx * step,
       y,
       p.z + fz * step,
-      q32(p.cls === 'marlin' && p.parry > 0 ? this.t * 30 : p.rot + twist),
+      q32(p.cls === 'marlin' && p.parry > 0 && !p.dash ? this.t * 30 : face + twist),
       o,
     );
     if (p.shield > 0) r.ground.put(p.x, 0.9, p.z, 0, 2.6, 2.6, 0, 10, 1, 1, 1, 1);
@@ -1918,16 +1926,69 @@ export class View {
         );
     }
   }
+  // Skewer: Marlin goes flat in a frame or two and kicks along the line of the dash, then glides a moment and finds his feet.
+  // Returns the way he faces. Drawing only: he can already walk and cut while he glides.
+  swim(p: Player, o: CopyOpts, dt: number) {
+    let w = this.swims.get(p);
+    if (!w) this.swims.set(p, (w = { rot: p.rot, ph: 0, up: 0, since: 9 }));
+    const d = p.dash;
+    if (d && d.s) {
+      // the first kick starts from the same place each time, and a chained one carries on
+      if (w.since > 0.3) w.ph = 0;
+      w.rot = Math.atan2(d.x, d.z);
+      w.since = 0;
+      w.up = Math.min(1, w.up + dt / 0.035);
+      w.ph += dt * 44;
+      if (R() < dt * 60) this.wake(p, w.rot);
+    } else {
+      w.since += dt * (p.parry > 0 ? 3 : 1);
+      if (w.since > 0.3 || p.evis) return p.rot;
+      const u = clamp((w.since - 0.07) / 0.23, 0, 1);
+      w.up = 1 - u * u * (3 - 2 * u);
+      w.ph += dt * (30 - 16 * u);
+      w.rot += angDiff(p.rot, w.rot) * u;
+    }
+    o.mv = (o.mv || 0) * (1 - w.up);
+    o.pb = -0.6 * w.up; // the free arm trails
+    // Riptide in the middle of a dash: he corkscrews
+    o.swim = [w.up, w.ph, w.up, d && p.parry > 0 ? this.t * 30 : 0];
+    return w.rot;
+  }
+  // Bubbles thrown off the body and left hanging in the dash's wake.
+  wake(p: Player, a: number) {
+    const X = Math.sin(a),
+      Z = Math.cos(a);
+    for (let i = 0; i < 3; i++) {
+      const back = rr(0, 1.6),
+        side = rr(-1, 1);
+      this.part(p.x - X * back + Z * side * 0.4, rr(0.5, 1.3), p.z - Z * back - X * side * 0.4, {
+        vx: X * 5 + Z * side * 3,
+        vz: Z * 5 - X * side * 3,
+        vy: rr(0.2, 1),
+        c: i ? C.soft : C.white,
+        s: 4,
+        s2: 1,
+        sh: 1,
+        a: 0.7,
+        d: 4,
+        life: rr(0.25, 0.5),
+      });
+    }
+  }
   // After-images, parry guard and the Red tide glow.
-  ghosts(p: Player, o: CopyOpts, dt: number) {
+  ghosts(p: Player, o: CopyOpts, face: number, dt: number) {
     const r = this.r,
       G = p.gh || (p.gh = []);
     if (this.ev.length) {
       for (const g of this.ev) {
         g.t += dt;
+        // darts through on the same stroke as a Skewer
+        const u = 1 - (1 - Math.min(1, g.t / 0.1)) ** 2,
+          A = g.from || g;
         if (g.t < 0.16)
-          this.B(p.cls, 40).add(g.x, 0, g.z, q32(g.rot), {
+          this.B(p.cls, 40).add(A.x + (g.x - A.x) * u, 0, A.z + (g.z - A.z) * u, q32(g.rot), {
             s: 1,
+            swim: [1, g.t * 44, 1, 0],
             id: ROLE.crew,
             pa: 0.3,
             ramp: g.t < 0.05 ? RI.white : RI.violet,
@@ -1938,7 +1999,16 @@ export class View {
     }
     for (const g of G) g.t += dt;
     while (G.length && G[0].t > 0.24) G.shift();
-    const l = G[G.length - 1];
+    const l = G[G.length - 1],
+      // the after-images of a dash all lie on one long wave, so together they draw the path he swam
+      left = (x: number, z: number): Ghost => ({
+        x,
+        z,
+        rot: face,
+        pa: o.pa,
+        swim: o.swim && [o.swim[0], SWIM_K * (x * Math.sin(face) + z * Math.cos(face)), o.swim[2], o.swim[3]],
+        t: 0,
+      });
     if (
       (p.dash || (p.links > 0 && p.moving > 3)) &&
       (!l || Math.hypot(l.x - p.x, l.z - p.z) > (p.dash ? 0.75 : 0.9)) &&
@@ -1947,16 +2017,18 @@ export class View {
       if (p.dash && l && Math.hypot(l.x - p.x, l.z - p.z) < 6) {
         const n = Math.min(3, Math.floor(Math.hypot(l.x - p.x, l.z - p.z) / 0.9));
         for (let i = 1; i < n; i++)
-          G.push({ x: l.x + ((p.x - l.x) * i) / n, z: l.z + ((p.z - l.z) * i) / n, rot: p.rot, pa: o.pa, t: 0 });
+          G.push(left(l.x + ((p.x - l.x) * i) / n, l.z + ((p.z - l.z) * i) / n));
       }
-      G.push({ x: p.x, z: p.z, rot: p.rot, pa: o.pa, t: 0 });
+      G.push(left(p.x, p.z));
     }
     G.forEach((g, i) => {
       if (Math.floor(g.t * 60 + i) % 2 && g.t > 0.1) return;
+      if (o.swim && Math.hypot(g.x - p.x, g.z - p.z) < 1.1) return; // he is in another part of the stroke: they would tangle
       this.B(p.cls, 40).add(g.x, 0, g.z, q32(g.rot), {
         s: 1 - g.t * 0.9,
         id: ROLE.none,
         pa: g.pa,
+        swim: g.swim,
         ramp: g.t < 0.08 ? RI.ice : p.links > 0 ? RI.crimson : RI.violet,
         flash: 0.5,
       });
