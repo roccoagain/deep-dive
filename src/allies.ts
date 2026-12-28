@@ -14,10 +14,11 @@ const RANGE: Record<ClassId, number> = {
     marlin: 1.7,
     brood: 7,
     mako: 1.7,
+    flare: 3.2,
   },
   D: Pt = { x: 0, z: 0 };
 // The skill that gets each diver somewhere faster.
-const RUN: Partial<Record<ClassId, SkillInput>> = { riveter: 'util', marlin: 'util', mako: 'util', anchor: 'util' };
+const RUN: Partial<Record<ClassId, SkillInput>> = { riveter: 'util', marlin: 'util', mako: 'util', anchor: 'util', flare: 'util' };
 // Personality: wander, nerve, loyalty, each 0 to 1 (five steps on the sliders).
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
@@ -28,6 +29,8 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     [wan, nerve, loyal] = B.tr as [number, number, number];
   I.mx = I.mz = 0;
   I.fire = I.alt = I.util = I.spec = false;
+  // out of company, or low: put the fire out
+  if (p.melt > 1 && (p.hp < p.maxHp * 0.4 || !S.enemies.some(e => !e.dead && !e.hidden && dist(e, p) < 6 + e.r))) I.spec = true;
   I.altHold = (B.grip = (B.grip || 0) - dt) > 0;
   if (B.map !== M)
     Object.assign(B, {
@@ -432,6 +435,11 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
       if ((near > 2 || big) && crabs > 2 && can(0.03)) I.alt = true;
       if (hurt && td < 5 && can(0.04)) I.util = true;
       if ((near > 3 || big) && crabs > 5 && can(0.02)) I.spec = true;
+      break;
+    case 'flare':
+      if (big && td < 9 && can(0.04)) I.alt = true;
+      if (near > 2 && td < 5 && can(0.02)) I.util = true;
+      if (!(p.melt > 0) && (near > 4 || big) && td < 4 && p.hp > p.maxHp * 0.7 && can(0.03)) I.spec = true;
       break;
     case 'mako': {
       if (mark) break;

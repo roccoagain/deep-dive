@@ -20,7 +20,8 @@ import { rgb, glyph, PPU, setView, INK, ROLE, type Batch, type CopyOpts, type Re
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
 import { ITEMS, TIERS, ELITES } from './data';
-import { CULL_REACH, prey } from './divers';
+import { CULL_REACH, prey, TORCH_LONG } from './divers';
+import { flight, lit, MELT_R } from './fire';
 import { ZONE_R, CHARGE_TIME, TAU, TRIO, clamp, type Sim } from './sim';
 
 // Red is out to hurt you, white is you and your crew, cyan is there to be used, gold is loot and green heals. See INK.
@@ -36,6 +37,8 @@ const C = {
   smoke: rgb('#3c4047'),
   dust: rgb('#85888c'),
   dark: rgb(INK.dark),
+  /** The cold edge of Flare's fire. */
+  flame: rgb('#6fb4e6'),
 } satisfies Record<string, RGB>;
 /** The accent and role of each elite. */
 const ELR: Record<EliteId, [RampId, number]> = {
@@ -90,9 +93,10 @@ const LINEUP: Record<ClassId, Vec3> = {
   riveter: [-3.8, 0.7, 0.35],
   anchor: [-0.36, -0.55, -0.08],
   plume: [-2.7, 0.2, 0.3],
-  marlin: [0.85, 0.6, -0.15],
-  brood: [1.95, 0.1, -0.35],
+  marlin: [0.62, 0.6, -0.15],
+  brood: [1.5, 0.1, -0.35],
   mako: [-1.6, 0.6, 0.2],
+  flare: [2.3, 0.65, -0.4],
 };
 
 // A teammate's fight across the map stays quiet.
@@ -139,6 +143,12 @@ const FAR = new Set<EventType>([
   'sfx',
   'clank',
   'spawn',
+  'torch',
+  'ignite',
+  'fizzle',
+  'flare',
+  'meltdown',
+  'burnout',
 ]);
 // Theirs to know, not yours to see.
 const QUIET = new Set<EventType>(['level', 'item', 'ready', 'gold', 'poor', 'shield']);
@@ -777,6 +787,78 @@ export class View {
           this.flash(e.x, 1, e.z, 9, C.ice, 1.5, 0.2);
           if (!this.al) this.stop = Math.max(this.stop, 0.08);
           this.shake(5);
+          break;
+        case 'torch': {
+          // what the jet throws off as it lands
+          const X = Math.sin(e.a),
+            Z = Math.cos(e.a),
+            l = this.reach(S, e, e.a) * rr(0.7, 1);
+          for (let i = 0; i < 3; i++)
+            this.part(e.x + X * l, 0.9, e.z + Z * l, {
+              vx: X * rr(-2, 5) + rr(-4, 4),
+              vz: Z * rr(-2, 5) + rr(-4, 4),
+              vy: rr(1, 5),
+              c: i ? C.hot : C.white,
+              add: 1,
+              s: 3,
+              g: 9,
+              life: rr(0.2, 0.4),
+            });
+          this.part(e.x + X * l, 0.9, e.z + Z * l, { vx: X * 2, vz: Z * 2, vy: 2.4, c: C.ice, s: 3, s2: 5, sh: 2, k: 0.5, life: 0.7 });
+          this.flash(e.x + X * 2.6, 1, e.z + Z * 2.6, 5, C.hot, 0.8, 0.13);
+          break;
+        }
+        case 'ignite':
+          if (e.from) this.leap(e.from, e, 5);
+          this.g(3, e.x, e.z, e.r * 3 + 1.6, C.hot, 0.25);
+          this.flash(e.x, 1, e.z, e.r * 3 + 3, C.white, 1, 0.16);
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * TAU + R();
+            this.part(e.x + Math.sin(a) * e.r, 0.8, e.z + Math.cos(a) * e.r, {
+              vx: Math.sin(a) * 3.5,
+              vz: Math.cos(a) * 3.5,
+              vy: 2,
+              c: C.flame,
+              s: 15,
+              s2: 5,
+              sh: 7,
+              k: R(),
+              life: 0.32,
+            });
+          }
+          break;
+        case 'meltdown':
+          this.g(3, e.x, e.z, MELT_R * 2.6, C.white, 0.4);
+          this.g(12, e.x, e.z, MELT_R * 2, C.hot, 0.25);
+          this.flash(e.x, 1, e.z, 14, C.white, 1.5, 0.35);
+          this.shake(4);
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * TAU;
+            this.part(e.x + Math.sin(a), 0.7, e.z + Math.cos(a), {
+              vx: Math.sin(a) * 11,
+              vz: Math.cos(a) * 11,
+              vy: 1.5,
+              d: 3,
+              c: C.flame,
+              s: 25,
+              s2: 7,
+              sh: 7,
+              k: R(),
+              life: rr(0.35, 0.5),
+            });
+          }
+          break;
+        case 'burnout':
+          this.g(3, e.x, e.z, 4, C.soft, 0.5);
+          this.burst(e.x, 1, e.z, 22, { v0: 0.4, v: 2.4, u0: 1, u: 4, life: 1.3, c: C.smoke, s: 7, s2: 12, sh: 1, a: 0.7 });
+          break;
+        case 'fizzle':
+          this.burst(e.x, 1, e.z, 7, { v0: 0.2, v: 1, u0: 1, u: 2.4, life: 0.9, c: C.smoke, s: 5, s2: 8, sh: 1, a: 0.7 });
+          break;
+        case 'flare':
+          this.g(3, e.x, e.z, 5, C.white, 0.3);
+          this.flash(e.x, 1, e.z, 8, C.white, 1.3, 0.25);
+          this.burst(e.x, 0.6, e.z, 16, { v: 7, u: 6, life: 0.5, cs: [C.white, C.hot], add: 1, s: 3, g: 8 });
           break;
         case 'molt':
           this.g(3, e.x, e.z, 3.4, C.white, 0.3);
@@ -1842,6 +1924,33 @@ export class View {
         s2: 1,
         life: 0.3,
       });
+    if (p.cls === 'flare' && p.pose[0] > 0.3 && !p.dash) {
+      const X = Math.sin(p.aim),
+        Z = Math.cos(p.aim),
+        x = p.x + X * 1.2 + Z * 0.3,
+        z = p.z + Z * 1.2 - X * 0.3,
+        l = Math.max(0.6, this.reach(S, p, p.aim) - 0.9);
+      r.ground.put(x, 1, z, p.aim, 2.5, l, 1, 108, ...C.flame, 1);
+      r.parts.put(x, 1, z, 7 + (this.fr % 2) * 2, 0, 5, 0, 1, ...C.white, 1);
+    }
+    if (p.melt > 0) {
+      const low = Math.min(1, 0.3 + p.melt * 3),
+        f = 0.8 + 0.2 * Math.sin(this.t * 27);
+      // a blaze at the diver's back, and tongues in a ring round everything in reach
+      this.flame(p.x, 0.25, p.z - 0.6, 71, (0.85 + 0.15 * f) * low, 0.37, C.flame, 8);
+      for (const u of [-1, 1]) this.flame(p.x + u * 1.05, 0, p.z - 0.1, 25, (0.6 + 0.3 * Math.sin(this.t * 8 + u)) * low, 0.5 + u * 0.2, C.flame);
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * TAU - this.t * 0.7;
+        this.flame(p.x + Math.sin(a) * MELT_R, 0, p.z + Math.cos(a) * MELT_R, 15, (0.55 + 0.3 * Math.sin(this.t * 5 + i * 1.7)) * low, i * 0.09, C.flame);
+      }
+      r.light(p.x, 1.4, p.z, MELT_R + 5, C.hot, 1.1 * low * f);
+      r.ground.put(p.x, 0.08, p.z, 0, MELT_R * 2, MELT_R * 2, 0, 10, ...C.hot, 0.8 * low);
+      if (R() < dt * 26) {
+        const a = R() * TAU,
+          d = Math.sqrt(R()) * MELT_R;
+        this.part(p.x + Math.sin(a) * d, 0.2, p.z + Math.cos(a) * d, { vy: rr(2, 4), c: C.ice, s: 3, s2: 5, sh: 2, k: 0.5, life: 1, a: 0.8, g: -1 });
+      }
+    }
     if (p.huddle > 0) r.ground.put(p.x, 0.08, p.z, 0, 3.6, 3.6, 0, 10, ...C.soft, 0.8);
     if (p.cls === 'mako') {
       const h = p.hook;
@@ -2047,7 +2156,8 @@ export class View {
         s,
         id: el ? el[1] : e.boss || e.part ? ROLE.boss : ROLE.foe,
         acc: RI[el ? el[0] : EN_RAMP[e.type]],
-        ramp: fz ? RI.ice : -1,
+        // frozen solid, or charred until it can catch again
+        ramp: fz ? RI.ice : own.ash > 0 ? RI.char : -1,
         walk: e.walk,
         mv: clamp(e.speed / 3, 0, 1),
         seed: e.seed,
@@ -2097,6 +2207,15 @@ export class View {
       }
       if (e.toxin > 3 && R() < 0.1)
         this.part(e.x + rr(-0.4, 0.4), 1.3, e.z, { vy: 1.6, c: C.green, s: 3, sh: 2, k: 0.4, life: 0.6 });
+      if (own.burn > 0) this.flames(S, e, dt);
+      else if (own.heat > 0.1 && own.lick && e === own) {
+        // the fire next door reaches over, more often the closer it is to catching
+        if (R() < dt * (3 + 14 * e.heat)) this.leap(own.lick, e, 1);
+        this.flame(e.x, 0.2, e.z, 11, 0.2 + 0.5 * e.heat, e.seed, C.flame);
+      } else if (own.ash > 0) {
+        if (R() < dt * 5) this.part(e.x + rr(-e.r, e.r), 1, e.z, { vy: rr(0.8, 1.6), c: C.smoke, s: 4, s2: 8, sh: 1, a: 0.6, life: 1 });
+        if (R() < dt * 3 * own.ash) this.part(e.x + rr(-e.r, e.r), rr(0.5, 1), e.z + e.r * 0.6, { vy: 0.6, c: C.hot, add: 1, s: 2, life: 0.4 });
+      }
       if (el && R() < 0.16)
         this.part(e.x + rr(-e.r, e.r), rr(0.3, 1.6), e.z + rr(-e.r, e.r), {
           vy: 1.8,
@@ -2162,6 +2281,66 @@ export class View {
         r.beams.put(e.x - w - 0.06, h, e.z, 4, e.x + w + 0.06, h, e.z, 0, 0.04, 0.05, 0.1, 1);
         r.beams.put(e.x - w, h, e.z, 2, e.x - w + 2 * w * f, h, e.z, 0, ...C.red, 1);
       }
+    }
+  }
+  /** Fire standing on a spot: one tongue of it, or with sh 8 a whole blaze. size in art pixels, k how fiercely it burns, seed tells one from another. */
+  flame(x: number, y: number, z: number, size: number, k: number, seed: number, c: RGB, sh = 7) {
+    this.r.parts.put(x, y, z, size, 0, sh, seed, 0, c[0], c[1], c[2], clamp(k, 0, 1));
+  }
+  /** Fire jumps from one body to another, in an arc. */
+  leap(a: Pt, b: Pt, n: number) {
+    const T = 0.24;
+    for (let i = 0; i < n; i++) {
+      const life = T * (1 + i * 0.16),
+        dx = b.x - a.x,
+        dz = b.z - a.z;
+      this.part(a.x, 1.1, a.z, { vx: dx / life, vz: dz / life, vy: 9 * life, g: 18, d: 0, c: C.flame, s: 13 - i, s2: 9, sh: 7, k: R(), life });
+      this.part(a.x, 1.1, a.z, { vx: dx / life + rr(-1, 1), vz: dz / life + rr(-1, 1), vy: 9 * life, g: 18, d: 0, c: C.white, add: 1, s: 2, life: life * 1.1 });
+    }
+  }
+  /** How far the torch gets before a wall stops it. */
+  reach(S: Sim, p: Pt, a: number) {
+    let l = 1;
+    while (l < TORCH_LONG && !S.map.blocked(p.x + Math.sin(a) * l, p.z + Math.cos(a) * l)) l += 0.3;
+    return Math.min(l, TORCH_LONG);
+  }
+  /** An enemy on fire: a blaze behind the body and licks at its sides, taller the hotter it burns. */
+  flames(S: Sim, e: Enemy, dt: number) {
+    const own = e.owner || e,
+      heat = own.burnN / 5,
+      // it never hides the diver you are steering
+      room = clamp((Math.hypot(e.x - S.me.x, e.z - S.me.z) - e.r) / 2.4, 0.35, 1),
+      low = Math.min(1, 0.35 + own.burn / 1.5),
+      // Plume's gas colors a fire inside it, like salts in a flame. That is all it does.
+      c = S.gas.total > 0 && S.gas.at(0, e.x, e.z) > 0.06 ? C.green : C.flame,
+      size = 2 * Math.round((e.r * 1.25 + 0.55 + 0.25 * heat) * PPU) + 1,
+      k = low * room;
+    this.flame(e.x, 0.35, e.z - e.r * 0.55, size, k * (0.45 + 0.55 * heat), e.seed, c, 8);
+    for (const u of [-1, 1])
+      this.flame(e.x + u * e.r * 0.9, 0, e.z + e.r * 0.5, 2 * Math.round((5 + 3 * heat) * Math.min(2.2, 0.6 + e.r * 0.8)) + 1, k * (0.6 + 0.3 * Math.sin(this.t * 7 + e.seed * 30 + u * 2)), e.seed + u * 0.23, c);
+    if (R() < dt * (4 + 6 * heat))
+      this.part(e.x + rr(-e.r, e.r), 1.4 * (e.scale || 1), e.z, { vy: rr(2, 3.4), c: C.ice, s: 3, s2: 4, sh: 2, k: 0.5, life: 0.8, a: 0.8, g: -1 });
+    if (R() < dt * (3 + 8 * heat))
+      this.part(e.x + rr(-e.r, e.r), 1.2, e.z, { vx: rr(-1.5, 1.5), vy: rr(3, 5), vz: rr(-1.5, 1.5), c: C.hot, add: 1, s: 2, life: 0.45 });
+    const f = 0.8 + 0.2 * Math.sin(this.t * 23 + e.seed * 40);
+    this.r.light(e.x, 1.2, e.z, e.r + 2.4 + 1.4 * heat, C.hot, (0.4 + 0.2 * heat) * low * f);
+  }
+  /** Flares in the air, lying about, and stuck to things. */
+  flares(S: Sim, dt: number) {
+    for (const f of S.fire.flares) {
+      const u = flight(f),
+        x = f.x0 + (f.x - f.x0) * u,
+        z = f.z0 + (f.z - f.z0) * u,
+        y = lit(f) ? (f.e ? 1.5 : 0.25) : 1 + Math.sin(u * Math.PI) * 1.4,
+        k = Math.min(1, 6.25 - f.t) * (0.8 + 0.2 * Math.sin(this.t * 31 + f.x0));
+      this.r.light(x, y + 0.4, z, 6.5, C.white, 1.1 * k);
+      this.flame(x, y - 0.1, z, 21, 0.85 * k, f.x0 % 1, C.flame);
+      this.r.parts.put(x, y, z, 9 + (this.fr % 4 < 2 ? 4 : 0), 0, 6, 0, 1, ...C.white, 1);
+      this.r.parts.put(x, y, z, 7, 0, 5, 0, 1, ...C.white, 1);
+      if (lit(f)) this.r.ground.put(x, 0.09, z, 0, 3.6, 3.6, 0, 10, ...C.white, 0.7 * k);
+      if (R() < dt * 30)
+        this.part(x, y, z, { vx: rr(-3, 3), vz: rr(-3, 3), vy: rr(2, 5), c: C.white, add: 1, s: 3, g: 6, life: 0.4 });
+      if (R() < dt * 9) this.part(x, y, z, { vy: 2.6, c: C.ice, s: 3, s2: 5, sh: 2, k: 0.5, life: 0.9, g: -1 });
     }
   }
   arms(e: Enemy) {
@@ -2409,6 +2588,7 @@ export class View {
     this.preyCue(S);
     this.foes(S, dt);
     this.shots(S);
+    this.flares(S, dt);
     this.crew(S, dt);
     this.gasBits(S, dt);
     this.stepFx(dt);
@@ -2492,6 +2672,8 @@ export class View {
         });
         S.gas.clear(0);
       }
+      if (k === 'flare' && R() < dt * 16)
+        this.part(c.x + rr(-0.6, 0.6), rr(1.5, 2.2), c.z - 0.4, { vx: rr(-0.4, 0.4), vy: rr(0.8, 2), c: R() < 0.5 ? C.white : C.hot, add: 1, s: 3, s2: 1, life: 0.9, d: 0.4 });
       if (k === 'plume') {
         if (R() < dt * 7) {
           const a = R() * TAU;
