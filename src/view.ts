@@ -18,7 +18,7 @@ import type {
 import { H } from './map';
 import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
 import { FULL, KING_FORM, KING_T } from './brood';
-import { aboard } from './kits';
+import { aboard, guards } from './kits';
 import { rgb, glyph, PPU, SWIM_K, setView, INK, ROLE, type Batch, type CopyOpts, type Renderer } from './render';
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
@@ -152,6 +152,7 @@ const FAR = new Set<EventType>([
   'hatch',
   'sling',
   'latch',
+  'crack',
   'callhome',
   'rip',
   'claw',
@@ -666,6 +667,17 @@ export class View {
           break;
         case 'latch':
           this.burst(e.x, 0.8, e.z, 5, { v: 3, u: 3, life: 0.25, cs: [C.white, C.soft], s: 3, s2: 1, g: 8 });
+          break;
+        case 'crack':
+          // the old shell bursts off it, in pieces
+          this.burst(e.x, 1.3, e.z, 16, { v0: 3, v: 8, u0: 2, u: 7, life: 0.9, cs: [C.white, C.white, C.soft], s: 6, s2: 3, g: 16, d: 1 });
+          this.burst(e.x, 1.3, e.z, 14, { v0: 5, v: 11, u: 3, life: 0.4, c: C.white, add: 1, s: 3, s2: 1, d: 3 });
+          this.g(3, e.x, e.z, 4.6, C.white, 0.22);
+          this.flash(e.x, 1.2, e.z, 5, C.white, 1, 0.12);
+          if (p === S.me) {
+            this.stop = Math.max(this.stop, 0.06);
+            this.shake(3.5);
+          }
           break;
         case 'callhome':
           // a ring drawn in, not thrown out
@@ -2210,6 +2222,7 @@ export class View {
       this.B('crabling', 80).add(w[0], w[1], w[2], q16(rot), {
         s,
         id: ROLE.crew,
+        hide: c.big ? 1 : 0,
         walk: c.walk + busy * this.t * 34,
         mv: c.at === 'walk' || busy ? 1 : c.at === 'on' ? 0.4 : 0.1,
         pa: Math.max(c.bite, c.at === 'fly' ? 1 : 0, c.at === 'down' ? 0.5 + 0.5 * Math.sin(this.t * 9 + n) : 0),
@@ -2217,6 +2230,12 @@ export class View {
       });
       if (full) r.light(w[0], w[1] + 0.3, w[2], 2.6, C.white, blink ? 0.7 : 0.3);
     });
+    // a mark circling her feet for each shell that will take a blow
+    for (let i = 0, g = guards(p); i < g; i++) {
+      const a = (i / g) * TAU + this.t * 0.9;
+      r.parts.put(p.x + Math.sin(a) * 1.15, 0.15, p.z + Math.cos(a) * 1.15, 7, 0, 5, 0, 1, ...C.dark, 1);
+      r.parts.put(p.x + Math.sin(a) * 1.15, 0.15, p.z + Math.cos(a) * 1.15, 5, 0, 5, 0, 1, ...C.white, 1);
+    }
     if (!K) return;
     r.ground.put(K.x, 0.08, K.z, 0, 2.6 * size, 2.6 * size, 0, 10, ...C.soft, 0.8);
     if (!risen) return;

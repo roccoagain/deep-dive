@@ -41,7 +41,7 @@ import type {
   Zone,
   ZoneSpec,
 } from './types';
-import { hatch } from './brood';
+import { crack, hatch } from './brood';
 import {
   CLASSES,
   ENEMIES,
@@ -473,7 +473,6 @@ export class Sim {
       p.flow = this.map.flow(p.x, p.z);
       if (p.brain) p.brain.T = null;
     });
-    for (const q of this.team) if (q.crabs) while (q.crabs.length < 4) this.as(q, () => hatch(this, q, q.x, q.z));
 
     this.placeThings();
     // Directors: one quick, one slow, plus a starting population.
@@ -810,6 +809,7 @@ export class Sim {
       this.emit('block', { x: p.x, z: p.z });
       return false;
     }
+    if (!o.dot && crack(this, p)) return false;
     let d = (raw * this.diff.hurt * 100) / (100 + S.armor);
     if (!o.dot) d = Math.max(1, d - S.flat);
     if (p.cls === 'anchor' && p.pool) d *= 0.7;
@@ -1250,7 +1250,6 @@ export class Sim {
       this.graves.push({ x: e.x, z: e.z, r: e.r, t: this.time + 0.75 });
     } // a Skewer through the spot in time still counts
     if (p.over > 0 && p.ch[2] < p.maxCh[2] && ++p.ch[2] === p.maxCh[2]) p.cd[2] = 0;
-    if (p.cls === 'brood' && !p.dead && this.R() < 0.7) hatch(this, p, e.x, e.z);
     if (e.elite === 'frigid')
       this.zone({ shape: 'circle', x: e.x, z: e.z, r: 3.6, dur: 0.8, dmg: e.dmg * 1.1, col: 'ice', src: e });
     if (e.elite === 'abyssal' || e.type === 'puffer') this.gas.add(1, e.x, e.z, 2.3, 0.7);
@@ -1744,6 +1743,7 @@ export class Sim {
           const q = this.map.freeNear(L.x, L.z + (this.map.lair ? 7 : 0), 0.5); // not under the great eye
           this.dropItem(id, q.x, q.z, (i / k) * TAU);
         }
+        if (!this.arena) for (const q of this.team) if (q.crabs) hatch(this, q, L.x, L.z);
         this.emit('bossdown');
       }
       if (!alive && (b.charge >= CHARGE_TIME || this.arena)) {

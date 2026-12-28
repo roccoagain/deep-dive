@@ -314,7 +314,7 @@ export interface Crab extends Pt {
   /** Who it is on, and bites taken there. */
   e: Enemy | null;
   meal: number;
-  /** Bites ever taken. */
+  /** Bites taken since it hatched, or since its shell cracked. */
   fed: number;
   big?: Flag;
   /** Who it has already run over on this way home. */
@@ -478,7 +478,6 @@ export interface Player extends Pt {
   evis: number;
   // Brood
   crabs?: Crab[];
-  hatchT?: number;
   /** All her crabs in one: n is their weight, s its size from 0 to 1, hit the time until its claws land. */
   king: (Pt & { t: number; n: number; s: number; rot: number; walk: number; blow: number; hit: number; up: Flag }) | null;
   // Flare
@@ -903,6 +902,8 @@ export interface EventMap {
   molt: Pt;
   sling: Pt & { a: number };
   latch: Pt;
+  /** n: molted crabs still on her. */
+  crack: Pt & { n: number };
   callhome: Pt;
   /** k: how full the crab was, 0 to 1. */
   rip: Pt & { k: number };

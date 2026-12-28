@@ -1761,7 +1761,10 @@ export const MODELS: Record<ModelId, Model> = {
   ],
   crabling: () => [
     P(dome(0.36, 9, 5, 0.55), 'teal', { at: [0, 0.22, 0], scl: [1.2, 0.95, 1] }),
-    P(sph(0.12, 7, 5), 'suitB', { at: [0, 0.5, -0.05], em: 0.9 }),
+    P(sph(0.12, 7, 5), 'suitB', { at: [0, 0.5, -0.05], em: 0.9, hide: 1 }),
+    // molted: a heavy bone shell with horns, the one that cracks
+    P(ico(0.4, 1), 'cream', { at: [0, 0.36, -0.04], scl: [1.25, 0.72, 1.05], flat: 1, hide: 2 }),
+    ...[-0.26, 0, 0.26].map(x => P(cone(0.08, 0.34, 5), 'white', { at: [x, 0.7 - Math.abs(x) * 0.4, -0.04], rot: [0, 0, -x * 2.2], hide: 2 })),
     ...mir(s => [
       P(sph(0.07, 6, 5), 'white', { at: [0.12 * s, 0.4, 0.32], em: 0.8 }),
       ...[-0.18, 0.05, 0.24].map((z, i) =>

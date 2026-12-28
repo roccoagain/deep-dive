@@ -179,6 +179,7 @@ const S: Sounds & { ui(): void } = {
   },
   heave: () => tone(120, 340, 0.25, 0.2, 'sawtooth'),
   latch: () => gate('la', 0.05) && (tone(900, 300, 0.05, 0.12), hiss(3200, 1200, 0.05, 0.12, 2)),
+  crack: () => (hiss(4200, 900, 0.12, 0.34, 1.6), tone(1500, 220, 0.09, 0.2, 'square'), tone(140, 60, 0.2, 0.3, 'triangle')),
   callhome: () => {
     tone(880, 1320, 0.09, 0.12, 'square');
     tone(1320, 990, 0.16, 0.12, 'square', { at: 0.09, echo: 1 });

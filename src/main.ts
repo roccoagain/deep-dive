@@ -3,7 +3,7 @@ import type { ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, Item
 import { NAMES } from './kits';
 import { MELT_OUT } from './fire';
 import { BROOD_MAX, FULL, KING_FORM, KING_T } from './brood';
-import { aboard } from './kits';
+import { guards } from './kits';
 import { INK, Renderer, type Sheet } from './render';
 import { View } from './view';
 import { Sim, CHARGE_TIME, SONAR_CD, EARSHOT } from './sim';
@@ -216,7 +216,7 @@ const mark = (t: string) =>
   esc(t)
     .replace(/(\d[\d.,]*%(?: damage)?|\d[\d.]* s\b)/g, '<em class="d">$1</em>')
     .replace(
-      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|latches on|tears? free|untouchable|trampling|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|alight|panic|burning|catches|goes out|jumps?|jumping)\b/gi,
+      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|latches on|tears? free|untouchable|trampling|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|takes the blow|cracks|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|alight|panic|burning|catches|goes out|jumps?|jumping)\b/gi,
       '<em class="k">$1</em>',
     );
 function pickCls(i: number) {
@@ -669,7 +669,7 @@ function hud(dt: number) {
     marlin: () => ['Combo', p.combo / 2],
     mako: () => ['Cold blood', p.grey / (p.maxHp * 0.4)],
     flare: () => p.melt > 0 ? ['Meltdown', Math.max(0, (p.hp / p.maxHp - MELT_OUT) / (1 - MELT_OUT))] : ['Alight', Math.min(1, S.enemies.filter(e => e.burn > 0 && !e.dead).length / 10)],
-    brood: () => (p.king ? ['King crab', 1 - p.king.t / (KING_T + KING_FORM)] : ['Crabs on you', aboard(p) / BROOD_MAX]),
+    brood: () => (p.king ? ['King crab', 1 - p.king.t / (KING_T + KING_FORM)] : [`Shells guarding you: ${guards(p)}`, guards(p) / BROOD_MAX]),
   };
   const ga = gauges[p.cls]?.();
   if (ga)
