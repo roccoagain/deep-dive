@@ -1360,8 +1360,10 @@ export class Sim {
       // a boss gets a new power from this, not a bigger health bar
       E0 = o.elite ? ELITES[o.elite] : null,
       E = E0 && def.boss ? { ...E0, hp: 1.2, dmg: 1.1, cost: 1.5 } : E0;
-    const hp =
+    const tough = this.diff.tough[Math.min(this.stage, this.diff.tough.length - 1)]!,
+      hp =
         def.hp *
+        tough *
         (def.boss ? 1 : 1.15) *
         (1 + 0.34 * (lv - 1)) *
         (E ? E.hp : 1) *
@@ -1383,7 +1385,7 @@ export class Sim {
         scale: E ? (def.boss ? 1.1 : 1.38) : o.kin ? 0.85 : 1,
         hp,
         maxHp: hp,
-        dmg: def.dmg * (1 + 0.2 * (lv - 1)) * (E ? E.dmg : 1) * (o.kin ? 0.6 : 1),
+        dmg: def.dmg * tough * (1 + 0.2 * (lv - 1)) * (E ? E.dmg : 1) * (o.kin ? 0.6 : 1),
         elite: o.elite || null,
         boss: !!def.boss,
         state: 'idle',

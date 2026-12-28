@@ -132,6 +132,8 @@ export interface DiffDef {
   horde: number;
   /** Most enemies alive at once. */
   most: number;
+  /** Health and damage of everything that spawns, by stage. The last is for the final boss and every loop after. */
+  tough: number[];
   blurb: string;
 }
 /** Name, text, and the damage numbers shown on the pause screen. */
