@@ -19,7 +19,9 @@ const HOTTEST = 5,
 /** Damage a second, alone, as a share of the diver's. */
 const RATE = 0.7;
 /** How fast one burning neighbor sets an enemy alight: 1 is alight. */
-const CATCH = 0.9;
+const CATCH = 0.9,
+  /** How much faster from one in a panic, flailing about. */
+  WILD = 2;
 /** What a burning enemy throws onto those around it as it dies. */
 const SPARKS = 0.5;
 /** Seconds between looks at who is beside whom, and between hits. */
@@ -27,6 +29,12 @@ const LOOK = 0.1,
   TICK = 0.4;
 /** How many burning neighbors a thrown flare stands in for. */
 const FLARE_N = 3;
+/** Seconds an enemy runs about in a panic after catching, how fast, and how far it looks for someone to run to. */
+export const PANIC_T = 1.3;
+const PANIC_SPD = 4.6,
+  PANIC_SEE = 9;
+/** What a flare is stuck to burns this much hotter: his answer to a boss, which has no neighbors. */
+const STUCK = 3;
 const FLARE_T = 6,
   FLIGHT = 0.25;
 /** Meltdown: how far it reaches past a body, and the share of full health at which it goes out by itself. */
@@ -69,11 +77,44 @@ export function ignite(S: Sim, hit: Enemy, own: Player, from?: Pt) {
   if (!(e.burn > 0)) {
     e.burnTk = 0;
     S.emit('ignite', { x: e.x, z: e.z, r: e.r, from: from && { x: from.x, z: from.z } });
+    panic(S, e);
   }
   e.burn = BURN_T;
   e.burnBy = own;
   e.heat = e.ash = 0;
   e.lick = undefined;
+}
+/** It drops what it was doing and runs. Bosses hold their nerve. */
+function panic(S: Sim, e: Enemy) {
+  if (e.boss) return;
+  e.panic = PANIC_T;
+  e.state = 'idle';
+  e.st = e.bit = e.poseHold = 0;
+  e.cd = Math.max(e.cd, 0.4);
+  // the blow it was winding up never lands
+  S.zones = S.zones.filter(z => z.src !== e || z.fired || z.orphan);
+}
+/** Running while alight: away from who lit it, and to the nearest one not burning yet, so the fire goes along. */
+export function stepPanic(S: Sim, e: Enemy, dt: number) {
+  e.panic! -= dt;
+  const own = e.burnBy || S.p,
+    away = Math.atan2(e.x - own.x, e.z - own.z);
+  let to: Enemy | null = null,
+    bd = PANIC_SEE;
+  for (const f of S.enemies) {
+    if (f === e || f.burn > 0 || f.ash > 0 || !can(f)) continue;
+    const d = gap(e, f);
+    // nobody runs past the diver to get to a friend
+    if (d < bd && Math.cos(Math.atan2(f.x - e.x, f.z - e.z) - away) > -0.2 && S.map.los(e.x, e.z, f.x, f.z)) {
+      bd = d;
+      to = f;
+    }
+  }
+  const a = to ? Math.atan2(to.x - e.x, to.z - e.z) : away + Math.sin(S.time * 5 + e.seed * 40) * 0.6,
+    v = PANIC_SPD * e.mul * dt;
+  e.x += Math.sin(a) * v;
+  e.z += Math.cos(a) * v;
+  e.rot += Math.atan2(Math.sin(a - e.rot), Math.cos(a - e.rot)) * (1 - Math.exp(-14 * dt));
 }
 function warm(S: Sim, e: Enemy, by: number, own: Player, from: Pt) {
   if (e.burn > 0 || e.ash > 0) return;
@@ -163,19 +204,24 @@ export function stepFire(S: Sim, dt: number) {
     let n = 0,
       own: Player | undefined,
       from: Pt | undefined,
-      hotter = 1;
+      hotter = 1,
+      wild = 1;
     for (const h of hot)
       if (h !== e && !h.dead && gap(h, e) < h.r + e.r + REACH && S.map.los(h.x, h.z, e.x, e.z)) {
         n++;
+        if (h.panic! > 0) wild = WILD;
         own ||= h.burnBy;
         from ||= h;
       }
-    for (const f of flares)
-      if ((f.e && (f.e.owner || f.e) === e) || (gap(f, e) < e.r + REACH && S.map.los(f.x, f.z, e.x, e.z))) {
+    for (const f of flares) {
+      const stuck = !!f.e && (f.e.owner || f.e) === e;
+      if (stuck) hotter = STUCK;
+      if (stuck || (gap(f, e) < e.r + REACH && S.map.los(f.x, f.z, e.x, e.z))) {
         n += FLARE_N;
         own ||= f.own;
         from ||= f;
       }
+    }
     for (const p of melts)
       if (melting(S, p, e)) {
         n += MELT_N;
@@ -197,7 +243,7 @@ export function stepFire(S: Sim, dt: number) {
         S.emit('fizzle', { x: e.x, z: e.z });
       }
     } else if (e.ash > 0) e.ash = Math.max(0, e.ash - dt);
-    else if (n && own && from) warm(S, e, CATCH * Math.min(n, 3) * dt, own, from);
+    else if (n && own && from) warm(S, e, CATCH * wild * Math.min(n, 3) * dt, own, from);
     else if (e.heat > 0) e.heat = Math.max(0, e.heat - dt * 0.5);
   }
 }
