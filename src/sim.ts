@@ -72,6 +72,9 @@ export const angDiff = (a: number, b: number) => {
   if (d < -Math.PI) d += TAU;
   return d;
 };
+// scratch for keeping bodies apart
+const BODIES: Enemy[] = [],
+  SPOTS: number[] = [];
 const hyper = (a: number, n: number) => 1 - 1 / (1 + a * n);
 const MATE_DMG = 0.75;
 export const BLEED = 28,
@@ -207,9 +210,6 @@ export class Sim {
   lastBoss?: BossId;
   nearThing: Thing | null = null;
   private _cur?: Pt;
-  // scratch for keeping bodies apart
-  private bodies: Enemy[] = [];
-  private spots: number[] = [];
   // kept here by main.ts for the length of a run
   /** The Bathyarch has been beaten. */
   beat?: boolean;
@@ -2585,8 +2585,8 @@ export class Sim {
     }
     this.p = me;
     // Keep bodies apart. Every pair is looked at, so where they are is copied out first: three numbers to a body.
-    const B = this.bodies,
-      at = this.spots;
+    const B = BODIES,
+      at = SPOTS;
     B.length = at.length = 0;
     for (const e of E)
       if (!e.dead && !e.owner && !e.hidden) {
