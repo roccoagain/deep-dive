@@ -173,6 +173,8 @@ function stepCrabs(S: Sim, p: Player, dt: number) {
 export const prey = (e: Enemy) => (e.elite || e.boss) && !e.owner && e.hp <= e.maxHp * (e.boss ? 0.15 : 0.5);
 /** How far from Mako the leap can land. */
 export const CULL_REACH = 9.5;
+/** Seconds that leap lasts. */
+export const CULL_T = 0.22;
 const CULL_R = 3.4,
   reachOf = (t: number) => 5 + 7.5 * Math.min(1, Math.max(0, t - 0.22) / 0.7);
 /** The knife and the stab hit this much harder from behind: when you strike the way the enemy is facing, give or take 60 degrees. */
@@ -532,7 +534,7 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
           c.x = q.x;
           c.z = q.z;
         }
-        p.cull = { ...c, t: 0.22 };
+        p.cull = { ...c, t: CULL_T };
         p.inv = Math.max(p.inv, 0.4);
         S.emit('mark', { x: c.x, z: c.z });
       },

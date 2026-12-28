@@ -182,6 +182,20 @@ const loft = (rings: V3[][]) => {
   }
   return G.soup(v);
 };
+// A crescent of water: an outline of [distance, height] carried round an arc, thinner and lower toward its ends. rag
+// roughens it.
+const surf = (line: Pair[], rag = 0, half = 0.75, n = 22) =>
+  loft(
+    Array.from({ length: n + 1 }, (_, i): V3[] => {
+      const a = half * (1 - (2 * i) / n),
+        k = Math.sqrt(Math.cos((a / half) * 1.55)),
+        r = rag * [1, -0.6, 0.3, -1][i % 4]!;
+      return [...line, line[0]!].map(([d, y]) => {
+        const at = 1 + (d - 1) * k + r * k;
+        return [Math.sin(a) * at, y * k * (1 + r), Math.cos(a) * at];
+      });
+    }),
+  );
 // Move a finished set of parts as one piece.
 const group = (parts: Part[], at: Vec3, rot: Vec3 = [0, 0, 0]): Part[] =>
   parts.map(({ geo, ramp, o }) => {
@@ -333,6 +347,8 @@ export type ModelId =
   | Exclude<EnemyId, 'gazer'> // the great eye is drawn as the stage's landmark
   | ThingKind
   | 'gaffhook'
+  | 'breaker'
+  | 'foam'
   | 'crabling'
   | 'weapon'
   | 'mound'
@@ -1670,6 +1686,54 @@ export const MODELS: Record<ModelId, Model> = {
       ),
     ];
   },
+  // Plume's Undertow: a wave curling over, one metre out from whoever sent it and as wide as the gust. It is drawn bigger as
+  // it travels, so it spreads. The foam is a model of its own to take the color of the gas.
+  breaker: () => [
+    P(
+      surf([
+        [0.76, 0],
+        [0.86, 0.06],
+        [0.94, 0.13],
+        [1.02, 0.17],
+        [1.08, 0.155],
+        [1.02, 0.12],
+        [0.98, 0.07],
+        [0.97, 0],
+      ]),
+      'ice',
+      { flat: 1 },
+    ),
+  ],
+  foam: () => [
+    P(
+      surf(
+        [
+          [1.0, 0.16],
+          [1.045, 0.185],
+          [1.1, 0.165],
+          [1.125, 0.11],
+          [1.08, 0.13],
+        ],
+        0.022,
+      ),
+      'white',
+      { flat: 1, em: 1 },
+    ),
+    // streaks down its back
+    P(
+      surf(
+        [
+          [0.86, 0.066],
+          [0.875, 0.09],
+          [0.89, 0.085],
+        ],
+        0.03,
+        0.5,
+      ),
+      'white',
+      { flat: 1, em: 1 },
+    ),
+  ],
   gaffhook: () => [
     F(
       [
