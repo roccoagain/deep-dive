@@ -350,7 +350,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       'Enemies are your fuel. Let them bunch up, then light one.',
       'A panicking enemy cannot attack, and runs to its friends with the fire. Turn the torch on whoever has not caught yet.',
       'A burning enemy throws sparks as it dies, so the fire moves on to the next.',
-      'Alone, a boss goes out quickly. Stick a flare to it, or stand beside it in Meltdown.',
+      'Keep a flare stuck to a boss. It burns far hotter, and the glare halves what its blows do to you.',
       'Switch Meltdown on when the crowd closes in, and off before the next hit could finish you.',
     ],
     name: 'Flare',
@@ -372,8 +372,8 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       ],
       [
         'Flare',
-        'Throw a flare that burns for 6 s, stuck to the enemy it hits or lying on the floor. It counts as three burning neighbors, and what it sticks to burns three times as hot.',
-        [['Stuck to an enemy, a second', 3.99]],
+        'Throw a flare that burns for 6 s, stuck to the enemy it hits or lying on the floor. It counts as three burning neighbors. What it sticks to burns five times as hot and, dazzled, deals half damage.',
+        [['Stuck to an enemy, a second', 6.65]],
       ],
       [
         'Carry',

@@ -34,7 +34,10 @@ export const PANIC_T = 1.3;
 const PANIC_SPD = 4.6,
   PANIC_SEE = 9;
 /** What a flare is stuck to burns this much hotter: his answer to a boss, which has no neighbors. */
-const STUCK = 3;
+const STUCK = 5;
+/** Share of its damage that an enemy with a flare stuck to it still deals: it cannot see past the glare. Bosses do not
+ * panic, so this is what lets him stand close to one. */
+const DAZZLED = 0.5;
 const FLARE_T = 6,
   FLIGHT = 0.25;
 /** Meltdown: how far it reaches past a body, and the share of full health at which it goes out by itself. */
@@ -161,6 +164,11 @@ export function stepMelt(S: Sim, p: Player, dt: number) {
 export function throwFlare(S: Sim, own: Player, to: Pt) {
   S.fire.flares.push({ own, x0: own.x, z0: own.z, x: to.x, z: to.z, t: 0, e: null });
 }
+/** How hard this one hits: softer with a lit flare stuck to it. */
+export const dazzle = (S: Sim, src: object) => {
+  const body = (src as Partial<Enemy>).owner || src;
+  return S.fire.flares.some(f => f.e && lit(f) && (f.e.owner || f.e) === body) ? DAZZLED : 1;
+};
 function stepFlares(S: Sim, dt: number) {
   const F = S.fire;
   for (const f of F.flares) {

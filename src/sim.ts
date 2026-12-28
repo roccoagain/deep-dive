@@ -60,7 +60,7 @@ import { GameMap, rng, N, H } from './map';
 import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
-import { newFire, sparks, stepFire, stepPanic, type Fire } from './fire';
+import { dazzle, newFire, sparks, stepFire, stepPanic, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, shelled } from './kits';
 import { think, pickName } from './allies';
 
@@ -814,6 +814,7 @@ export class Sim {
     if (!o.dot) d = Math.max(1, d - S.flat);
     if (p.cls === 'anchor' && p.pool) d *= 0.7;
     if (this.braced(p)) d *= 0.4;
+    if (src) d *= dazzle(this, src);
     if (!o.dot && this.n('ledger')) p.gold -= Math.floor(p.gold * 0.15);
     d *= 1 - shelled(p);
     const full = p.hp > p.maxHp * 0.9;
@@ -1656,7 +1657,7 @@ export class Sim {
   bossPower(e: Enemy, dt: number) {
     const p = this.p;
     if ((e.burstT -= dt) > 0 || e.hidden) return;
-    const from = (x: number, z: number) => ({ x, z, r: 0, dmg: e.dmg, type: e.type, elite: e.elite });
+    const from = (x: number, z: number) => ({ x, z, r: 0, dmg: e.dmg, type: e.type, elite: e.elite, owner: e });
     if (e.elite === 'boiling') {
       e.burstT = 6;
       for (let i = 0; i < 4; i++)
