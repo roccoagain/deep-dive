@@ -1,7 +1,8 @@
-// Attack and four skills for Brood and Mako.
+// Attack and four skills for Brood, Mako and Flare.
 // No import from sim.js: it imports this file.
 import type { Crab, Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
+import { douse, ignite, light, stepMelt, throwFlare } from './fire';
 const angDiff = (a: number, b: number) => {
   let d = (a - b) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -332,6 +333,19 @@ function cull(S: Sim, p: Player, c: Pt) {
   }
 }
 
+// ----- Flare: a torch that lights them, and two ways to move the fire. The fire itself is in fire.ts -----
+export const TORCH_LONG = 5.2;
+const TORCH_ARC = 0.6;
+function torch(S: Sim, p: Player) {
+  p.pose[0] = 1;
+  S.emit('torch', { x: p.x, z: p.z, a: p.aim });
+  for (const e of cone(S, p, TORCH_LONG, TORCH_ARC)) {
+    if (!S.map.los(p.x, p.z, e.x, e.z)) continue;
+    ignite(S, e, p);
+    S.hit(e, p.s.dmg * 0.34, { proc: 0.25, dir: S.dirTo(p, e), kind: 'burn' });
+  }
+}
+
 /** What casting did: 'wait' keeps the press for later, false means nothing happened and nothing is spent. */
 export type Cast = (S: Sim, p: Player, I: Input) => 'wait' | false | void;
 export interface SkillSet {
@@ -341,11 +355,15 @@ export interface SkillSet {
   dash?: number;
   /** Use the first skill's key without spending a charge. */
   altFree?(S: Sim, p: Player): boolean;
+  /** The same for the ultimate. */
+  specFree?(S: Sim, p: Player): boolean;
+  /** Sees to the items an ultimate sets off by itself. */
+  ownSpec?: boolean;
   update(S: Sim, p: Player, I: Input, dt: number): void;
   /** By skill index, 1 to 3. */
   cast: Record<number, Cast>;
 }
-export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
+export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
   brood: {
     update(S, p, I, dt) {
       const s = p.s;
@@ -519,6 +537,58 @@ export const DIVERS: Record<'brood' | 'mako', SkillSet> = {
         p.cull = { ...c, t: CULL_T };
         p.inv = Math.max(p.inv, 0.4);
         S.emit('mark', { x: c.x, z: c.z });
+      },
+    },
+  },
+  flare: {
+    dash: 2,
+    ownSpec: true,
+    specFree(S, p) {
+      if (!(p.melt > 0)) return false;
+      douse(S, p);
+      return true;
+    },
+    speed: (S, p) => (p.shot > 0 ? 0.85 : 1),
+    update(S, p, I, dt) {
+      stepMelt(S, p, dt);
+      p.shot = Math.max(0, p.shot - dt * 8 * p.s.as);
+      if (!I.fire || p.dash || p.shot > 0) return;
+      p.shot = 1;
+      torch(S, p);
+    },
+    cast: {
+      1(S, p, I) {
+        throwFlare(S, p, cursor(p, I, 11));
+        p.pose[1] = 1;
+        S.emit('throw', { x: p.x, z: p.z });
+      },
+      2(S, p, I) {
+        const d = Math.max(3.5, Math.min(7.5, hyp(I.ax - p.x, I.az - p.z))),
+          met = new Set<Enemy>();
+        let fire = false;
+        p.inv = Math.max(p.inv, d / 30 + 0.15);
+        p.dash = {
+          t: d / 30,
+          x: Math.sin(p.aim),
+          z: Math.cos(p.aim),
+          s: 30,
+          tick() {
+            for (const e of S.enemies)
+              if (live(e) && hyp(e.x - p.x, e.z - p.z) < e.r + 1.2) {
+                met.add(root(e));
+                if (root(e).burn > 0) fire = true;
+              }
+            if (!fire) return;
+            for (const e of met) ignite(S, e, p);
+            met.clear();
+          },
+        };
+        S.emit('dash', { x: p.x, z: p.z, kind: 'carry' });
+      },
+      3(S, p) {
+        if (light(S, p)) return;
+        S.emit('poor');
+        return false;
       },
     },
   },

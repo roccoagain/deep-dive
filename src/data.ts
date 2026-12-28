@@ -333,6 +333,57 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     ],
     cds: [0, 4, 5.5, 14],
   },
+  flare: {
+    traits: [2, 3, 2],
+    passive: [
+      'Catching',
+      'Burning enemies set others beside them alight, and burn 30% harder for each burning neighbor, up to 5. An enemy alone goes out in 3 s. Two burning neighbors keep it going.',
+    ],
+    look: ['#9fdcff', '#c3ccd6'],
+    tips: [
+      'Enemies are your fuel. Let them bunch up, then light one.',
+      'A crowd keeps itself burning. Turn the torch on whoever has not caught yet.',
+      'A burning enemy throws sparks as it dies, so the fire moves on to the next.',
+      'Alone, a boss goes out quickly. Stick a flare to it, or stand beside it in Meltdown.',
+      'Switch Meltdown on when the crowd closes in, and off before the next hit could finish you.',
+    ],
+    name: 'Flare',
+    role: 'Arsonist, spreading fire',
+    hp: 110,
+    spd: 7,
+    heft: [16, 18, 24],
+    dmg: 12,
+    armor: 6,
+    skills: [
+      [
+        'Cutting torch',
+        'Hold for a short white-hot jet that burns 8 times a second for 34% each and sets everything it touches alight.',
+        [
+          ['Torch', 0.34],
+          ['Burning alone, a second', 0.7],
+          ['In a crowd, a second', 1.75],
+        ],
+      ],
+      [
+        'Flare',
+        'Throw a flare that burns for 6 s, stuck to the enemy it hits or lying on the floor. It counts as three burning neighbors.',
+        [],
+      ],
+      [
+        'Carry',
+        'Dash to your cursor, untouchable. Pass through anything burning and everything you touch catches too.',
+        [],
+      ],
+      [
+        'Meltdown',
+        'Switch it on to catch fire yourself, and off again whenever you like. Everything close to you burns, even what just went out, and twice as hot. You count as four burning neighbors. It costs 7% of your health a second and goes out by itself at 20%. Items that work on your ultimate do so once every 14 s.',
+        [
+          ['Beside you, a second', 3.08],
+        ],
+      ],
+    ],
+    cds: [0, 6, 5, 2],
+  },
 };
 
 // cost = director credits, also sets reward. minC = pressure needed before it can appear.
