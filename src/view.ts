@@ -2535,6 +2535,7 @@ export class View {
       if (e.type === 'jelly') s *= 1 + 0.12 * Math.sin(this.t * 4 + e.seed * 9) + 0.2 * e.pose[0];
       if (e.type === 'coilseg' && e.tail) s *= 0.8;
       if (own.stun > 0) s *= 1 + 0.05 * Math.sin(this.t * 40);
+      else if (own.panic! > 0) s *= 1 + 0.07 * Math.sin(this.t * 34 + e.seed * 9);
       const y =
         (e.y || 0) + (e.def.fly && !e.part && e.type !== 'coil' ? Math.sin(this.t * 2.4 + e.seed * 9) * 0.12 : 0);
       // rocked back by the blow, shuddering while time is stopped
@@ -2609,6 +2610,11 @@ export class View {
       }
       if (e.toxin > 3 && R() < 0.1)
         this.part(e.x + rr(-0.4, 0.4), 1.3, e.z, { vy: 1.6, c: C.green, s: 3, sh: 2, k: 0.4, life: 0.6 });
+      if (own.panic! > 0 && e === own && R() < dt * 26) {
+        // beads of sweat fly off it, left and right, as it bolts
+        const u = R() < 0.5 ? -1 : 1;
+        this.part(e.x, 1.7 * s, e.z, { vx: u * rr(2, 4), vz: rr(-1, 1), vy: rr(3, 5), c: C.white, s: 3, g: 12, life: 0.4 });
+      }
       if (own.burn > 0) this.flames(S, e, dt);
       else if (own.heat > 0.1 && own.lick && e === own) {
         // the fire next door reaches over, more often the closer it is to catching

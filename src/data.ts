@@ -342,12 +342,12 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     traits: [2, 3, 2],
     passive: [
       'Catching',
-      'Burning enemies set others beside them alight, and burn 30% harder for each burning neighbor, up to 5. An enemy alone goes out in 3 s. Two burning neighbors keep it going.',
+      'Enemies that catch fire panic and run for 1.3 s, bosses aside. Burning enemies set others beside them alight, and burn 30% harder for each burning neighbor, up to 5. An enemy alone goes out in 3 s. Two burning neighbors keep it going.',
     ],
     look: ['#9fdcff', '#c3ccd6'],
     tips: [
       'Enemies are your fuel. Let them bunch up, then light one.',
-      'A crowd keeps itself burning. Turn the torch on whoever has not caught yet.',
+      'A panicking enemy cannot attack, and runs to its friends with the fire. Turn the torch on whoever has not caught yet.',
       'A burning enemy throws sparks as it dies, so the fire moves on to the next.',
       'Alone, a boss goes out quickly. Stick a flare to it, or stand beside it in Meltdown.',
       'Switch Meltdown on when the crowd closes in, and off before the next hit could finish you.',
@@ -362,17 +362,17 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     skills: [
       [
         'Cutting torch',
-        'Hold for a short white-hot jet that burns 8 times a second for 34% each and sets everything it touches alight.',
+        'Hold for a white-hot jet that burns 8 times a second for 50% each and sets everything it touches alight.',
         [
-          ['Torch', 0.34],
+          ['Torch', 0.5],
           ['Burning alone, a second', 0.7],
           ['In a crowd, a second', 1.75],
         ],
       ],
       [
         'Flare',
-        'Throw a flare that burns for 6 s, stuck to the enemy it hits or lying on the floor. It counts as three burning neighbors.',
-        [],
+        'Throw a flare that burns for 6 s, stuck to the enemy it hits or lying on the floor. It counts as three burning neighbors, and what it sticks to burns three times as hot.',
+        [['Stuck to an enemy, a second', 3.99]],
       ],
       [
         'Carry',

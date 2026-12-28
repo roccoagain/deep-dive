@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { ignite, throwFlare } from '../src/fire';
+import { ignite, PANIC_T, throwFlare } from '../src/fire';
 import { Sim } from '../src/sim';
-import type { ClassId, Enemy, Input } from '../src/types';
+import type { ClassId, Enemy, EnemyId, Input } from '../src/types';
 
 const dt = 1 / 60;
 /** An empty stage in the open, with tough enemies that stay where they are put: offsets from a spot near the diver. */
@@ -87,6 +87,63 @@ test('the torch lights what it touches', () => {
   run(0.3);
   expect(L[0]!.burn).toBeGreaterThan(0);
   expect(L[1]!.burn).toBe(0);
+});
+
+/** Enemies free to move, the diver untouchable. */
+const loose = (type: EnemyId, spots: [number, number][]) => {
+  const q = pit([]);
+  q.p.inv = 1e9;
+  const L = spots.map(([x, z]) => {
+    const e = q.S.spawn(type, q.p.x + x, q.p.z + z, { spawnT: 0 });
+    e.hp = e.maxHp = 1e6;
+    return e;
+  });
+  return { ...q, L };
+};
+const from = (e: Enemy, q: { x: number; z: number }) => Math.hypot(e.x - q.x, e.z - q.z);
+
+test('an enemy that catches drops its attack and runs, then comes back', () => {
+  const { S, p, L, run } = loose('skitter', [[3, 0]]),
+    e = L[0]!;
+  e.state = 'wind';
+  ignite(S, e, p);
+  run(PANIC_T - 0.1);
+  expect(e.state).toBe('idle');
+  const far = from(e, p);
+  expect(far).toBeGreaterThan(6);
+  // being kept alight does not frighten it again
+  run(1.5, () => ignite(S, e, p));
+  expect(from(e, p)).toBeLessThan(far);
+});
+
+test('it runs to someone who is not burning, and takes the fire there', () => {
+  const { S, p, L, run } = loose('skitter', [[3, 0], [6, 5]]);
+  L[1]!.root = 99;
+  ignite(S, L[0]!, p);
+  run(3);
+  expect(L[1]!.burn).toBeGreaterThan(0);
+});
+
+test('a warned blow is called off, and a boss does not run', () => {
+  const { S, p, L, run } = loose('jelly', [[3, 0]]);
+  L[0]!.cd = 0;
+  run(0.3);
+  expect(S.zones.some(z => z.src === L[0])).toBe(true);
+  ignite(S, L[0]!, p);
+  expect(S.zones.some(z => z.src === L[0])).toBe(false);
+  const boss = loose('crab', [[6, 0]]);
+  ignite(boss.S, boss.L[0]!, boss.p);
+  expect(boss.L[0]!.panic || 0).toBe(0);
+});
+
+test('a flare burns what it is stuck to three times as hot', () => {
+  const stuck = pit([[0, 0]]),
+    by = pit([[0, 0]]);
+  throwFlare(stuck.S, stuck.p, stuck.L[0]!);
+  throwFlare(by.S, by.p, { x: by.L[0]!.x + 1.8, z: by.L[0]!.z });
+  ignite(by.S, by.L[0]!, by.p);
+  for (const q of [stuck, by]) q.run(3);
+  expect(lost(stuck.L[0]!) / lost(by.L[0]!)).toBeCloseTo(3, 0);
 });
 
 test('a flare keeps a lone enemy burning', () => {

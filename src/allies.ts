@@ -16,7 +16,7 @@ const RANGE: Record<ClassId, number> = {
     marlin: 1.7,
     brood: 7,
     mako: 1.7,
-    flare: 3.2,
+    flare: 4.6,
   },
   D: Pt = { x: 0, z: 0 };
 // The skill that gets each diver somewhere faster.
@@ -448,7 +448,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     case 'flare':
       if (big && td < 9 && can(0.04)) I.alt = true;
       if (near > 2 && td < 5 && can(0.02)) I.util = true;
-      if (!(p.melt > 0) && (near > 4 || big) && td < 4 && p.hp > p.maxHp * 0.7 && can(0.03)) I.spec = true;
+      if (!(p.melt > 0) && near > 4 && td < 4.5 && p.hp > p.maxHp * 0.7 && can(0.03)) I.spec = true;
       break;
     case 'mako': {
       if (mark) break;
