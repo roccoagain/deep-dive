@@ -324,8 +324,8 @@ export class View {
     this.props = sc.props;
     this.plights = sc.lights;
     this.p.length = this.ch.length = this.gfx.length = this.fl.length = this.arcs.length = this.cry.length = 0;
-    // the lay of the land, once, on arrival
-    this.ping = { x: S.p.x, z: S.p.z, t: -0.5 };
+    // no sonar carries over from the last stage
+    this.ping = null;
     r.cam.x = S.p.x;
     r.cam.z = S.p.z;
     r.gasClean = false;
