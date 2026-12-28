@@ -1,7 +1,8 @@
-// Attack and four skills for Brood, Mako and Flare.
+// Attack and skills for Brood, Mako and Flare. Brood's crabs are in brood.ts.
 // No import from sim.js: it imports this file.
-import type { Crab, Enemy, Input, Player, Pt } from './types';
+import type { Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
+import { callHome, crown, scuttle, stepBrood } from './brood';
 import { douse, ignite, light, stepMelt, throwFlare } from './fire';
 const angDiff = (a: number, b: number) => {
   let d = (a - b) % (Math.PI * 2);
@@ -45,129 +46,6 @@ const cursor = (p: Player, I: Input, max: number) => {
   const d = Math.min(max, hyp(I.ax - p.x, I.az - p.z));
   return { x: p.x + Math.sin(p.aim) * d, z: p.z + Math.cos(p.aim) * d };
 };
-
-// ----- Brood -----
-export const BROOD_MAX = 8;
-export function hatch(S: Sim, p: Player, x: number, z: number, n = 1) {
-  const C = p.crabs || (p.crabs = []);
-  while (n-- > 0 && C.length < BROOD_MAX) {
-    C.push({ x, z, y: 0, vx: 0, vz: 0, rot: S.R() * 6.28, cd: S.R() * 0.4, a: S.R() * 6.28, walk: 0, age: 0, bite: 0 });
-    S.emit('hatch', { x, z });
-  }
-}
-const leap = (c: Crab, x: number, z: number, i: number) => {
-  c.leap = { x0: c.x, z0: c.z, x1: x, z1: z, t: -0.03 * i, T: 0.3 + hyp(x - c.x, z - c.z) * 0.02 };
-};
-/** Bites until a crab molts. */
-const MOLT = 8;
-function stepCrabs(S: Sim, p: Player, dt: number) {
-  const s = p.s,
-    C = p.crabs || [],
-    M = S.map;
-  if (p.focus && (p.focus.dead || p.focus.hidden || hyp(p.focus.x - p.x, p.focus.z - p.z) > 17)) p.focus = null;
-  C.forEach((c: Crab, i: number) => {
-    c.age += dt;
-    c.bite = Math.max(0, c.bite - dt * 5);
-    if (hyp(c.x - p.x, c.z - p.z) > 24) {
-      c.x = p.x;
-      c.z = p.z;
-      c.leap = null;
-    }
-    if (c.leap) {
-      const l = c.leap;
-      l.t += dt;
-      const u = Math.max(0, Math.min(1, l.t / l.T));
-      c.x = l.x0 + (l.x1 - l.x0) * u;
-      c.z = l.z0 + (l.z1 - l.z0) * u;
-      c.y = Math.sin(u * Math.PI) * 1.9;
-      c.rot = Math.atan2(l.x1 - l.x0, l.z1 - l.z0);
-      if (u >= 1) {
-        c.leap = null;
-        c.y = 0;
-        if (M.blocked(c.x, c.z)) {
-          const q = M.freeNear(c.x, c.z, 0.3);
-          c.x = q.x;
-          c.z = q.z;
-        }
-        S.blast(c.x, c.z, 1.7, s.dmg * 1.25, { proc: 0.4, stun: 0.5, quiet: 1, from: c });
-        S.emit('crash', { x: c.x, z: c.z, r: 1 });
-      }
-      return;
-    }
-    c.tT = (c.tT || 0) - dt;
-    if (c.tT <= 0 || (c.t && (c.t.dead || c.t.hidden))) {
-      c.tT = 0.3 + S.R() * 0.2;
-      let b: Enemy | null = null,
-        bd = 9;
-      for (const e of S.enemies) {
-        if (!live(e) || !e.awake || hyp(e.x - p.x, e.z - p.z) > (p.huddle > 0 ? 3.6 : 13)) continue;
-        const d = hyp(e.x - c.x, e.z - c.z) - e.r - (root(e) === p.focus ? 8 : 0);
-        if (d < bd) {
-          bd = d;
-          b = e;
-        }
-      }
-      c.t = b;
-    }
-    let tx: number,
-      tz: number,
-      sp = 9.2;
-    const t = c.t;
-    if (t) {
-      const d = hyp(t.x - c.x, t.z - c.z);
-      c.a += dt * (i % 2 ? 1.6 : -1.6);
-      tx = t.x + Math.sin(c.a) * t.r * 0.8;
-      tz = t.z + Math.cos(c.a) * t.r * 0.8;
-      c.cd -= dt * s.as;
-      if (d < t.r + 0.85 && c.cd <= 0) {
-        c.cd = 0.62;
-        c.bite = 1;
-        if (!c.big && (c.fed = (c.fed || 0) + 1) >= MOLT) {
-          c.big = 1;
-          S.emit('molt', { x: c.x, z: c.z });
-        }
-        S.hit(t, s.dmg * 0.62 * (c.big ? 1.7 : 1) * (root(t) === p.focus ? 1.3 : 1), {
-          proc: 0.3,
-          from: c,
-          dir: Math.atan2(t.x - c.x, t.z - c.z),
-        });
-      }
-    } else {
-      const a = (i / C.length) * 6.283 + S.time * 0.25;
-      const R = p.huddle > 0 ? 1.15 : 1.7;
-      tx = p.x + Math.sin(a) * R;
-      tz = p.z + Math.cos(a) * R;
-    }
-    let dx = tx - c.x,
-      dz = tz - c.z,
-      l = hyp(dx, dz) || 1;
-    if (!t) sp = Math.min(11, l * 3.4);
-    if (!t && l > 3 && !M.los(c.x, c.z, p.x, p.z)) {
-      const D: Pt = { x: 0, z: 0 };
-      M.flowDir(p.flow, c.x, c.z, D);
-      dx = D.x;
-      dz = D.z;
-      l = 1;
-    }
-    const k = 1 - Math.exp(-10 * dt);
-    c.vx += ((dx / l) * Math.min(sp, l * 9) - c.vx) * k;
-    c.vz += ((dz / l) * Math.min(sp, l * 9) - c.vz) * k;
-    c.x += c.vx * dt;
-    c.z += c.vz * dt;
-    M.collide(c, 0.25);
-    if (M.blocked(c.x, c.z)) {
-      c.x = c.fx ?? p.x;
-      c.z = c.fz ?? p.z;
-    } else {
-      c.fx = c.x;
-      c.fz = c.z;
-    }
-    const v = hyp(c.vx, c.vz);
-    c.walk += v * dt * 3;
-    if (t) c.rot = Math.atan2(t.x - c.x, t.z - c.z);
-    else if (v > 0.6) c.rot = Math.atan2(c.vx, c.vz);
-  });
-}
 
 // ----- Mako: a gaff that stabs or hooks, a dash with an echo, and an execute that pays -----
 export const prey = (e: Enemy) => (e.elite || e.boss) && !e.owner && e.hp <= e.maxHp * (e.boss ? 0.15 : 0.5);
@@ -365,96 +243,12 @@ export interface SkillSet {
 }
 export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
   brood: {
-    update(S, p, I, dt) {
-      const s = p.s;
-      if (!p.crabs) hatch(S, p, p.x, p.z, 4);
-      if (p.crabs!.length < 5 && (p.hatchT = (p.hatchT ?? 4) - dt * s.as) <= 0) {
-        p.hatchT = 4;
-        hatch(S, p, p.x, p.z);
-      }
-      stepCrabs(S, p, dt);
-      p.shot = Math.max(0, p.shot - dt * s.as * 2.8);
-      if (I.fire && p.shot <= 0 && !p.dash) {
-        p.shot = 1;
-        p.pose[0] = 1;
-        const x = p.x + Math.sin(p.aim) * 0.7,
-          z = p.z + Math.cos(p.aim) * 0.7,
-          k = S.map.blocked(x, z);
-        S.emit('sling', { x: p.x, z: p.z, a: p.aim });
-        S.shoot({
-          x: k ? p.x : x,
-          z: k ? p.z : z,
-          a: p.aim + S.R.range(-0.03, 0.03),
-          spd: 23,
-          dmg: s.dmg * 0.95,
-          r: 0.3,
-          life: 0.6,
-          kind: 'urchinshot',
-          proc: 0.8,
-          kb: 2,
-          focus: 1,
-        });
-      }
-    },
+    dash: 2,
+    update: stepBrood,
     cast: {
-      1(S, p, I) {
-        if (!p.crabs || !p.crabs.length) {
-          S.emit('poor');
-          return false;
-        }
-        const c = cursor(p, I, 13);
-        let b: Enemy | null = null,
-          bd = 4;
-        for (const e of S.enemies)
-          if (live(e)) {
-            const d = hyp(e.x - c.x, e.z - c.z) - e.r;
-            if (d < bd) {
-              bd = d;
-              b = e;
-            }
-          }
-        if (b) p.focus = root(b);
-        const t = b || c;
-        p.crabs.forEach((q, i) => {
-          const a = i * 2.4,
-            r = b ? b.r * 0.6 : 1;
-          leap(q, t.x + Math.sin(a) * r, t.z + Math.cos(a) * r, i);
-        });
-        hatch(S, p, p.x, p.z);
-        S.emit('sic', { x: t.x, z: t.z });
-      },
-      2(S, p) {
-        p.huddle = 3;
-        hatch(S, p, p.x, p.z);
-        for (const c of p.crabs!) {
-          c.t = null;
-          c.tT = 0;
-          if (!c.leap && hyp(c.x - p.x, c.z - p.z) > 3) leap(c, p.x + S.R.range(-1, 1), p.z + S.R.range(-1, 1), 0);
-        }
-        S.emit('huddle', { x: p.x, z: p.z });
-      },
-      3(S, p) {
-        const C = p.crabs;
-        if (!C || !C.length) {
-          S.emit('poor');
-          return false;
-        }
-        p.crabs = [];
-        C.forEach((c, i) =>
-          S.after(0.06 * i, () => {
-            S.emit('pop', { x: c.x, z: c.z });
-            S.blast(c.x, c.z, c.big ? 3.7 : 2.9, p.s.dmg * 3.4 * (c.big ? 1.8 : 1), {
-              proc: 0.8,
-              stun: 0.5,
-              col: 'fire',
-              from: c,
-            });
-          }),
-        );
-        S.after(1, () => {
-          if (!p.dead) hatch(S, p, p.x, p.z, 4);
-        });
-      },
+      1: callHome,
+      2: scuttle,
+      3: (S, p, I) => crown(S, p, cursor(p, I, 7)),
     },
   },
   mako: {

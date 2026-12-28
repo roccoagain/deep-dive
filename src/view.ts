@@ -17,6 +17,8 @@ import type {
 } from './types';
 import { H } from './map';
 import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
+import { FULL, KING_FORM, KING_T } from './brood';
+import { aboard } from './kits';
 import { rgb, glyph, PPU, SWIM_K, setView, INK, ROLE, type Batch, type CopyOpts, type Renderer } from './render';
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
@@ -100,10 +102,21 @@ const LINEUP: Record<ClassId, Vec3> = {
   flare: [2.3, 0.65, -0.4],
 };
 
+/** Where crabs ride on Brood: right, up and forward of her. */
+const PERCH: Vec3[] = [
+  [0, 1.42, -0.42],
+  [-0.42, 1.3, -0.02],
+  [0.42, 1.3, -0.02],
+  [0, 1.86, -0.08],
+  [-0.26, 0.98, -0.62],
+  [0.26, 0.98, -0.62],
+  [-0.46, 0.8, -0.22],
+  [0.46, 0.8, -0.22],
+];
+
 // A teammate's fight across the map stays quiet.
 const FAR = new Set<EventType>([
   'heave',
-  'huddle',
   'overclock',
   'shot',
   'hit',
@@ -138,8 +151,13 @@ const FAR = new Set<EventType>([
   'evisend',
   'hatch',
   'sling',
-  'sic',
-  'pop',
+  'latch',
+  'callhome',
+  'rip',
+  'claw',
+  'crown',
+  'kingup',
+  'kingdown',
   'crash',
   'sfx',
   'clank',
@@ -257,10 +275,10 @@ export class View {
   /** Marlin's headfirst swim: which way, where the stroke is, how flat he lies, and seconds since the dash ended. */
   swims = new WeakMap<Player, { rot: number; ph: number; up: number; since: number }>();
   /** How far each diver is into a move that is only drawn: seconds since Undertow, a roll and Cull's landing, and how
-   * huddled they are, 0 to 1. */
+   * high Brood's crabs have lifted her, 0 to 1. */
   moves = new WeakMap<Player, { gust: number; roll: number; land: number; duck: number; rot: number }>();
-  /** How far each crab has climbed into the shell around Brood, 0 to 1. */
-  shell = new WeakMap<Crab, number>();
+  /** Where each of Brood's crabs was last drawn, so that it climbs from place to place instead of jumping. */
+  perch = new WeakMap<Crab, Vec3>();
   /** Undertow's waves on their way out. gas: how much of the crest is Plume's gas. */
   waves: (Pt & { a: number; t: number; gas: number })[] = [];
   /** How a struck enemy rocks: seconds since the hit, and which way it was shoved. */
@@ -646,13 +664,53 @@ export class View {
             s: 3,
           });
           break;
-        case 'sic':
-          this.g(3, e.x, e.z, 4.5, C.white, 0.35);
-          this.g(3, e.x, e.z, 2.4, C.white, 0.25);
+        case 'latch':
+          this.burst(e.x, 0.8, e.z, 5, { v: 3, u: 3, life: 0.25, cs: [C.white, C.soft], s: 3, s2: 1, g: 8 });
           break;
-        case 'pop':
-          this.burst(e.x, 0.5, e.z, 10, { v: 8, u: 6, life: 0.5, cs: [C.white, C.hot], add: 1, s: 4, s2: 1 });
-          this.debris(e.x, 0.3, e.z, 4, 'teal', 0.7, 6);
+        case 'callhome':
+          // a ring drawn in, not thrown out
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * TAU;
+            this.part(e.x + Math.sin(a) * 4, 0.3, e.z + Math.cos(a) * 4, { vx: -Math.sin(a) * 11, vz: -Math.cos(a) * 11, d: 0, c: C.white, add: 1, s: 3, s2: 1, life: 0.3 });
+          }
+          this.g(3, e.x, e.z, 3, C.white, 0.25);
+          break;
+        case 'rip': {
+          // toward her, and bigger the fuller the crab was
+          const a = Math.atan2(p.x - e.x, p.z - e.z);
+          this.burst(e.x, 0.9, e.z, 5 + 12 * e.k, { v: 4 + 4 * e.k, u: 4, life: 0.4, cs: [C.white, C.hot], add: 1, s: 3 + 2 * e.k, s2: 1, g: 9 });
+          for (const u of [-0.4, 0, 0.4]) {
+            const X = Math.sin(a + u),
+              Z = Math.cos(a + u),
+              l = 1 + 1.6 * e.k;
+            this.arcs.push({ seg: [[[e.x - X * 0.4, 0.9, e.z - Z * 0.4], [e.x + X * l, 0.7, e.z + Z * l]]], c: C.white, life: 0.1, t: 0, w: 1 + 1.6 * e.k });
+          }
+          if (e.k >= 1) {
+            this.g(3, e.x, e.z, 3.4, C.white, 0.2);
+            this.shake(1.5);
+          }
+          break;
+        }
+        case 'claw':
+          this.g(4, e.x, e.z, 6.6, e.n ? C.white : C.soft, 0.16, { rot: e.a, y: 0.9, dir: 1 });
+          if (e.n) this.kick(e.a, 0.12);
+          break;
+        case 'crown':
+          this.g(3, e.x, e.z, 6, C.white, 0.45);
+          this.burst(e.x, 0.2, e.z, 16, { v0: 2, v: 5, u: 1.5, life: 0.5, c: C.dust, s: 6, s2: 2, sh: 1, d: 4 });
+          break;
+        case 'kingup':
+          this.g(3, e.x, e.z, 8 + 3 * e.s, C.white, 0.4);
+          this.g(11, e.x, e.z, 5 + e.s, C.dark, 2);
+          this.flash(e.x, 1, e.z, 10, C.white, 1.1, 0.25);
+          this.shake(4 + 3 * e.s);
+          this.debris(e.x, 0.5, e.z, 14, this.rockRamp(S), 1, 8);
+          this.burst(e.x, 0.6, e.z, 24, { v: 8, u: 5, life: 0.6, cs: [C.dust, C.white], s: 6, s2: 2, d: 3 });
+          break;
+        case 'kingdown':
+          this.g(3, e.x, e.z, 5 + 2 * e.s, C.white, 0.3);
+          this.burst(e.x, 1.2, e.z, 26, { v: 7, u: 6, life: 0.6, cs: [C.white, C.soft], s: 4, s2: 1, g: 10 });
+          this.debris(e.x, 1, e.z, 10, 'teal', 0.9, 7);
           break;
         case 'crash':
           this.g(3, e.x, e.z, e.r * 2.6, C.white, 0.2);
@@ -744,10 +802,6 @@ export class View {
         case 'heave':
           this.g(3, e.x, e.z, 3.6, C.soft, 0.25);
           this.burst(e.x, 0.4, e.z, 14, { v: 4, u: 5, life: 0.5, cs: [C.soft, C.hot], add: 1, s: 4, s2: 1 });
-          break;
-        case 'huddle':
-          this.g(3, e.x, e.z, 3.6, C.white, 0.25);
-          this.burst(e.x, 0.15, e.z, 12, { v0: 2, v: 4, u: 1.2, life: 0.4, c: C.dust, s: 5, s2: 2, sh: 1, d: 4 });
           break;
         case 'mark':
           for (const a of [0.785, -0.785])
@@ -1865,9 +1919,25 @@ export class View {
       lean = -1.1 * k;
       reachOut = -0.12 * k;
     } else if (p.cls === 'brood') {
-      mv.duck = clamp(mv.duck + (p.huddle > 0 ? dt / 0.12 : -dt / 0.22), 0, 1);
+      // sat on the backs of her crabs while they carry her
+      mv.duck = clamp(mv.duck + (p.dash && aboard(p) ? dt / 0.07 : -dt / 0.13), 0, 1);
       const k = mv.duck * mv.duck * (3 - 2 * mv.duck);
-      if (k > 0) o.fold = [0, 1.05 * k, 0.6 * k, k];
+      if (k > 0) {
+        o.fold = [-0.12 * k, 1.35 * k, 0.25 * k, 0.4 * k];
+        o.mv = (o.mv || 0) * (1 - k);
+        y += k * (0.72 + 0.07 * Math.sin(this.t * 60));
+        lean = 0.7 * k;
+      }
+      // thrown from the shoulder, or the whole body behind the claw
+      const c = p.pose[1];
+      if (c > 0.05) {
+        twist = 0.9 * c - 0.35;
+        lean = 1.2 * c;
+        reachOut = 0.3 * c;
+      } else if (p.pose[0] > 0.05) {
+        twist = -0.35 * p.pose[0];
+        lean = 0.6 * p.pose[0];
+      }
     } else if (p.cls === 'mako' && mv.land < 0.34) {
       // down on the gaff, then up off it
       const u = clamp((mv.land - 0.08) / 0.26, 0, 1),
@@ -2020,7 +2090,6 @@ export class View {
         this.part(p.x + Math.sin(a) * d, 0.2, p.z + Math.cos(a) * d, { vy: rr(2, 4), c: C.ice, s: 3, s2: 5, sh: 2, k: 0.5, life: 1, a: 0.8, g: -1 });
       }
     }
-    if (p.huddle > 0) r.ground.put(p.x, 0.08, p.z, 0, 3.6, 3.6, 0, 10, ...C.soft, 0.8);
     if (p.cls === 'mako') {
       const h = p.hook;
       if (h) {
@@ -2068,51 +2137,104 @@ export class View {
         else this.part(g.x, 1, g.z, { c: C.soft, s: 12, s2: 3, sh: 1, life: 0.3, a: 0.6 });
       }
     } else if (p.cls === 'brood') {
-      for (const c of p.crabs || []) {
-        const g = Math.min(1, c.age * 4),
-          in0 = this.shell.get(c) ?? 0,
-          // the ones with nothing to bite climb into a shell around Brood
-          home = p.huddle > 0 && !c.t && !c.leap && Math.hypot(c.x - p.x, c.z - p.z) < 2.6,
-          up = clamp(in0 + (home ? dt / 0.2 : -dt / 0.14), 0, 1),
-          u = up * up * (3 - 2 * up),
-          n = p.crabs!.indexOf(c),
-          top = n >= 5,
-          a = top ? (n - 5) * 2.094 + 0.5 : n * 1.2566 + 0.3,
-          out = top ? 0.34 : 0.62,
-          x = c.x + (p.x + Math.sin(a) * out - c.x) * u,
-          z = c.z + (p.z + Math.cos(a) * out - c.z) * u;
-        this.shell.set(c, up);
-        if (Math.abs(c.x - r.cam.x) > 19 || Math.abs(c.z - r.cam.z) > 16) continue;
-        this.B('crabling', 40).add(
-          x,
-          c.y + u * (top ? 1.05 : 0.3) + Math.sin(u * Math.PI) * 0.4,
-          z,
-          q16(c.rot + angDiff(a, c.rot) * u),
-          {
-            s: (c.big ? 1.25 : 0.8) * g,
-            id: ROLE.crew,
-            walk: c.walk + (up > 0 && up < 1 ? this.t * 30 : 0),
-            mv: Math.max(Math.min(1, Math.hypot(c.vx, c.vz) / 3), up < 1 ? up : 0.15),
-            pa: Math.max(c.bite, u * (0.75 + 0.25 * Math.sin(this.t * 7 + n * 2))), // claws out
-          },
-        );
-      }
-      if (p.focus && !p.focus.dead && p === S.me)
-        r.ground.put(
-          p.focus.x,
-          0.08,
-          p.focus.z,
-          0,
-          p.focus.r * 3 + 1,
-          p.focus.r * 3 + 1,
-          0,
-          10,
-          C.white[0],
-          C.white[1],
-          C.white[2],
-          0.9,
-        );
+      this.clutch(p, dt);
     }
+  }
+  /** Brood's crabs, wherever they are, and the king they make. */
+  clutch(p: Player, dt: number) {
+    const r = this.r,
+      K = p.king,
+      up = this.move(p).duck,
+      size = K ? 1.1 + 0.6 * K.s : 1,
+      // 0 to 1: the heap standing up as the king
+      risen = K ? clamp((K.t - KING_FORM * 0.55) / (KING_FORM * 0.45), 0, 1) : 0;
+    p.crabs?.forEach((c, n) => {
+      const g = Math.min(1, c.age * 4),
+        full = c.at === 'on' && c.meal >= FULL;
+      let x = c.x,
+        y = c.y,
+        z = c.z,
+        rot = c.rot,
+        // how fast it gets from where it was drawn to there
+        k = 40,
+        s = (c.big ? 0.95 : 0.68) * g,
+        busy = 0;
+      if (c.at === 'home') {
+        const [X, Y, Z] = PERCH[n % PERCH.length]!,
+          a = (n / Math.max(1, p.crabs!.length)) * TAU,
+          sn = Math.sin(p.rot),
+          cs = Math.cos(p.rot),
+          way = p.dash ? Math.atan2(p.dash.x, p.dash.z) : p.rot;
+        x = p.x + (X * cs + Z * sn) * (1 - up) + Math.sin(a) * 0.55 * up;
+        z = p.z + (Z * cs - X * sn) * (1 - up) + Math.cos(a) * 0.45 * up;
+        y = Y * (1 - up);
+        // crabs run sideways
+        rot = p.dash ? way + Math.PI / 2 : p.rot + (Z < 0 ? Math.PI : 0) + X;
+        s *= 0.72 + 0.28 * up;
+        k = p.dash ? 60 : 26;
+        busy = up;
+      } else if (c.at === 'on') {
+        const e = c.e!,
+          fed = Math.min(1, c.meal / FULL);
+        y = (e.def.fly ? 0.75 : 0.35) * (e.scale || 1) + (n % 3) * 0.2 + (e.y || 0) + 0.1 * c.bite;
+        s *= 1 + 0.45 * fed;
+        k = 30;
+      } else if (c.at === 'fly') rot = this.t * 26 + n;
+      else if (c.at === 'back') {
+        y = 0.12 + Math.abs(Math.sin(c.t * 24 + n)) * 0.3;
+        rot += Math.PI / 2;
+        busy = 1;
+        if (R() < dt * 50) this.part(x, 0.2, z, { c: C.dust, s: 6, s2: 2, sh: 1, a: 0.7, life: 0.35 });
+        r.beams.put(x - Math.sin(c.rot) * Math.min(1.6, c.t * 20), 0.4, z - Math.cos(c.rot) * Math.min(1.6, c.t * 20), 1, x, 0.4, z, 3, ...C.soft, 0.6);
+      } else if (c.at === 'king' && K) {
+        // up the heap in a spiral, then clinging to the shell
+        const a = n * 2.4 + K.rot,
+          top = n < 2,
+          d = (top ? 0.35 : 1.0) * size;
+        x = K.x + Math.sin(a) * d;
+        z = K.z + Math.cos(a) * d - 0.1;
+        y = ((top ? 1.32 : 0.8) - 0.55 * (1 - risen) * (top ? 0.4 : 1)) * size;
+        rot = a;
+        k = K.t < KING_FORM ? 13 : 40;
+        s *= 0.95;
+        busy = K.t < KING_FORM ? 1 : 0;
+      }
+      let w = this.perch.get(c);
+      if (!w) this.perch.set(c, (w = [x, y, z]));
+      const f = Math.hypot(w[0] - x, w[2] - z) > 14 ? 1 : 1 - Math.exp(-k * dt);
+      w[0] += (x - w[0]) * f;
+      w[1] += (y - w[1]) * f;
+      w[2] += (z - w[2]) * f;
+      if (Math.abs(w[0] - r.cam.x) > 19 || Math.abs(w[2] - r.cam.z) > 16) return;
+      const blink = full && Math.floor(this.t * 7 + n * 0.3) % 2;
+      this.B('crabling', 80).add(w[0], w[1], w[2], q16(rot), {
+        s,
+        id: ROLE.crew,
+        walk: c.walk + busy * this.t * 34,
+        mv: c.at === 'walk' || busy ? 1 : c.at === 'on' ? 0.4 : 0.1,
+        pa: Math.max(c.bite, c.at === 'fly' ? 1 : 0, c.at === 'down' ? 0.5 + 0.5 * Math.sin(this.t * 9 + n) : 0),
+        flash: blink ? 0.7 : 0,
+      });
+      if (full) r.light(w[0], w[1] + 0.3, w[2], 2.6, C.white, blink ? 0.7 : 0.3);
+    });
+    if (!K) return;
+    r.ground.put(K.x, 0.08, K.z, 0, 2.6 * size, 2.6 * size, 0, 10, ...C.soft, 0.8);
+    if (!risen) return;
+    const late = KING_T + KING_FORM - K.t,
+      // claws up, then down hard
+      lift = K.hit > 0 ? Math.min(1, (0.2 - K.hit) / 0.09) * Math.min(1, K.hit / 0.04) : 0;
+    this.B('king', 4).add(K.x, 0.12 * lift, K.z, q32(K.rot), {
+      s: size * (0.35 + 0.65 * risen),
+      id: ROLE.crew,
+      walk: K.walk,
+      mv: K.hit > 0 ? 0 : 1,
+      pa: lift,
+      squash: K.t < KING_FORM + 0.25 ? 0.25 * Math.sin((K.t - KING_FORM) * 25) : 0,
+      lx: -Math.sin(K.rot) * 0.15 * lift,
+      lz: -Math.cos(K.rot) * 0.15 * lift,
+      flash: late < 1.2 && Math.floor(late * 8) % 2 ? 0.5 : 0,
+    });
+    r.light(K.x, 1.8, K.z, 6, C.white, 0.6);
   }
   move(p: Player) {
     let m = this.moves.get(p);
@@ -2676,9 +2798,6 @@ export class View {
           }
           break;
         }
-        case 'urchinshot':
-          this.B('it_urchin', 24).add(s.x, 0.9, s.z, this.t * 11, { s: 0.6, id: ROLE.crew });
-          break;
         case 'wave':
           r.ground.put(s.x - Math.sin(s.a) * 1.5, 0.9, s.z - Math.cos(s.a) * 1.5, s.a, 5, 5, 0.62, 4, 1, 1, 1, 1);
           r.light(s.x, 1, s.z, 4, C.soft, 0.8);

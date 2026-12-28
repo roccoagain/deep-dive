@@ -41,7 +41,7 @@ import type {
   Zone,
   ZoneSpec,
 } from './types';
-import { hatch } from './divers';
+import { hatch } from './brood';
 import {
   CLASSES,
   ENEMIES,
@@ -61,7 +61,7 @@ import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
 import { newFire, sparks, stepFire, stepPanic, type Fire } from './fire';
-import { NAMES, stepKit, clearKit, huddled } from './kits';
+import { NAMES, stepKit, clearKit, shelled } from './kits';
 import { think, pickName } from './allies';
 
 export const TAU = Math.PI * 2;
@@ -338,8 +338,7 @@ export class Sim {
       linkCd: 0,
       resets: 0,
       evis: 0,
-      focus: null,
-      huddle: 0,
+      king: null,
       grey: 0,
       gaff: null,
       hook: null,
@@ -465,13 +464,10 @@ export class Sim {
       p.links = p.linkT = p.evis = 0;
       p.gaff = p.hook = p.echo = p.cull = null;
       clearKit(p);
-      p.focus = null;
       if (p.crabs)
         for (const c of p.crabs) {
-          c.x = c.fx = p.x + this.R.range(-1, 1);
-          c.z = c.fz = p.z + this.R.range(-1, 1);
-          c.t = c.leap = null;
-          c.y = 0;
+          c.x = p.x;
+          c.z = p.z;
         }
       p.swingT = 0;
       p.flow = this.map.flow(p.x, p.z);
@@ -819,7 +815,7 @@ export class Sim {
     if (p.cls === 'anchor' && p.pool) d *= 0.7;
     if (this.braced(p)) d *= 0.4;
     if (!o.dot && this.n('ledger')) p.gold -= Math.floor(p.gold * 0.15);
-    d *= 1 - huddled(p);
+    d *= 1 - shelled(p);
     const full = p.hp > p.maxHp * 0.9;
     if (p.shield > 0) {
       const a = Math.min(p.shield, d);
@@ -2667,7 +2663,6 @@ export class Sim {
                 e.kz += (p.z - e.z) * 2.4;
               }
               if (s.wound) this.wound(root);
-              if (s.focus) p.focus = root;
               if (s.steady) p.steady = Math.min(1, p.steady + 0.02);
               this.hit(e, s.dmg, { proc: s.proc, chain: s.chain, dir: s.a, kb: s.kb, kind: s.kind, stun: s.stun });
               if (s.pierce > 0) {

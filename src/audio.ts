@@ -178,10 +178,23 @@ const S: Sounds & { ui(): void } = {
     tone(520, 780, 0.3, 0.12, 'triangle', { echo: 1 });
   },
   heave: () => tone(120, 340, 0.25, 0.2, 'sawtooth'),
-  huddle: () => {
-    tone(260, 180, 0.18, 0.2, 'triangle');
-    hiss(900, 400, 0.2, 0.16, 2);
+  latch: () => gate('la', 0.05) && (tone(900, 300, 0.05, 0.12), hiss(3200, 1200, 0.05, 0.12, 2)),
+  callhome: () => {
+    tone(880, 1320, 0.09, 0.12, 'square');
+    tone(1320, 990, 0.16, 0.12, 'square', { at: 0.09, echo: 1 });
   },
+  rip: e =>
+    gate('rip', 0.03) &&
+    (hiss(r(1800, 2600), 400, 0.12 + 0.1 * e.k, 0.18 + 0.2 * e.k, 1.4), tone(300 - 120 * e.k, 60, 0.16, 0.1 + 0.16 * e.k, 'sawtooth')),
+  claw: e => (hiss(300, 1500, 0.13, 0.24, 1.6), e.n && tone(170, 60, 0.12, 0.26, 'triangle')),
+  crown: () => {
+    for (let i = 0; i < 7; i++) tone(260 + i * 70, 340 + i * 90, 0.07, 0.1, 'square', { at: i * 0.055 });
+  },
+  kingup: () => {
+    boom(1.2);
+    tone(70, 210, 0.5, 0.3, 'sawtooth', { echo: 1 });
+  },
+  kingdown: () => (hiss(2400, 300, 0.3, 0.26, 1.2), tone(300, 90, 0.3, 0.16, 'square')),
   dash: () => hiss(400, 2600, 0.2, 0.24, 1.4),
   swing: () => {
     tone(90, 130, 0.1, 0.08, 'triangle');
@@ -384,11 +397,6 @@ const S: Sounds & { ui(): void } = {
   },
   hatch: () => gate('ha', 0.06) && (tone(700, 1300, 0.09, 0.09, 'triangle'), hiss(2600, 900, 0.06, 0.08, 2)),
   sling: () => gate('sl', 0.05) && (hiss(500, 2400, 0.09, 0.16, 2), tone(260, 150, 0.07, 0.1, 'triangle')),
-  sic: () => {
-    tone(980, 980, 0.07, 0.12, 'square');
-    tone(1300, 1300, 0.12, 0.12, 'square', { at: 0.08 });
-  },
-  pop: () => gate('po', 0.05) && boom(0.8),
   crash: e => gate('cr', 0.05) && boom(0.35 + e.r * 0.2),
   sfx: e => {
     const k = e.k;

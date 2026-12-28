@@ -105,7 +105,6 @@ export type ShotKind =
   | 'hook'
   | 'flask'
   | 'wave'
-  | 'urchinshot'
   | 'harpoon'
   | 'piranha'
   | 'spine'
@@ -306,13 +305,18 @@ export interface Crab extends Pt {
   walk: number;
   age: number;
   bite: number;
-  tT?: number;
-  t?: Enemy | null;
-  fed?: number;
+  /** On her, thrown, on an enemy, sitting where it fell, walking home, rushing home, or part of the king. */
+  at: 'home' | 'fly' | 'on' | 'down' | 'walk' | 'back' | 'king';
+  /** Seconds spent doing that. */
+  t: number;
+  /** Who it is on, and bites taken there. */
+  e: Enemy | null;
+  meal: number;
+  /** Bites ever taken. */
+  fed: number;
   big?: Flag;
-  fx?: number;
-  fz?: number;
-  leap?: { x0: number; z0: number; x1: number; z1: number; t: number; T: number } | null;
+  /** Who it has already run over on this way home. */
+  hits?: Set<Enemy>;
 }
 export interface Hook extends Pt {
   vx: number;
@@ -473,8 +477,8 @@ export interface Player extends Pt {
   // Brood
   crabs?: Crab[];
   hatchT?: number;
-  focus: Enemy | null;
-  huddle: number;
+  /** All her crabs in one: n is their weight, s its size from 0 to 1, hit the time until its claws land. */
+  king: (Pt & { t: number; n: number; s: number; rot: number; walk: number; blow: number; hit: number; up: Flag }) | null;
   // Flare
   /** Seconds Meltdown has been on, 0 when it is off, and when it can next set off items. */
   melt: number;
@@ -674,7 +678,6 @@ export interface Shot extends Pt {
   ghost?: Flag;
   yank?: Flag;
   wound?: Flag;
-  focus?: Flag;
   /** Landing it builds Riveter's Steady hands. */
   steady?: Flag;
   src?: Attacker | null;
@@ -868,7 +871,7 @@ export interface EventMap {
   // skills
   shot: Pt & { kind: ShotKind; a: number; hot?: Flag };
   overclock: Pt;
-  dash: Pt & { kind: 'skewer' | 'backwash' | 'roll' | 'carry' };
+  dash: Pt & { kind: 'scuttle' | 'skewer' | 'backwash' | 'roll' | 'carry' };
   windup: Pt;
   refund: Pt;
   swing: Pt & { a: number; dir: number };
@@ -897,9 +900,14 @@ export interface EventMap {
   hatch: Pt;
   molt: Pt;
   sling: Pt & { a: number };
-  sic: Pt;
-  huddle: Pt;
-  pop: Pt;
+  latch: Pt;
+  callhome: Pt;
+  /** k: how full the crab was, 0 to 1. */
+  rip: Pt & { k: number };
+  claw: Pt & { a: number; n: number };
+  crown: Pt;
+  kingup: Pt & { s: number };
+  kingdown: Pt & { s: number };
   crash: Pt & { r: number; wall?: Flag };
   gut: Pt & { a: number; dir: number; n: number };
   gaff: Pt & { a: Pt; b: Pt; n: number };
