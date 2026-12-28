@@ -334,7 +334,7 @@ function cull(S: Sim, p: Player, c: Pt) {
 }
 
 // ----- Flare: a torch that lights them, and two ways to move the fire. The fire itself is in fire.ts -----
-export const TORCH_LONG = 5.2;
+export const TORCH_LONG = 6.4;
 const TORCH_ARC = 0.6;
 function torch(S: Sim, p: Player) {
   p.pose[0] = 1;
@@ -342,7 +342,7 @@ function torch(S: Sim, p: Player) {
   for (const e of cone(S, p, TORCH_LONG, TORCH_ARC)) {
     if (!S.map.los(p.x, p.z, e.x, e.z)) continue;
     ignite(S, e, p);
-    S.hit(e, p.s.dmg * 0.34, { proc: 0.25, dir: S.dirTo(p, e), kind: 'burn' });
+    S.hit(e, p.s.dmg * 0.5, { proc: 0.25, dir: S.dirTo(p, e), kind: 'burn' });
   }
 }
 

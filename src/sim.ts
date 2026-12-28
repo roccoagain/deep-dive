@@ -60,7 +60,7 @@ import { GameMap, rng, N, H } from './map';
 import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
-import { newFire, sparks, stepFire, type Fire } from './fire';
+import { newFire, sparks, stepFire, stepPanic, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, huddled } from './kits';
 import { think, pickName } from './allies';
 
@@ -2455,7 +2455,8 @@ export class Sim {
       }
       const ox = e.x,
         oz = e.z;
-      if (!p.dead || e.boss) AI[e.type]?.(this, e, dt * (0.4 + 0.6 * slow), dt);
+      if (e.panic! > 0) stepPanic(this, e, dt);
+      else if (!p.dead || e.boss) AI[e.type]?.(this, e, dt * (0.4 + 0.6 * slow), dt);
       if (e.dead) continue;
       e.speed = Math.hypot(e.x - ox, e.z - oz) / dt;
       e.walk += (e.speed * dt * 2.4) / Math.sqrt(e.scale);

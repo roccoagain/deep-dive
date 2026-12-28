@@ -576,6 +576,8 @@ export interface Enemy extends Attacker {
   /** How close to catching, 0 to 1, and seconds until it can again after burning out. */
   heat: number;
   ash: number;
+  /** Seconds left of running from its own fire. */
+  panic?: number;
   /** The fire that is reaching for it. */
   lick?: Pt;
   /** Hits taken from someone with a Limpet Drill. */
