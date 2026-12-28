@@ -437,6 +437,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     case 'flare':
       if (big && td < 9 && can(0.04)) I.alt = true;
       if (near > 2 && td < 5 && can(0.02)) I.util = true;
+      if ((near > 4 || big) && td < 4 && p.hp > p.maxHp * 0.6 && can(0.03)) I.spec = true;
       break;
     case 'mako': {
       if (mark) break;

@@ -471,6 +471,9 @@ export interface Player extends Pt {
   hatchT?: number;
   focus: Enemy | null;
   huddle: number;
+  // Flare
+  /** Seconds of Meltdown left. */
+  melt: number;
   // Mako
   grey: number;
   gaff: { t: number } | null;
@@ -568,6 +571,8 @@ export interface Enemy extends Attacker {
   /** How close to catching, 0 to 1, and seconds until it can again after burning out. */
   heat: number;
   ash: number;
+  /** The fire that is reaching for it. */
+  lick?: Pt;
   /** Hits taken from someone with a Limpet Drill. */
   limpet?: number;
   dots: { dps: number; t: number; own: Player }[];
@@ -898,10 +903,13 @@ export interface EventMap {
   bounty: Pt & { n: number };
   torch: Pt & { a: number };
   /** An enemy caught fire, or stopped burning. */
-  ignite: Pt & { r: number };
+  /** from: the fire it caught from, when it was not lit by hand. */
+  ignite: Pt & { r: number; from?: Pt };
   fizzle: Pt;
   /** A thrown flare landed. */
   flare: Pt;
+  meltdown: Pt;
+  burnout: Pt;
   /** Cull can now execute something. Raised by the view, for its sound; the simulation never sends it. */
   prey: Pt;
 }

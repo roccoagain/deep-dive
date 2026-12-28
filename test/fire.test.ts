@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ignite, throwFlare } from '../src/fire';
+import { ignite, MELT_T, throwFlare } from '../src/fire';
 import { Sim } from '../src/sim';
 import type { ClassId, Enemy, Input } from '../src/types';
 
@@ -110,7 +110,61 @@ test('Carry takes the fire along, and does nothing without one', () => {
   }
 });
 
-test("Plume's gas and the fire ignore each other", () => {
+/** Meltdown among whoever is in the pit, the diver's health left to fall. */
+const melt = (spots: [number, number][]) => {
+  const q = pit(spots);
+  q.p.inv = 99;
+  q.I.spec = true;
+  q.S.step(dt, q.I);
+  return q;
+};
+
+test('Meltdown lights what is close, ashes too, and nothing further off', () => {
+  const { S, L, I } = pit([[-3, 0], [6, 0]]);
+  L[0]!.ash = 4;
+  I.spec = true;
+  S.step(dt, I);
+  S.step(dt, I);
+  expect(L[0]!.burn).toBeGreaterThan(0);
+  expect(L[1]!.burn).toBe(0);
+});
+
+test('Meltdown costs health, but never the last of it, and then goes out', () => {
+  const { S, p, I } = melt([[20, 0]]);
+  const full = p.maxHp;
+  for (let i = 0; i < 60; i++) S.step(dt, I);
+  expect(p.hp / full).toBeCloseTo(0.93, 1);
+  expect(p.hp).toBeLessThan(full * 0.95);
+  p.hp = 3;
+  for (let i = 0; i < (MELT_T - 1.2) * 60; i++) S.step(dt, I);
+  expect(p.hp).toBeGreaterThanOrEqual(1);
+  expect(p.dead).toBe(false);
+  for (let i = 0; i < 30; i++) S.step(dt, I);
+  expect(p.melt).toBe(0);
+});
+
+test('a burning kill makes Meltdown last longer, up to its full length', () => {
+  const { S, p, L } = melt([[-3, 0], [-3, 1.5]]);
+  ignite(S, L[0]!, p);
+  ignite(S, L[1]!, p);
+  p.melt = 2;
+  S.hit(L[0]!, 1e9);
+  expect(p.melt).toBeCloseTo(2.4, 5);
+  p.melt = MELT_T;
+  S.hit(L[1]!, 1e9);
+  expect(p.melt).toBe(MELT_T);
+});
+
+test('a lone enemy burns far hotter beside Meltdown', () => {
+  const lone = pit([[-3, 0]]),
+    beside = melt([[-3, 0]]);
+  ignite(lone.S, lone.L[0]!, lone.p);
+  lone.run(2);
+  beside.run(2);
+  expect(lost(beside.L[0]!) / lost(lone.L[0]!)).toBeCloseTo(4.4, 0);
+});
+
+test.each([false, true])("Plume's gas and the fire ignore each other (Meltdown: %p)", melted => {
   /** Three enemies in thick gas, alight, or both. Gas is topped up by hand so every run gets the same. */
   const go = (gas: boolean, fire: boolean) => {
     const { S, p, L, run } = pit([[0, 0], [2, 0], [4, 0]], ['plume']);
@@ -123,7 +177,10 @@ test("Plume's gas and the fire ignore each other", () => {
       return v;
     };
     let caught = 0;
-    if (fire) ignite(S, L[0]!, p);
+    if (fire) {
+      ignite(S, L[0]!, p);
+      p.melt = melted ? 3 : 0;
+    }
     run(4, () => {
       if (gas) for (const e of L) S.gas.add(0, e.x, e.z, 1.5, 0.1);
       if (!caught && L[2]!.burn > 0) caught = S.time;

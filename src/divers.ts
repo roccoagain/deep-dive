@@ -2,7 +2,7 @@
 // No import from sim.js: it imports this file.
 import type { Crab, Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
-import { ignite, throwFlare } from './fire';
+import { ignite, MELT_T, stepMelt, throwFlare } from './fire';
 const angDiff = (a: number, b: number) => {
   let d = (a - b) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -332,15 +332,15 @@ function cull(S: Sim, p: Player, c: Pt) {
 }
 
 // ----- Flare: a torch that lights them, and two ways to move the fire. The fire itself is in fire.ts -----
-const TORCH_LONG = 5.2,
-  TORCH_ARC = 0.6;
+export const TORCH_LONG = 5.2;
+const TORCH_ARC = 0.6;
 function torch(S: Sim, p: Player) {
   p.pose[0] = 1;
   S.emit('torch', { x: p.x, z: p.z, a: p.aim });
   for (const e of cone(S, p, TORCH_LONG, TORCH_ARC)) {
     if (!S.map.los(p.x, p.z, e.x, e.z)) continue;
     ignite(S, e, p);
-    S.hit(e, p.s.dmg * 0.28, { proc: 0.25, dir: S.dirTo(p, e), kind: 'burn' });
+    S.hit(e, p.s.dmg * 0.34, { proc: 0.25, dir: S.dirTo(p, e), kind: 'burn' });
   }
 }
 
@@ -538,6 +538,7 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
     dash: 2,
     speed: (S, p) => (p.shot > 0 ? 0.85 : 1),
     update(S, p, I, dt) {
+      stepMelt(S, p, dt);
       p.shot = Math.max(0, p.shot - dt * 8 * p.s.as);
       if (!I.fire || p.dash || p.shot > 0) return;
       p.shot = 1;
@@ -572,9 +573,10 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
         };
         S.emit('dash', { x: p.x, z: p.z, kind: 'carry' });
       },
-      3(S) {
-        S.emit('poor');
-        return false;
+      3(S, p) {
+        if (p.melt > 0) return 'wait';
+        p.melt = MELT_T;
+        S.emit('meltdown', { x: p.x, z: p.z });
       },
     },
   },

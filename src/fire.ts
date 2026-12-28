@@ -26,9 +26,18 @@ const SPARKS = 0.5;
 const LOOK = 0.1,
   TICK = 0.4;
 /** How many burning neighbors a thrown flare stands in for. */
-const FLARE_N = 2;
+const FLARE_N = 3;
 const FLARE_T = 6,
   FLIGHT = 0.25;
+/** Meltdown: how long it lasts, how far it reaches past a body, and what each burning kill adds. */
+export const MELT_T = 5,
+  MELT_R = 3.6;
+const MELT_KILL = 0.4,
+  /** Burning neighbors the diver stands in for, and how much hotter all fire in reach burns. */
+  MELT_N = 4,
+  MELT_HOTTER = 2,
+  /** Share of full health it costs a second. It never takes the last of it. */
+  MELT_COST = 0.07;
 
 export interface ThrownFlare extends Pt {
   own: Player;
@@ -53,28 +62,47 @@ const can = (e: Enemy) => !e.dead && !e.hidden && !e.shut && !e.owner && e.spawn
 const gap = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Set an enemy alight, or feed the fire it already carries. */
-export function ignite(S: Sim, hit: Enemy, own: Player) {
+export function ignite(S: Sim, hit: Enemy, own: Player, from?: Pt) {
   const e = hit.owner || hit;
   if (!can(e)) return;
   if (!(e.burn > 0)) {
     e.burnTk = 0;
-    S.emit('ignite', { x: e.x, z: e.z, r: e.r });
+    S.emit('ignite', { x: e.x, z: e.z, r: e.r, from: from && { x: from.x, z: from.z } });
   }
   e.burn = BURN_T;
   e.burnBy = own;
   e.heat = e.ash = 0;
+  e.lick = undefined;
 }
-function warm(S: Sim, e: Enemy, by: number, own: Player) {
+function warm(S: Sim, e: Enemy, by: number, own: Player, from: Pt) {
   if (e.burn > 0 || e.ash > 0) return;
   e.heat += by;
-  if (e.heat >= 1) ignite(S, e, own);
+  e.lick = from;
+  if (e.heat >= 1) ignite(S, e, own, from);
 }
 /** A burning enemy died: its fire looks for the next body. */
 export function sparks(S: Sim, e: Enemy) {
   const own = e.burnBy;
   if (!(e.burn > 0) || !own) return;
   for (const f of S.enemies)
-    if (f !== e && can(f) && gap(e, f) < e.r + f.r + REACH && S.map.los(e.x, e.z, f.x, f.z)) warm(S, f, SPARKS, own);
+    if (f !== e && can(f) && gap(e, f) < e.r + f.r + REACH && S.map.los(e.x, e.z, f.x, f.z)) warm(S, f, SPARKS, own, e);
+}
+/** Whoever lit an enemy that died burning gets a little more Meltdown out of it. */
+export function stoke(e: Enemy) {
+  const p = e.burnBy;
+  if (p && p.melt > 0) p.melt = Math.min(MELT_T, p.melt + MELT_KILL);
+}
+const melting = (S: Sim, p: Player, e: Enemy) =>
+  gap(p, e) < e.r + MELT_R && S.map.los(p.x, p.z, e.x, e.z);
+/** Flare is the fire: everything in reach burns, ashes or not, and so does the diver. */
+export function stepMelt(S: Sim, p: Player, dt: number) {
+  if (!(p.melt > 0)) return;
+  p.hp = Math.max(Math.min(p.hp, 1), p.hp - p.maxHp * MELT_COST * dt);
+  for (const e of S.enemies) if (can(e.owner || e) && !e.dead && !e.hidden && melting(S, p, e)) ignite(S, e, p);
+  if ((p.melt -= dt) <= 0) {
+    p.melt = 0;
+    S.emit('burnout', { x: p.x, z: p.z });
+  }
 }
 export function throwFlare(S: Sim, own: Player, to: Pt) {
   S.fire.flares.push({ own, x0: own.x, z0: own.z, x: to.x, z: to.z, t: 0, e: null });
@@ -114,27 +142,37 @@ export function stepFire(S: Sim, dt: number) {
   dt = F.t;
   F.t = 0;
   const hot = S.enemies.filter(e => e.burn > 0 && can(e)),
-    flares = F.flares.filter(lit);
+    flares = F.flares.filter(lit),
+    melts = S.team.filter(p => p.melt > 0 && !p.dead);
   for (const e of [...S.enemies]) {
     if (!can(e)) continue;
     // who is alight beside it
     let n = 0,
-      own: Player | undefined;
+      own: Player | undefined,
+      from: Pt | undefined,
+      hotter = 1;
     for (const h of hot)
       if (h !== e && !h.dead && gap(h, e) < h.r + e.r + REACH && S.map.los(h.x, h.z, e.x, e.z)) {
         n++;
         own ||= h.burnBy;
+        from ||= h;
       }
     for (const f of flares)
       if ((f.e && (f.e.owner || f.e) === e) || (gap(f, e) < e.r + REACH && S.map.los(f.x, f.z, e.x, e.z))) {
         n += FLARE_N;
         own ||= f.own;
+        from ||= f;
+      }
+    for (const p of melts)
+      if (melting(S, p, e)) {
+        n += MELT_N;
+        hotter = MELT_HOTTER;
       }
     if (e.burn > 0) {
       e.burnN = Math.min(n, HOTTEST);
       if ((e.burnTk += dt) >= TICK) {
         const by = e.burnBy!,
-          d = by.s.dmg * RATE * (1 + HOTTER * e.burnN) * e.burnTk * (0.6 + 0.4 * by.s.as);
+          d = by.s.dmg * RATE * (1 + HOTTER * e.burnN) * hotter * e.burnTk * (0.6 + 0.4 * by.s.as);
         e.burnTk = 0;
         S.as(by, () => S.hit(e, d, { proc: 0.15, dot: 1, kind: 'burn' }));
         if (e.dead) continue;
@@ -146,7 +184,7 @@ export function stepFire(S: Sim, dt: number) {
         S.emit('fizzle', { x: e.x, z: e.z });
       }
     } else if (e.ash > 0) e.ash = Math.max(0, e.ash - dt);
-    else if (n && own) warm(S, e, CATCH * Math.min(n, 3) * dt, own);
+    else if (n && own && from) warm(S, e, CATCH * Math.min(n, 3) * dt, own, from);
     else if (e.heat > 0) e.heat = Math.max(0, e.heat - dt * 0.5);
   }
 }

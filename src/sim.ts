@@ -60,7 +60,7 @@ import { GameMap, rng, N, H } from './map';
 import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
-import { newFire, sparks, stepFire, type Fire } from './fire';
+import { newFire, sparks, stepFire, stoke, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, huddled } from './kits';
 import { think, pickName } from './allies';
 
@@ -327,6 +327,7 @@ export class Sim {
       hot: 0,
       over: 0,
       heave: 0,
+      melt: 0,
       fist: false,
       mist: 0,
       mt: 0,
@@ -1237,7 +1238,10 @@ export class Sim {
     if ((k = n('smoker')))
       for (let i = 0; i < 1 + 2 * k; i++)
         this.after(0.35 + i * 0.45, () => this.blast(e.x, e.z, 3, S.dmg * 2.2, { proc: 0.3, col: 'fire' }));
-    if (e.burn > 0) sparks(this, e);
+    if (e.burn > 0) {
+      sparks(this, e);
+      stoke(e);
+    }
     if (this.gasOwner.cls === 'plume' && e.toxin > 1) {
       this.gas.add(0, e.x, e.z, 1.9, 0.75);
       this.emit('leak', { x: e.x, z: e.z });

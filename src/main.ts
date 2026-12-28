@@ -1,6 +1,7 @@
 // Input, menus, HUD, records and the frame loop.
 import type { ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
+import { MELT_T } from './fire';
 import { BROOD_MAX } from './divers';
 import { INK, Renderer, type Sheet } from './render';
 import { View } from './view';
@@ -576,7 +577,7 @@ function hud(dt: number) {
   for (const i of [1, 2, 3]) {
     const ready = p.ch[i] > 0 || (i === 1 && !!p.weapon),
       act =
-        (i === 3 && (p.over > 0 || p.pool || p.evis || p.cull)) ||
+        (i === 3 && (p.over > 0 || p.melt > 0 || p.pool || p.evis || p.cull)) ||
         (i === 2 && (p.dash || p.mist > 0 || p.heave > 0 || p.huddle > 0 || p.echo)) ||
         (i === 1 && (p.weapon || p.parry > 0));
     const cd = i ? S.cdOf(i) : 1,
@@ -666,7 +667,7 @@ function hud(dt: number) {
     anchor: () => ['Slam', p.weapon ? 0 : p.combo / 2],
     marlin: () => ['Combo', p.combo / 2],
     mako: () => ['Cold blood', p.grey / (p.maxHp * 0.4)],
-    flare: () => ['Alight', Math.min(1, S.enemies.filter(e => e.burn > 0 && !e.dead).length / 10)],
+    flare: () => p.melt > 0 ? ['Meltdown', p.melt / MELT_T] : ['Alight', Math.min(1, S.enemies.filter(e => e.burn > 0 && !e.dead).length / 10)],
     brood: () => ['Crabs', (p.crabs?.length || 0) / BROOD_MAX],
   };
   const ga = gauges[p.cls]?.();

@@ -71,7 +71,7 @@ const LOOK: Record<BiomeId | 'icon', Look> = {
   icon: { tone: '#f4f6f8', fog: '#000000', amb: 0.52, key: 0.71, caus: 0, snow: 0, lamp: 0 },
 };
 /** Ramps that keep their color on a grey body: what tells one diver from another, and ice on the frozen. */
-const KEEP = new Set<RampId>(['suitA', 'suitP', 'suitM', 'suitB', 'suitK', 'suitR', 'suitF', 'ice']);
+const KEEP = new Set<RampId>(['suitA', 'suitP', 'suitM', 'suitB', 'suitK', 'suitR', 'suitF', 'char', 'ice']);
 
 // ---------- what each color means ----------
 /** Who a model belongs to. It picks the outline, and what glows on it. */
@@ -709,6 +709,8 @@ void main() {
   float s = iA.w / uPPU;
   v.xy = floor(v.xy * uPPU + .5) / uPPU + (mod(iA.w, 2.) > .5 ? .5 / uPPU : 0.);
   v.xy += position.xy * s * (iB.y > 2.5 && iB.y < 3.5 ? vec2(5. / 7., 1.) : vec2(1.));
+  // fire stands on its spot, so what is in front of its foot hides it
+  if (iB.y > 6.5) v.y += .5 * s;
   q = position.xy + .5;
   vC = iC;
   vB = iB;
@@ -722,8 +724,9 @@ precision highp int;
 in vec2 q;
 flat in vec4 vC, vB;
 in float vD;
-uniform sampler2D tFont;
+uniform sampler2D tFont, tNoise;
 uniform ivec2 uPx;
+uniform float uT;
 ${FXD} out vec4 o;
 float bayer(ivec2 p) {
   p &= 3;
@@ -750,6 +753,31 @@ void main() {
   }
   if (s == 5 && abs(p.x) + abs(p.y) > 1.) discard;
   if (s == 6 && min(abs(p.x), abs(p.y)) > .2) discard;
+  if (s == 7) {
+    // a tongue of fire: a is how fiercely it burns, vB.z tells one from another
+    float u = q.y, sd0 = vB.z;
+    float n = texture(tNoise, vec2(p.x * .22 + sd0 * 3.7, u * .3 - uT * .75 + sd0)).r;
+    float m = texture(tNoise, vec2(p.x * .5 - sd0, u * .6 - uT * 1.3)).r;
+    float x = p.x + sin(uT * 7. + sd0 * 40. + u * 5.) * .22 * u;
+    float w = (.34 + .5 * a) * pow(max(0., 1. - u / (.45 + .55 * a)), .75) * smoothstep(-.12, .22, u);
+    float k = w - abs(x) + (.42 - n) * .75 * u + (.4 - m) * .3 * w;
+    if (w < .02 || k < .02) discard;
+    o = vec4(k > .34 ? vec3(1.) : k > .17 ? vec3(1., .96, .84) : vC.rgb * (k > .08 ? 1. : .55), 1.);
+    return;
+  }
+  if (s == 8) {
+    // a blaze: many tongues on one bed, rising and falling out of step
+    float u = q.y, sd0 = vB.z * 19.;
+    float x = p.x + sin(uT * 5. + sd0 + u * 6.) * .1 * u;
+    float t = max(pow(.5 + .5 * cos(x * 8.6 + sd0 + sin(uT * 2.3 + sd0) * .9), 2.8), .72 * pow(.5 + .5 * cos(x * 14. - sd0 * 1.7 - uT * 2.6), 2.2));
+    float n = texture(tNoise, vec2(p.x * .3 + vB.z * 3.1, u * .35 - uT * .8)).r;
+    float h = (1. - x * x) * (.13 + (.25 + .65 * a) * t * (.75 + .25 * sin(uT * 8. + x * 3. + sd0))) + (.4 - n) * .22;
+    float k = 1. - u / max(h, .001);
+    if (abs(x) > 1. || h < .03 || k < .03) discard;
+    if (k > .5 && u < .1 * x * x * 4. * n) discard;
+    o = vec4(k > .62 && abs(x) < .75 ? vec3(1.) : k > .36 ? vec3(1., .96, .84) : vC.rgb * (k > .16 ? 1. : .6), 1.);
+    return;
+  }
   if (a <= .01) discard;
   o = vec4(vC.rgb * a, a * (1. - vB.x));
 }
@@ -867,6 +895,21 @@ void main() {
     float n = texture(tNoise, vec2(q.x * .3, q.y * .12 - uT * .8)).r;
     c = e < .35 ? vec3(1.) : e < .7 + n * .3 ? c : c * .6;
     a = e < .8 ? .95 : .7 * dt(.5);
+  } else if (s == 108) {
+    // a cutting jet: a hard core with bright knots in it, and the water boiling around it
+    float u = q.y / sz.y, w = sz.x * .5;
+    float n = texture(tNoise, vec2(q.x * .35 + 3., q.y * .16 - uT * 2.6)).r;
+    float e = abs(q.x) / (w * (.16 + .84 * pow(u, .8)));
+    float fr = 1. - smoothstep(.62, 1., u + (n - .4) * .5);
+    if (e + n * .55 > 1.15 || fr < .05) discard;
+    float core = (.1 + .07 * abs(sin(q.y * 4.2 - uT * 3.))) * (1. - u * u) * w;
+    if (abs(q.x) < core)
+      c = vec3(1.);
+    else if (e + n * .5 < .72)
+      c = vec3(1., .96, .84);
+    else
+      c = c * (n > .5 ? .5 : .9);
+    a = abs(q.x) < core ? 1. : dt(fr * 1.3) * .95;
   } else if (s == 8) {
     if (r > R) discard;
     float an = atan(q.x, q.y);
