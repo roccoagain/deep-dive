@@ -136,14 +136,40 @@ test('a warned blow is called off, and a boss does not run', () => {
   expect(boss.L[0]!.panic || 0).toBe(0);
 });
 
-test('a flare burns what it is stuck to three times as hot', () => {
+test('a flare burns what it is stuck to five times as hot', () => {
   const stuck = pit([[0, 0]]),
     by = pit([[0, 0]]);
   throwFlare(stuck.S, stuck.p, stuck.L[0]!);
   throwFlare(by.S, by.p, { x: by.L[0]!.x + 1.8, z: by.L[0]!.z });
   ignite(by.S, by.L[0]!, by.p);
-  for (const q of [stuck, by]) q.run(3);
-  expect(lost(stuck.L[0]!) / lost(by.L[0]!)).toBeCloseTo(3, 0);
+  // the biggest single tick, since the two do not tick in step
+  const [a, b] = [stuck, by].map(q => {
+    let was = 0,
+      most = 0;
+    q.run(4, () => {
+      most = Math.max(most, lost(q.L[0]!) - was);
+      was = lost(q.L[0]!);
+    });
+    return most;
+  });
+  expect(a! / b!).toBeCloseTo(5, 1);
+});
+
+test('a flare stuck to an enemy halves what it deals, and only while it is stuck', () => {
+  const { S, p, L, run } = pit([[0, 0], [9, 0]]),
+    hit = (e: Enemy) => {
+      p.hp = p.maxHp;
+      p.inv = 0;
+      S.hurt(20, e);
+      return p.maxHp - p.hp;
+    },
+    full = hit(L[0]!);
+  throwFlare(S, p, L[0]!);
+  run(0.5);
+  expect(hit(L[0]!)).toBeCloseTo(full / 2);
+  expect(hit(L[1]!)).toBeCloseTo(full);
+  run(6);
+  expect(hit(L[0]!)).toBeCloseTo(full);
 });
 
 test('a flare keeps a lone enemy burning', () => {
