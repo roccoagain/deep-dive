@@ -9,9 +9,17 @@ export const segDist = (a: Pt, b: Pt, x: number, z: number) => {
   return hyp(x - a.x - dx * t, z - a.z - dz * t);
 };
 export const clearKit = (p: Player) => {
-  p.melt = p.heave = p.huddle = p.over = p.hot = 0;
+  p.melt = p.heave = p.over = p.hot = 0;
+  p.king = null;
+  for (const c of p.crabs || []) {
+    c.at = 'home';
+    c.e = null;
+    c.y = c.meal = 0;
+  }
 };
-export const huddled = (p: Player) => (p.huddle > 0 ? Math.min(0.6, 0.1 * (p.crabs?.length || 0)) : 0);
+/** Brood's crabs that are on her right now, and the share of damage they keep off. */
+export const aboard = (p: Player) => (p.crabs ? p.crabs.reduce((n, c) => n + +(c.at === 'home'), 0) : 0);
+export const shelled = (p: Player) => 0.06 * aboard(p);
 export function stepKit(p: Player, dt: number) {
-  for (const k of ['heave', 'huddle', 'over'] as const) if (p[k] > 0) p[k] -= dt;
+  for (const k of ['heave', 'over'] as const) if (p[k] > 0) p[k] -= dt;
 }

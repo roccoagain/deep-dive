@@ -1,6 +1,8 @@
 import type { Brain, ClassId, Enemy, Flow, Input, Player, Pt, Rng, SkillInput, Wander } from './types';
 import type { Sim } from './sim';
+import { FULL } from './brood';
 import { prey, called } from './divers';
+import { aboard } from './kits';
 // Teammate brains. Each bot fills in the same input a player would give: move, aim, and four buttons.
 const NAMES = ['Gil', 'Coral', 'Finn', 'Pearl', 'Skip', 'Brine', 'Sandy', 'Murray'];
 export const pickName = (R: Rng, used: (string | undefined)[]) => {
@@ -54,6 +56,8 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     fight = bs === 'charging' || bs === 'over' || (S.arena && bs !== 'done'),
     home = M.beacon,
     crabs = p.crabs?.length || 0,
+    // Brood closes in once she has only her claw
+    RANGED = p.cls === 'brood' && !aboard(p) && !p.king ? 2 : RANGE[p.cls],
     db = dist(p, home),
     beaconFlow = M.beaconFlow || (M.beaconFlow = M.flow(home.x, home.z));
   // Walk a flow field by aiming at the farthest point along it that is in plain sight, so paths curve instead of following the grid.
@@ -152,7 +156,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     pace = 1;
   const spar = (T: Enemy, extra = 0) => {
     const a = S.dirTo(p, T),
-      R = RANGE[p.cls] + (RANGE[p.cls] < 3 ? T.r : 0) + extra,
+      R = RANGED + (RANGED < 3 ? T.r : 0) + extra,
       sd = B.dir || (B.dir = S.R() < 0.5 ? 1 : -1);
     if (can(0.006)) B.dir *= -1;
     const k = td < R - 1 ? -1 : td > R + 1.3 ? 0.9 : 0;
@@ -369,7 +373,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
         I.util = true;
         I.ax = p.x + dx * 6;
         I.az = p.z + dz * 6;
-      } else if (p.cls === 'riveter' || p.cls === 'anchor' || p.cls === 'plume' || (p.cls === 'brood' && crabs > 3)) I.util = true;
+      } else if (p.cls === 'riveter' || p.cls === 'anchor' || p.cls === 'plume' || p.cls === 'brood') I.util = true;
     }
   }
   // Mako: anything ready to be executed comes first, whoever they were fighting, including a kill from a moment ago.
@@ -412,7 +416,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
   if (!T || !see) return;
   const big = T.boss || T.elite,
     hurt = p.hp < p.maxHp * 0.45;
-  I.fire = td < RANGE[p.cls] + (RANGE[p.cls] < 3 ? 3.5 : 7);
+  I.fire = td < RANGED + (RANGED < 3 ? 3.5 : 7);
   switch (p.cls) {
     case 'riveter':
       if ((near > 1 || big) && td < 13 && can(0.05)) I.alt = true;
@@ -432,9 +436,14 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
       if ((near > 3 || big) && S.gas.total > 60 && can(0.02)) I.spec = true;
       break;
     case 'brood':
-      if ((near > 2 || big) && crabs > 2 && can(0.03)) I.alt = true;
+      // most of them full, or the armor is missed
+      if (!p.king) {
+        const out = p.crabs?.filter(c => c.at === 'on') || [],
+          full = out.filter(c => c.meal >= FULL).length;
+        if (((full && full * 2 >= out.length) || (hurt && out.length > 2)) && can(0.1)) I.alt = true;
+      }
       if (hurt && td < 5 && can(0.04)) I.util = true;
-      if ((near > 3 || big) && crabs > 5 && can(0.02)) I.spec = true;
+      if ((near > 3 || big) && crabs > 4 && can(0.02)) I.spec = true;
       break;
     case 'flare':
       if (big && td < 9 && can(0.04)) I.alt = true;

@@ -2,7 +2,8 @@
 import type { ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
 import { MELT_OUT } from './fire';
-import { BROOD_MAX } from './divers';
+import { BROOD_MAX, FULL, KING_FORM, KING_T } from './brood';
+import { aboard } from './kits';
 import { INK, Renderer, type Sheet } from './render';
 import { View } from './view';
 import { Sim, CHARGE_TIME, SONAR_CD, EARSHOT } from './sim';
@@ -215,7 +216,7 @@ const mark = (t: string) =>
   esc(t)
     .replace(/(\d[\d.,]*%(?: damage)?|\d[\d.]* s\b)/g, '<em class="d">$1</em>')
     .replace(
-      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|leaps|explodes|swarm|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|alight|burning|catches|goes out|jumps?|jumping)\b/gi,
+      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|latches on|tears? free|untouchable|trampling|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|alight|burning|catches|goes out|jumps?|jumping)\b/gi,
       '<em class="k">$1</em>',
     );
 function pickCls(i: number) {
@@ -577,9 +578,9 @@ function hud(dt: number) {
   for (const i of [1, 2, 3]) {
     const ready = p.ch[i] > 0 || (i === 1 && !!p.weapon) || (i === 3 && p.melt > 0),
       act =
-        (i === 3 && (p.over > 0 || p.melt > 0 || p.pool || p.evis || p.cull)) ||
-        (i === 2 && (p.dash || p.mist > 0 || p.heave > 0 || p.huddle > 0 || p.echo)) ||
-        (i === 1 && (p.weapon || p.parry > 0));
+        (i === 3 && (p.over > 0 || p.melt > 0 || p.pool || p.evis || p.cull || p.king)) ||
+        (i === 2 && (p.dash || p.mist > 0 || p.heave > 0 || p.echo)) ||
+        (i === 1 && (p.weapon || p.parry > 0 || p.crabs?.some(c => c.at === 'on' && c.meal >= FULL)));
     const cd = i ? S.cdOf(i) : 1,
       f = i && p.ch[i] < p.maxCh[i] && !(i === 1 && p.weapon) && !(i === 3 && p.melt > 0) ? Math.min(360, Math.ceil((p.cd[i] / cd) * 120) * 3) : 0;
     put(
@@ -668,7 +669,7 @@ function hud(dt: number) {
     marlin: () => ['Combo', p.combo / 2],
     mako: () => ['Cold blood', p.grey / (p.maxHp * 0.4)],
     flare: () => p.melt > 0 ? ['Meltdown', Math.max(0, (p.hp / p.maxHp - MELT_OUT) / (1 - MELT_OUT))] : ['Alight', Math.min(1, S.enemies.filter(e => e.burn > 0 && !e.dead).length / 10)],
-    brood: () => ['Crabs', (p.crabs?.length || 0) / BROOD_MAX],
+    brood: () => (p.king ? ['King crab', 1 - p.king.t / (KING_T + KING_FORM)] : ['Crabs on you', aboard(p) / BROOD_MAX]),
   };
   const ga = gauges[p.cls]?.();
   if (ga)

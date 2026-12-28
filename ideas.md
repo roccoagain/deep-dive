@@ -17,3 +17,5 @@ Things to do, roughly in order. Move a finished one to Done.
 - Enemy gas is hatched, with a line where it starts to hurt, and marbles with Plume's gas instead of hiding under it.
 - Cursed relics: an idol on every stage offers one of seven, each with a big upside and a price. Ten new items too, some for
   bosses and some for hordes.
+- Brood reworked: her crabs are armor while they ride on her and damage once thrown. She calls them home, rides them, or
+  piles them into a king crab.

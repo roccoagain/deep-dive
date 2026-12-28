@@ -350,6 +350,7 @@ export type ModelId =
   | 'breaker'
   | 'foam'
   | 'crabling'
+  | 'king'
   | 'weapon'
   | 'mound'
   | 'tent'
@@ -1158,7 +1159,7 @@ export const MODELS: Record<ModelId, Model> = {
   // Crab matriarch: horned carapace hood, one great claw, a glowing clutch on her back.
   brood: () => {
     const R1: PartOpts = { piv: [0.38, 1.12, 0], ax: X, pose: [-1.1, 0], walk: [0.3, PI] },
-      L1: PartOpts = { piv: [-0.42, 1.14, 0], ax: X, walk: [0.22, 0] };
+      L1: PartOpts = { piv: [-0.42, 1.14, 0], ax: X, pose: [0, -0.95], walk: [0.22, 0] };
     return [
       ...limb('brown', 'teal', 'teal', 'copper', 0.19, 1.08),
       P(cyl(0.33, 0.25, 0.5, 14), 'copper', { at: [0, 0.97, 0], scl: [1, 1, 0.82] }),
@@ -1390,7 +1391,7 @@ export const MODELS: Record<ModelId, Model> = {
           { at: [-0.55, 1.06, 0.4 + z], rot: [0, 0, 0.35], ...L1 },
         ),
       ),
-      // the sling arm
+      // the throwing arm
       F(
         [
           [0.15, -0.1],
@@ -1406,17 +1407,6 @@ export const MODELS: Record<ModelId, Model> = {
       P(cap(0.08, 0.18, 9), 'copper', { at: [0.4, 1.04, 0.06], rot: [0.5, 0, 0.1], ...R1 }),
       P(cyl(0.1, 0.075, 0.24, 10), 'brown', { at: [0.42, 0.93, 0.27], rot: [1.2, 0, 0], ...R1 }),
       P(sph(0.07, 8, 6), 'skin', { at: [0.42, 0.9, 0.42], ...R1 }),
-      P(sph(0.1, 10, 7), 'violet', { at: [0.42, 0.92, 0.55], ...R1 }),
-      ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => {
-        const a = i * 0.785;
-        return P(cone(0.024, 0.13, 5), 'suitB', {
-          at: [0.42 + Math.cos(a) * 0.13, 0.92 + Math.sin(a) * 0.13, 0.55],
-          rot: [0, 0, a - PI / 2],
-          em: 0.5,
-          ...R1,
-        });
-      }),
-      P(cone(0.024, 0.13, 5), 'suitB', { at: [0.42, 0.92, 0.69], rot: TUBE, em: 0.5, ...R1 }),
     ];
   },
   // Shark bounty hunter: blunt snout full of teeth, crimson hood and scarf, bone gaff on a chain, a gutting knife.
@@ -1790,6 +1780,44 @@ export const MODELS: Record<ModelId, Model> = {
         ax: X,
         pose: [-1.2, 0],
       }),
+    ]),
+  ],
+  // All of them at once: a horned shell like their mother's, eggs glowing along the ridge, two claws as big as she is.
+  king: () => [
+    P(ico(0.95, 1), 'teal', { at: [0, 0.62, -0.08], scl: [1.25, 0.72, 1], flat: 1 }),
+    P(sph(0.8, 12, 8), 'orange', { at: [0, 0.48, 0.02], scl: [1.25, 0.4, 1.02] }),
+    // lapped plates, bone at the edges
+    ...[0.42, 0, -0.42].map((z, i) =>
+      P(cyl(0.42, 0.62, 0.16, 9), i % 2 ? 'cream' : 'teal', { at: [0, 1.16 + (i === 1 ? 0.1 : 0), z], scl: [1.35, 1, 0.6], rot: [z * 0.7, 0, 0], flat: 1 }),
+    ),
+    // the clutch
+    ...[-0.42, -0.14, 0.14, 0.42].map((x, i) =>
+      P(sph(0.17 + (i % 2) * 0.04, 9, 7), 'suitB', { at: [x, 1.36 - Math.abs(x) * 0.3, -0.22], em: 0.9, idle: [0.05, i], ax: Z, piv: [x, 1.1, -0.22] }),
+    ),
+    // the crown
+    ...[-0.72, -0.38, 0, 0.38, 0.72].map((x, i) =>
+      P(cone(0.13, 0.62 + (i === 2 ? 0.25 : 0), 5), 'cream', { at: [x, 1.36 - Math.abs(x) * 0.45, 0.5], rot: [0.5, 0, -x * 0.8] }),
+    ),
+    ...Array.from({ length: 7 }, (_, i) => {
+      const a = (i / 6 - 0.5) * 3.4 + PI;
+      return P(cone(0.1, 0.42, 5), 'cream', { at: [Math.sin(a) * 1.2, 0.7, Math.cos(a) * 1.0], rot: [1.1 * Math.cos(a), 0, -1.1 * Math.sin(a)] });
+    }),
+    ...mir(s => [
+      P(cyl(0.05, 0.06, 0.32, 7), 'teal', { at: [0.25 * s, 0.92, 0.88], rot: [0.4, 0, -0.15 * s] }),
+      P(sph(0.13, 9, 7), 'white', { at: [0.27 * s, 1.1, 0.96], em: 1 }),
+      ...[-0.45, 0, 0.4].flatMap((z, i) => {
+        const o: PartOpts = { piv: [0.85 * s, 0.55, z], ax: Y, walk: [0.42, i * 2.1 + (s > 0 ? 0 : PI)] };
+        return [
+          P(cone(0.14, 0.85, 6), 'teal', { at: [1.25 * s, 0.68, z], rot: [0, 0, -1.25 * s], ...o }),
+          P(cone(0.11, 0.85, 5), 'orange', { at: [1.62 * s, 0.36, z * 1.15], rot: [PI, 0, 0.2 * s], ...o }),
+        ];
+      }),
+      ...[
+        P(cap(0.19, 0.5, 9), 'teal', { at: [0.95 * s, 0.6, 0.72], rot: [1.2, 0, -0.3 * s] }),
+        P(sph(0.42, 11, 8), 'orange', { at: [0.92 * s, 0.6, 1.25], scl: [0.8, 0.8, 1.15] }),
+        P(cone(0.24, 0.85, 6), 'red', { at: [0.78 * s, 0.68, 1.85], rot: [PI / 2, 0, 0.16 * s] }),
+        P(cone(0.16, 0.66, 6), 'orange', { at: [1.12 * s, 0.55, 1.78], rot: [PI / 2, 0, -0.14 * s] }),
+      ].map(q => ((q.o = { ...q.o, piv: [0.85 * s, 0.6, 0.45], ax: X, pose: [-1.15, 0] }), q)),
     ]),
   ],
   weapon: () => anchorParts({ at: [0, 0, -1] }, 1),
@@ -4633,6 +4661,15 @@ export const SONAR_ICON: Model = () => [
   P(sph(0.09, 6, 5), 'red', { at: [-0.24, 0.16, 0.1], em: 1 }),
   P(sph(0.09, 6, 5), 'red', { at: [0.12, -0.3, 0.1], em: 1 }),
 ];
+/** A crab seen from the front, for Brood's icons. */
+const CRAB_ICON = (x: number, y: number, k: number) => [
+  P(sph(0.26 * k, 9, 7), 'teal', { at: [x, y, 0], scl: [1.35, 0.85, 1] }),
+  ...mir(s => [
+    P(sph(0.07 * k, 6, 5), 'white', { at: [x + 0.1 * s * k, y + 0.08 * k, 0.24 * k], em: 1 }),
+    P(sph(0.13 * k, 7, 5), 'orange', { at: [x + 0.4 * s * k, y + 0.16 * k, 0.1], scl: [0.8, 1.2, 1] }),
+    ...[0, 1].map(i => P(box(0.24 * k, 0.06 * k, 0.06), 'orange', { at: [x + 0.36 * s * k, y - (0.1 + i * 0.12) * k, 0], rot: [0, 0, -0.5 * s] })),
+  ]),
+];
 // Ability icons, by class.
 export const SKILL_MODELS: Record<ClassId, Model[]> = {
   riveter: [
@@ -4729,39 +4766,24 @@ export const SKILL_MODELS: Record<ClassId, Model[]> = {
   ],
   brood: [
     () => [
-      P(ico(0.24, 0), 'violet', { flat: 1, em: 0.3 }),
-      ...[0, 1, 2, 3, 4, 5, 6].map(i =>
-        P(cone(0.05, 0.28, 4), 'pink', {
-          at: [Math.sin(i * 0.9) * 0.34, Math.cos(i * 0.9) * 0.34, 0],
-          rot: [0, 0, -i * 0.9],
-          em: 0.5,
-        }),
-      ),
+      ...CRAB_ICON(0.14, 0.12, 0.85),
+      ...[-0.2, 0, 0.2].map((d, i) => P(box(0.34, 0.06, 0.06), i === 1 ? 'white' : 'pink', { at: [-0.3 + d * 0.7, -0.3 - d * 0.7, 0], rot: [0, 0, 0.8], em: 0.9 })),
     ],
     () => [
-      P(sph(0.24, 8, 6), 'teal', { at: [-0.1, -0.12, 0], scl: [1.3, 0.8, 1] }),
-      P(sph(0.12, 7, 5), 'orange', { at: [0.24, -0.1, 0.1] }),
-      P(tor(0.42, 0.04, 12, 1.8), 'pink', { rot: [0, 0, 0.5], em: 0.9 }),
-      P(cone(0.12, 0.24, 4), 'pink', { at: [0.4, 0.1, 0], rot: [0, 0, PI], em: 0.9 }),
+      P(tor(0.42, 0.06, 14, 4.2), 'pink', { rot: [0, 0, 0.9], em: 0.9 }),
+      P(cone(0.16, 0.3, 4), 'pink', { at: [0.28, 0.36, 0], rot: [0, 0, 0.6], em: 0.9 }),
+      ...CRAB_ICON(0, -0.02, 0.62),
     ],
     () => [
-      P(sph(0.17, 9, 7), 'pink', { em: 0.5 }),
-      ...[0, 1, 2, 3, 4].map(i =>
-        P(sph(0.15, 8, 6), 'teal', {
-          at: [Math.sin(i * 1.257) * 0.36, Math.cos(i * 1.257) * 0.36, 0],
-          scl: [1.1, 0.9, 1],
-        }),
-      ),
+      ...CRAB_ICON(-0.24, -0.26, 0.5),
+      ...CRAB_ICON(0.24, -0.26, 0.5),
+      P(dome(0.24, 10, 6, 0.5), 'teal', { at: [0, 0.08, 0], em: 0.2 }),
+      ...[-0.14, 0.14].map(x => P(cone(0.05, 0.24, 5), 'cream', { at: [x, 0.36, 0], rot: [0, 0, -x * 3] })),
+      ...[0.1, 0.28].map(y => P(box(0.26, 0.06, 0.06), 'pink', { at: [-0.42, y, 0], em: 0.9 })),
     ],
     () => [
-      P(sph(0.24, 9, 7), 'pink', { scl: [1, 1.2, 1], em: 0.7 }),
-      ...[0, 1, 2, 3, 4, 5].map(i =>
-        P(cone(0.09, 0.3, 4), 'orange', {
-          at: [Math.sin(i * 1.047) * 0.44, Math.cos(i * 1.047) * 0.44, 0],
-          rot: [0, 0, -i * 1.047],
-          em: 1,
-        }),
-      ),
+      ...CRAB_ICON(0, -0.14, 1.25),
+      ...[-0.24, 0, 0.24].map(x => P(cone(0.1, x ? 0.28 : 0.4, 4), 'gold', { at: [x, x ? 0.34 : 0.42, 0.1], rot: [0, 0, -x], em: 0.9 })),
     ],
   ],
   marlin: [
