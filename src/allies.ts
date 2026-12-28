@@ -1,5 +1,6 @@
 import type { Brain, ClassId, Enemy, Flow, Input, Player, Pt, Rng, SkillInput, Wander } from './types';
 import type { Sim } from './sim';
+import { under } from './map';
 import { FULL } from './brood';
 import { prey, called } from './divers';
 import { aboard } from './kits';
@@ -94,10 +95,10 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     close = 0;
   for (const e of S.enemies)
     if (!e.dead && !e.owner && !e.hidden && e.awake) {
-      if (dist(e, p) < 8) near++;
-      if (dist(e, me) < 8) close++;
+      if (under(e.x - p.x, e.z - p.z, 8)) near++;
+      if (under(e.x - me.x, e.z - me.z, 8)) close++;
     }
-  const mateNear = S.team.some(q => q !== p && !q.dead && dist(q, p) < 8);
+  const mateNear = S.team.some(q => q !== p && !q.dead && under(q.x - p.x, q.z - p.z, 8));
   // Losing nerve: fall back when hurt, or when alone and outnumbered. Holds until patched up.
   const f = p.hp / p.maxHp;
   if (!B.hide && ((f < lerp(0.55, 0.2, nerve) && near) || (!mateNear && near > lerp(3, 9, nerve)))) B.hide = true;
@@ -108,13 +109,13 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     !me.dead &&
     close > 0 &&
     (me.hp < me.maxHp * lerp(0.25, 0.65, loyal) || close > lerp(8, 3, loyal)) &&
-    at(me.flow, p) < lerp(14, 70, loyal);
+    at(S.flowTo(me), p) < lerp(14, 70, loyal);
   B.help = help ? 2.5 : Math.max(0, (B.help || 0) - dt);
   // The nearest one or two people able to go pick up someone who is down.
   let down: Player | null = null;
   for (const q of S.team)
     if (q.down && q !== p) {
-      const c = S.team.filter(o => o.brain && !o.dead).sort((a, b) => at(q.flow, a) - at(q.flow, b));
+      const c = S.team.filter(o => o.brain && !o.dead).sort((a, b) => at(S.flowTo(q), a) - at(S.flowTo(q), b));
       if (c.indexOf(p) < (q === me ? 2 : 1) && (!down || q === me)) down = q;
     }
   B.react = down || fight ? B.react + dt : 0;
@@ -134,6 +135,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     T = null;
     for (const e of S.enemies) {
       if (e.dead || e.hidden || e.shut || e.owner || e.spawnT > 0 || called(S, e)) continue;
+      if (!under(e.x - p.x, e.z - p.z, 17)) continue;
       const a = dist(e, p),
         b = tied ? dist(e, tied) : 0;
       if (a > (fight ? 16 : reach) || b > 17) continue;
@@ -166,7 +168,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
   if (down && B.react > slowTo) {
     mood = 'Rescuing ' + (down.name || 'you');
     rush = true;
-    if (dist(p, down) > 1.5) go(down.flow, 2);
+    if (dist(p, down) > 1.5) go(S.flowTo(down), 2);
   } else if (fight && db > (T && see ? 11 : 8.5)) {
     if (B.react > slowTo) {
       mood = 'To the beacon';
@@ -179,26 +181,26 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
       bd = 1e9;
     for (const o of S.team)
       if (o !== p && !o.dead) {
-        const d = at(o.flow, p);
+        const d = at(S.flowTo(o), p);
         if (d < bd) {
           bd = d;
           q = o;
         }
       }
-    if (q && bd > 5) go(q.flow, 1.4);
+    if (q && bd > 5) go(S.flowTo(q), 1.4);
     else if (T && see) spar(T, 4);
   } else if (B.help > 0 && dm > 7) {
     mood = 'Coming to help';
     rush = true;
-    go(me.flow, 1.6);
+    go(S.flowTo(me), 1.6);
   } else if (!fight && B.mode === 'with' && dm > lerp(10, 15, wan)) {
     mood = 'Catching up';
     rush = dm > 18;
-    go(me.flow, 1.3);
+    go(S.flowTo(me), 1.3);
   } else if (T) {
     mood = 'Fighting';
     if (see) spar(T, B.hide ? 3 : 0);
-    else if (tied) go(fight ? beaconFlow : me.flow, 0.8);
+    else if (tied) go(fight ? beaconFlow : S.flowTo(me), 0.8);
     if (!see && td > 2) {
       const a = S.dirTo(p, T);
       I.mx += Math.sin(a);
@@ -222,7 +224,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     const x = me.x + Math.sin(B.ang) * B.gap,
       z = me.z + Math.cos(B.ang) * B.gap,
       d = Math.hypot(x - p.x, z - p.z);
-    if (dm > 8 || !M.los(p.x, p.z, me.x, me.z)) go(me.flow, 1);
+    if (dm > 8 || !M.los(p.x, p.z, me.x, me.z)) go(S.flowTo(me), 1);
     else if (d > (B.walk ? 0.6 : 2.2) && !M.blocked(x, z)) {
       B.walk = true;
       pace = Math.min(1, 0.45 + d * 0.12);
@@ -355,10 +357,9 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
   for (const s of S.shots)
     if (s.team === 'e') {
       const rx = p.x - s.x,
-        rz = p.z - s.z,
-        d = Math.hypot(rx, rz);
-      if (d < 3.4 && rx * s.vx + rz * s.vz > 0) {
-        if (d < 2.4) inc = true;
+        rz = p.z - s.z;
+      if (under(rx, rz, 3.4) && rx * s.vx + rz * s.vz > 0) {
+        if (under(rx, rz, 2.4)) inc = true;
         const c = rx * s.vz - rz * s.vx > 0 ? 1 : -1,
           v = Math.hypot(s.vx, s.vz) || 1;
         dx += (s.vz / v) * c * 0.9;
@@ -517,8 +518,8 @@ function pickSpot(
   let b: Wander | null = null,
     bs = -1e9;
   for (const q of L) {
-    const d = at(p.flow, q),
-      h = at(S.me.flow, q);
+    const d = at(S.flowTo(p), q),
+      h = at(S.flowTo(S.me), q);
     if (d < 6 || d > 60 || (!S.me.dead && h > range)) continue;
     let v = S.R() * 14 - Math.abs(d - 22) * 0.25;
     if (!S.reveal[M.idx(q.x, q.z)]) v += 9;

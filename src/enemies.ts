@@ -785,7 +785,7 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
             e.z += Math.cos(e.la!) * v;
             if (!e.bit && S.touch(e, 0.8, 1.2)) e.bit = 1;
           } else if (u > 0.6 / k + 0.6) {
-            delete e.sub;
+            e.sub = undefined;
             if (++e.n >= (rage ? 4 : 3)) set(e, 'idle');
           }
         }
@@ -809,7 +809,7 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
           e.rot = S.dirTo(e, p);
           set(e, 'lunge');
           e.n = rage ? 1 : 1;
-          delete e.sub;
+          e.sub = undefined;
         }
         break;
     }

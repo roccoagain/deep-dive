@@ -40,6 +40,14 @@ const segDist = (px: number, pz: number, a: Pt, b: Pt) => {
   return Math.hypot(px - a.x - dx * t, pz - a.z - dz * t);
 };
 
+/** Is the length of (x, z) under r? Always answers as Math.hypot(x, z) < r would, but only gets the real length, which is slow,
+ * when it is too close to call. */
+export const under = (x: number, z: number, r: number) => {
+  if (!(r > 0)) return false;
+  const d = x * x + z * z,
+    q = r * r;
+  return d < q * 0.999999 || (d < q * 1.000001 && Math.hypot(x, z) < r);
+};
 // The length of (x, z) if it is under t, otherwise just something that is not. Most walls are too far off to matter, and the
 // real length is slow to get. The sliver keeps rounding from ever changing the answer.
 const within = (x: number, z: number, t: number) =>
@@ -649,25 +657,35 @@ export class GameMap {
     d.fill(-1);
     const q = this._q || (this._q = new Int32Array(N * N));
     let h = 0,
-      t = 0,
-      v = 0;
+      t = 0;
     const s = this.idx(x, z),
       solid = this.solid;
     d[s] = 0;
     q[t++] = s;
-    const visit = (m: number) => {
-      if (m >= 0 && m < N * N && d[m] < 0 && !solid[m]) {
+    // Written out four times because this runs all the time, and a helper here made it much slower.
+    while (h < t) {
+      const k = q[h++],
+        v = d[k] + 1;
+      let m = k + 1;
+      if (m < N * N && d[m] < 0 && !solid[m]) {
         d[m] = v;
         q[t++] = m;
       }
-    };
-    while (h < t) {
-      const k = q[h++];
-      v = d[k] + 1;
-      visit(k + 1);
-      visit(k - 1);
-      visit(k + N);
-      visit(k - N);
+      m = k - 1;
+      if (m >= 0 && d[m] < 0 && !solid[m]) {
+        d[m] = v;
+        q[t++] = m;
+      }
+      m = k + N;
+      if (m < N * N && d[m] < 0 && !solid[m]) {
+        d[m] = v;
+        q[t++] = m;
+      }
+      m = k - N;
+      if (m >= 0 && d[m] < 0 && !solid[m]) {
+        d[m] = v;
+        q[t++] = m;
+      }
     }
     return d;
   }
@@ -707,11 +725,19 @@ export class GameMap {
     return out;
   }
   los(ax: number, az: number, bx: number, bz: number) {
-    const d = Math.hypot(bx - ax, bz - az),
-      n = Math.ceil(d / 0.45);
+    const dx = bx - ax,
+      dz = bz - az,
+      solid = this.solid;
+    let q = Math.sqrt(dx * dx + dz * dz) / 0.45;
+    // so close to a whole number that rounding could tip it: get the exact length
+    if (Math.abs(q - Math.round(q)) < 1e-6) q = Math.hypot(dx, dz) / 0.45;
+    const n = Math.ceil(q);
     for (let i = 1; i < n; i++) {
-      const t = i / n;
-      if (this.blocked(ax + (bx - ax) * t, az + (bz - az) * t)) return false;
+      const t = i / n,
+        x = ax + dx * t + H,
+        z = az + dz * t + H;
+      if (x >= 0 && z >= 0 && x < N && z < N ? solid[(z | 0) * N + (x | 0)] === 1 : this.blocked(x - H, z - H))
+        return false;
     }
     return true;
   }

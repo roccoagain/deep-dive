@@ -410,6 +410,8 @@ export interface Player extends Pt {
   buffs: Record<'adrenal' | 'valve', { n: number; t: number }>;
   dealt: number;
   flow: Flow;
+  /** The cell the flow should lead to, the one it does, and whether rock has moved since. Sim.flowTo catches it up. */
+  flowed: { at: number; of: number; old: boolean };
   // timers and stances: running while above 0
   inv: number;
   sinceHurt: number;

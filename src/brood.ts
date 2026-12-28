@@ -154,7 +154,7 @@ function stepCrab(S: Sim, p: Player, c: Crab, dt: number) {
       const d = hyp(p.x - c.x, p.z - c.z);
       if (d < 0.9) return board(c, p);
       const D: Pt = { x: (p.x - c.x) / d, z: (p.z - c.z) / d };
-      if (d > 2 && !S.map.los(c.x, c.z, p.x, p.z)) S.map.flowDir(p.flow, c.x, c.z, D);
+      if (d > 2 && !S.map.los(c.x, c.z, p.x, p.z)) S.map.flowDir(S.flowTo(p), c.x, c.z, D);
       run(c, dt, D.x, D.z, 10);
       S.map.collide(c, 0.25);
       if (S.map.blocked(c.x, c.z)) board(c, p);
@@ -254,7 +254,7 @@ function stepKing(S: Sim, p: Player, I: Input, dt: number) {
   if (d > near && !(k.hit > 0)) {
     const v = Math.min(9, (d - near) * 8),
       D: Pt = { x: dx / d, z: dz / d };
-    if (!t && d > 3 && !M.los(k.x, k.z, g.x, g.z)) M.flowDir(p.flow, k.x, k.z, D);
+    if (!t && d > 3 && !M.los(k.x, k.z, g.x, g.z)) M.flowDir(S.flowTo(p), k.x, k.z, D);
     k.x += D.x * v * dt;
     k.z += D.z * v * dt;
     k.walk += v * dt * 1.4;
