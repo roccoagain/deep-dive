@@ -405,7 +405,10 @@ function keepDive(left = false) {
   box.setAttribute('aria-label', 'Note about this dive');
   box.style.cssText = 'width:100%;padding:10px;font:inherit;color:inherit;background:#0006;border:1px solid #fff4';
   box.onchange = () => navigator.sendBeacon('/dives', JSON.stringify({ id, note: box.value }));
-  box.onkeydown = e => e.key === 'Enter' && box.blur();
+  // no value may come back from this: false would swallow the key
+  box.onkeydown = e => {
+    if (e.key === 'Enter') box.blur();
+  };
   $('einv').after(box);
 }
 if (process.env.NODE_ENV !== 'production') window.addEventListener('pagehide', () => keepDive(true));
