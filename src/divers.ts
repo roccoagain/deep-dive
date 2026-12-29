@@ -69,7 +69,7 @@ function stab(S: Sim, p: Player) {
     const back = behind(S, p, e);
     n++;
     e.chill = Math.max(e.chill, 2);
-    S.hit(e, p.s.dmg * 2.8 * (back ? BACK : 1), { proc: 1, dir: p.aim, kb: 2, kind: back ? 'back' : undefined });
+    S.hit(e, p.s.dmg * 2.8 * (back ? BACK : 1), { by: 1, proc: 1, dir: p.aim, kb: 2, kind: back ? 'back' : undefined });
   });
   S.emit('gaff', { x: p.x, z: p.z, a, b, n });
 }
@@ -118,7 +118,7 @@ function stepHook(S: Sim, p: Player, dt: number) {
     if (e) {
       const r = root(e);
       S.emit('hooked', { x: e.x, z: e.z });
-      S.hit(e, p.s.dmg * 2.4, { proc: 1 });
+      S.hit(e, p.s.dmg * 2.4, { by: 1, proc: 1 });
       if (r.dead) {
         h.back = 1;
         return;
@@ -154,7 +154,7 @@ function stepEcho(S: Sim, p: Player, dt: number) {
     if (!live(e) || g.hits.has(r) || hyp(e.x - g.x, e.z - g.z) > e.r + 1.2) continue;
     g.hits.add(r);
     p.cd[1] = Math.max(0, p.cd[1] - 1);
-    S.hit(e, p.s.dmg * 1.8, { proc: 0.7, stun: 1 });
+    S.hit(e, p.s.dmg * 1.8, { by: 2, proc: 0.7, stun: 1 });
   }
   if (d < v + 0.4 || g.t < -3) {
     p.echo = null;
@@ -196,7 +196,7 @@ function cull(S: Sim, p: Player, c: Pt) {
     S.hit(
       e,
       run ? (r.hp + 1) * (r.shielded > 0 ? 2 : 1) : p.s.dmg * 4.5,
-      run ? { proc: 0, nocrit: 1 } : { proc: 1, dir: Math.atan2(e.x - c.x, e.z - c.z) },
+      run ? { by: 3, proc: 0, nocrit: 1 } : { by: 3, proc: 1, dir: Math.atan2(e.x - c.x, e.z - c.z) },
     );
     if (r.dead) {
       if (big) kills++;
@@ -220,7 +220,7 @@ function torch(S: Sim, p: Player) {
   for (const e of cone(S, p, TORCH_LONG, TORCH_ARC)) {
     if (!S.map.los(p.x, p.z, e.x, e.z)) continue;
     ignite(S, e, p);
-    S.hit(e, p.s.dmg * 0.65, { proc: 0.25, dir: S.dirTo(p, e), kind: 'burn' });
+    S.hit(e, p.s.dmg * 0.65, { by: 0, proc: 0.25, dir: S.dirTo(p, e), kind: 'burn' });
   }
 }
 
@@ -296,6 +296,7 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
           const soft = e.stun > 0 || e.chill > 0 || e.root > 0 || e.frozen > 0,
             back = behind(S, p, e);
           S.hit(e, s.dmg * (soft ? 1.5 : 1) * (back ? BACK : 1), {
+            by: 0,
             proc: 0.55,
             dir: S.dirTo(p, e),
             kb: 1.4,

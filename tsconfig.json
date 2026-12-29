@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "test", "bots", "build.ts"]
+  "include": ["src", "test", "bots", "build.ts", "dev.ts"]
 }

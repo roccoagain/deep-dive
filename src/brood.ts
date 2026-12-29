@@ -120,7 +120,7 @@ function stepCrab(S: Sim, p: Player, c: Crab, dt: number) {
         const e = S.enemies.find(e => live(e) && hyp(e.x - c.x, e.z - c.z) < e.r + 0.4);
         if (!e) continue;
         latch(S, c, e);
-        S.hit(e, dmg * FLING * grown(c), { proc: 0.7, from: c, dir: Math.atan2(c.vx, c.vz), kb: 2 });
+        S.hit(e, dmg * FLING * grown(c), { by: 0, proc: 0.7, from: c, dir: Math.atan2(c.vx, c.vz), kb: 2 });
         return;
       }
       c.y = 0.9 + Math.sin(Math.min(1, c.t / (FLING_LONG / FLING_V)) * Math.PI) * 0.5;
@@ -141,7 +141,7 @@ function stepCrab(S: Sim, p: Player, c: Crab, dt: number) {
         c.big = 1;
         S.emit('molt', { x: c.x, z: c.z });
       }
-      S.hit(e, dmg * BITE * grown(c), { proc: 0.3, from: c });
+      S.hit(e, dmg * BITE * grown(c), { by: 0, proc: 0.3, from: c });
       break;
     }
     case 'down': {
@@ -170,7 +170,7 @@ function stepCrab(S: Sim, p: Player, c: Crab, dt: number) {
         const r = root(e);
         if (!live(e) || r.dead || c.hits!.has(r) || hyp(e.x - c.x, e.z - c.z) > e.r + 0.6) continue;
         c.hits!.add(r);
-        S.hit(e, dmg * RUSH * grown(c), { proc: 0.3, from: c, dir: c.rot, kb: 3 });
+        S.hit(e, dmg * RUSH * grown(c), { by: 1, proc: 0.3, from: c, dir: c.rot, kb: 3 });
       }
     }
   }
@@ -186,7 +186,7 @@ function rip(S: Sim, p: Player, c: Crab) {
   if (!e) return;
   c.hits.add(root(e));
   S.emit('rip', { x: c.x, z: c.z, k: fed / FULL });
-  S.hit(e, p.s.dmg * (RIP + RIP_FED * fed) * grown(c), { proc: 0.6, from: c, stun: 0.3 + 0.05 * fed });
+  S.hit(e, p.s.dmg * (RIP + RIP_FED * fed) * grown(c), { by: 1, proc: 0.6, from: c, stun: 0.3 + 0.05 * fed });
 }
 
 /** Crabs come apart: each goes wherever `then` sends it. */
@@ -212,7 +212,7 @@ function stepKing(S: Sim, p: Player, I: Input, dt: number) {
   if (k.t < KING_FORM) return;
   if (!k.up) {
     k.up = 1;
-    S.blast(k.x, k.z, 3 + k.s, p.s.dmg * KING_HIT * k.n, { proc: 1, stun: 0.6, quiet: 1 });
+    S.blast(k.x, k.z, 3 + k.s, p.s.dmg * KING_HIT * k.n, { by: 3, proc: 1, stun: 0.6, quiet: 1 });
     S.emit('kingup', { x: k.x, z: k.z, s: k.s });
   }
   if (hyp(k.x - p.x, k.z - p.z) > 22) {
@@ -238,7 +238,7 @@ function stepKing(S: Sim, p: Player, I: Input, dt: number) {
     // the claws come down
     const x = k.x + Math.sin(k.rot) * (1 + k.s * 0.6),
       z = k.z + Math.cos(k.rot) * (1 + k.s * 0.6);
-    S.blast(x, z, 1.9 + k.s * 0.6, p.s.dmg * KING_HIT * k.n, { proc: 0.8, stun: 0.25, quiet: 1 });
+    S.blast(x, z, 1.9 + k.s * 0.6, p.s.dmg * KING_HIT * k.n, { by: 3, proc: 0.8, stun: 0.25, quiet: 1 });
     S.emit('crash', { x, z, r: 1.6 + k.s * 0.4 });
   }
   const g: Pt = t || { x: p.x + Math.sin(p.aim + 1.9) * 2.6, z: p.z + Math.cos(p.aim + 1.9) * 2.6 },
@@ -298,7 +298,7 @@ export function stepBrood(S: Sim, p: Player, I: Input, dt: number) {
     if (!live(e) || seen.has(root(e)) || d > CLAW_LONG + e.r) continue;
     if (d > e.r + 0.8 && off > CLAW_ARC / 2 + Math.atan2(e.r, d)) continue;
     seen.add(root(e));
-    S.hit(e, s.dmg * CLAW, { proc: 0.8, dir: a, kb: 7 });
+    S.hit(e, s.dmg * CLAW, { by: 0, proc: 0.8, dir: a, kb: 7 });
   }
   S.emit('claw', { x: p.x, z: p.z, a: p.aim, n: seen.size });
 }
@@ -336,7 +336,7 @@ export function scuttle(S: Sim, p: Player, I: Input) {
         const r = root(e);
         if (!live(e) || r.dead || met.has(r) || hyp(e.x - p.x, e.z - p.z) > e.r + 1.2) continue;
         met.add(r);
-        S.hit(e, p.s.dmg * (0.6 + 0.3 * n), { proc: 0.5, dir: Math.atan2(e.x - p.x, e.z - p.z), kb: 9, stun: r.def.heavy ? 0 : 0.6 });
+        S.hit(e, p.s.dmg * (0.6 + 0.3 * n), { by: 2, proc: 0.5, dir: Math.atan2(e.x - p.x, e.z - p.z), kb: 9, stun: r.def.heavy ? 0 : 0.6 });
       }
     },
   };

@@ -1,7 +1,9 @@
 // One worker: plays the runs it is sent, one at a time, and sends back how each went. Started by run.ts.
 import type { ClassId, DiffId, EnemyId } from '../src/types';
+import { Diary, type DiveLog } from '../src/diary';
 import { Bot, loadGame, type Game } from './bot';
 import type { Limits } from './human';
+import { change, type Changes } from './knobs';
 import type { Trim } from './style';
 import { STYLES } from './styles';
 
@@ -15,6 +17,8 @@ export interface Job {
   /** Instead of the style's own, while tuning. */
   trim?: Trim;
   limits: Limits | null;
+  /** Numbers of the game to play with instead of its own, see knobs.ts. */
+  set?: Changes;
   /** Fight this boss with a fixed build instead of playing a dive, and never die. */
   boss?: EnemyId;
   /** Also make a fingerprint of everything that happens, which is slower. */
@@ -34,6 +38,8 @@ export interface Result extends Job {
   /** The fight was called off first, so killing it takes longer than that. */
   unbeaten?: boolean;
   hash?: number;
+  /** What happened along the way. Not for boss fights. */
+  log?: DiveLog;
 }
 const dt = 1 / 60;
 /** Seconds after which a boss fight is called off. */
@@ -67,10 +73,13 @@ function dive(G: Game, job: Job): Result {
     others = (Object.keys(G.CLASSES) as ClassId[]).filter(c => c !== cls),
     S = new G.Sim({ cls, diff, seed, crew: others.slice(0, job.crew) }),
     bot = new Bot(S, G, job.limits, seed, STYLES[cls][job.style], job.trim),
+    diary = new Diary(S),
     print = job.print ? new Print() : null;
   let steps = 0;
   while (!S.over && S.time < 5400) {
-    S.step(dt, bot.act(dt));
+    const I = bot.act(dt);
+    S.step(dt, I);
+    diary.step(I, dt);
     if (print) {
       for (const e of S.events) print.obj(e);
       if (steps % 30 === 0)
@@ -90,6 +99,7 @@ function dive(G: Game, job: Job): Result {
     level: S.me.level,
     killer: S.killer,
     hash: print?.value,
+    log: diary.finish(),
   };
 }
 
@@ -151,6 +161,7 @@ function duel(G: Game, job: Job & { boss: EnemyId }): Result {
 
 const G = await loadGame(process.argv[2]!);
 process.on('message', (job: Job) => {
+  change(G, job.set);
   process.send!(job.boss ? duel(G, job as Job & { boss: EnemyId }) : dive(G, job));
 });
 process.send!('ready');

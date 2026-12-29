@@ -644,6 +644,8 @@ export interface HitOpts {
   kb?: number;
   kind?: HitKind;
   dot?: Flag;
+  /** Which skill it is, 0 the attack, for the diary. Shots go by their kind. */
+  by?: 0 | 1 | 2 | 3;
   /** The part that was struck, when it is not the one that takes the damage. */
   at?: Enemy;
   /** Where the hit came from, when not from the diver. */

@@ -27,6 +27,7 @@ import { ITEM_MODELS, SKILL_MODELS, SONAR_ICON, DIFF_MODELS, MODELS, type Part }
 import { N, H, GameMap } from './map';
 import { Gas } from './gas';
 import { startLogo } from './logo';
+import { Diary } from './diary';
 import { startAudio, sfx, ui, setVol, mood, pauseAudio } from './audio';
 
 // Every id asked for here is in index.html, or in markup this file wrote a moment before.
@@ -404,6 +405,44 @@ function toMenu(to: 'title' | 'select' = 'title') {
   mood('shelf', 0.12, false);
   $('vig').style.opacity = '0';
 }
+/** Only under `bun run dev`: an overview of every dive goes to dev.ts, which adds it to dives/dives.jsonl. */
+let diary: Diary | null = null;
+function keepDive(left = false) {
+  if (!diary) return;
+  const id = crypto.randomUUID(),
+    p = S.me,
+    dive = {
+      id,
+      cls: p.cls,
+      diff: S.diff.id,
+      seed,
+      crew: S.mates,
+      over: left && !S.over ? 'left' : S.over === 'won' || S.beat ? 'won' : S.killer === 'Gave up' ? 'quit' : 'dead',
+      stage: S.stage + 1,
+      time: Math.round(S.time),
+      kills: S.kills,
+      items: p.itemOrder.length,
+      level: p.level,
+      killer: S.killer,
+      log: diary.finish(),
+    };
+  diary = null;
+  if (S.time < 5) return;
+  navigator.sendBeacon('/dives', JSON.stringify(dive));
+  if (left) return;
+  $('note')?.remove();
+  const box = document.createElement('input');
+  box.id = 'note';
+  box.maxLength = 500;
+  box.placeholder = 'How did that dive feel? Saved with it.';
+  box.setAttribute('aria-label', 'Note about this dive');
+  box.style.cssText = 'width:100%;padding:10px;font:inherit;color:inherit;background:#0006;border:1px solid #fff4';
+  box.onchange = () => navigator.sendBeacon('/dives', JSON.stringify({ id, note: box.value }));
+  box.onkeydown = e => e.key === 'Enter' && box.blur();
+  $('einv').after(box);
+}
+if (process.env.NODE_ENV !== 'production') window.addEventListener('pagehide', () => keepDive(true));
+let seed = 0;
 function start() {
   startAudio();
   setVol('sfx', opt.sfx / 100);
@@ -412,9 +451,11 @@ function start() {
   S = new Sim({
     cls: CK[opt.cls],
     diff: DIFFS[opt.diff].id,
+    seed: (seed = (Math.random() * 1e9) | 0),
     crew: opt.crew.filter(c => c !== null),
     traits: [0, 1, 2].filter(i => opt.crew[i]).map(traitsOf),
   });
+  if (process.env.NODE_ENV !== 'production') diary = new Diary(S);
   mapObj = null;
   hudCache = {};
   $('toast').innerHTML = '';
@@ -1034,6 +1075,7 @@ function end() {
   const p = S.p,
     won = S.over === 'won',
     nb = record();
+  if (process.env.NODE_ENV !== 'production') keepDive();
   $('eh').textContent = won ? 'You surfaced' : S.beat ? 'Lost past the bottom' : 'Lost to the deep';
   $('es').textContent =
     (won
@@ -1237,6 +1279,7 @@ function tick(dt: number) {
     }
     if (globalThis.__auto) globalThis.__auto(S, I);
     S.step(sd, I);
+    diary?.step(I, sd);
     for (const k of keysOf(buf)) {
       const left = buf[k]! - sd;
       if (left <= 0) I[k] = false;

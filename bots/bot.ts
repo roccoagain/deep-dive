@@ -10,7 +10,7 @@ import type { Style, Trim } from './style';
 /** The modules of the game to play. Handed over rather than imported, so that two versions can be compared. */
 export type Game = Pick<typeof import('../src/sim'), 'Sim'> &
   Pick<typeof import('../src/allies'), 'think'> &
-  Pick<typeof import('../src/data'), 'CLASSES' | 'ENEMIES' | 'ITEMS' | 'ITEM_IDS'>;
+  Pick<typeof import('../src/data'), 'CLASSES' | 'ENEMIES' | 'ELITES' | 'DIFFS' | 'ITEMS' | 'ITEM_IDS'>;
 export const loadGame = async (root: string): Promise<Game> => {
   const [sim, allies, data] = await Promise.all(['sim', 'allies', 'data'].map(m => import(`${root}/src/${m}.ts`)));
   return { ...sim, ...allies, ...data };

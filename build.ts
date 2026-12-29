@@ -23,6 +23,8 @@ const { outputs } = await Bun.build({
   entrypoints: ['./index.html'],
   outdir: process.argv[2] ?? 'dist',
   minify: true,
+  // what only `bun run dev` needs is left out
+  define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [shaders],
 });
 for (const o of outputs)

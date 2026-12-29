@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun ./index.html",
+    "dev": "bun dev.ts",
     "build": "bun build.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
