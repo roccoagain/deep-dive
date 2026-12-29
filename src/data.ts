@@ -746,6 +746,8 @@ export const TROPHY = 0.22,
   CLAM = 0.45;
 /** What things cost at the calmest pressure. A salvage pod has a plain price and one for Relics. */
 export const PRICES = { chest: 25, big: 50, legend: 200, clam: 17, vent: 12, trio: [26, 52] } as const;
+/** XP for each salvage left over when you leave a stage. Low, so that spending it always beats saving it. */
+export const LEFTOVER_XP = 0.25;
 export const CHEST_LINES: Record<ThingKind, string> = {
   chest: 'Salvage chest',
   big: 'Relic chest',

@@ -51,6 +51,7 @@ import {
   DIFFS,
   STAGE_BOSSES,
   CLAM,
+  LEFTOVER_XP,
   ODDS,
   PRICES,
   TROPHY,
@@ -1904,7 +1905,19 @@ export class Sim {
     }
     this.stage++;
     for (const p of this.team) if (!p.dead && !p.items.heart) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.35);
+    const left = this.keeps(g) ? 0 : this.me.gold;
+    this.me.gold -= left;
     this.loadStage(g.biome!, g.mods!);
+    // once there, so that a level gained this way shows
+    if (left >= 1) {
+      const xp = left * LEFTOVER_XP;
+      this.emit('cashed', { gold: Math.floor(left), xp: Math.ceil(xp) });
+      for (const q of this.team) this.as(q, () => this.gainXp(xp));
+    }
+  }
+  /** Salvage stays behind when you leave a stage, except on the way to the Hadal Floor: nothing there drops any before the boss. */
+  keeps(g: Pick<Thing, 'biome'>) {
+    return g.biome === 'hadal';
   }
 
   // ---------- interacting ----------
