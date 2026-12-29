@@ -22,8 +22,8 @@ import type {
 export const keysOf = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
 
 export const DIFFS: DiffDef[] = [
-  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.75, spawn: 1, horde: 0.6, most: 50, tough: [1, 1.3, 1.6, 1.9, 2.2], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
-  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.0, spawn: 1.15, horde: 1, most: 80, tough: [0.9, 1.25, 1.5, 1.75, 1.9], blurb: 'The intended dive.' },
+  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.85, spawn: 1, horde: 0.6, most: 50, tough: [1.04, 1.37, 1.86, 2.23, 3.08], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
+  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.1, spawn: 1.15, horde: 1, most: 80, tough: [0.9, 1.25, 1.5, 1.75, 1.9], blurb: 'The intended dive.' },
   { id: 'crush', name: 'Crush Depth', d: 0.135, hurt: 1.2, spawn: 1.4, horde: 1.6, most: 120, tough: [0.8, 1.05, 1.15, 1.25, 1.45], blurb: 'Pressure climbs fast. Hordes fill the screen.' },
 ];
 // Names for the pressure gauge, by difficulty coefficient.
@@ -57,10 +57,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     ],
     name: 'Riveter',
     role: 'Soldier, shoots and dodges',
-    hp: 120,
+    hp: 136,
     spd: 7,
     heft: [18, 18, 26],
-    dmg: 12,
+    dmg: 13.5,
     armor: 8,
     skills: [
       ['Rivet gun', 'Hold to fire 8 rivets a second for 50% each, at long range.', [['Rivet', 0.5]]],
@@ -194,10 +194,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     ],
     name: 'Marlin',
     role: 'Skirmisher, flowing combos',
-    hp: 95,
+    hp: 82,
     spd: 8,
     heft: [24, 28, 30],
-    dmg: 12,
+    dmg: 10.5,
     armor: 0,
     skills: [
       [
@@ -303,7 +303,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     ],
     name: 'Mako',
     role: 'Assassin, bounties',
-    hp: 115,
+    hp: 110,
     spd: 7.8,
     heft: [22, 26, 28],
     dmg: 12,
@@ -355,10 +355,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     ],
     name: 'Flare',
     role: 'Arsonist, spreading fire',
-    hp: 130,
+    hp: 143,
     spd: 7,
     heft: [16, 18, 24],
-    dmg: 12,
+    dmg: 13,
     armor: 15,
     skills: [
       [

@@ -47,6 +47,7 @@ test('it stands in open water that can be walked to', () => {
 
 test('it shuts, cannot be hurt, opens again, and dies', () => {
   const S = floor(1);
+  S.me.inv = 1e9; // they only stand there, and would not live to see the end
   S.startBeacon();
   run(S, 4);
   const e = boss(S),
