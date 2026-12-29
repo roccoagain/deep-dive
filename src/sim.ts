@@ -665,6 +665,7 @@ export class Sim {
       price = (b: number) => Math.max(1, Math.round(b * Math.pow(this.priceC, 1.42) * this.mod('price')));
     let cr = this.arena ? 95 : Math.round((92 + 12 * Math.min(this.stage, 6)) * loot);
     if (!this.arena) this.fillSites(T, price, byTier);
+    if (M.loneClam) add('clam', { cost: price(PRICES.clam), tries: 0 });
     const cards: [kind: ThingKind, cost: number, weight: number][] = [
       ['chest', 15, 50],
       ['trio', 20, 15],
