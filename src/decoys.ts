@@ -41,6 +41,7 @@ export function ink(S: Sim, p: Player) {
   if (!k || p.inkT > 0 || p.hp > p.maxHp * INK_AT) return;
   p.inkT = INK_CD;
   place(S, 'ink', p, p, 2 + k);
+  S.heal(p.maxHp * 0.2);
   S.emit('ink', { x: p.x, z: p.z });
 }
 /** Whether enemies have lost track of this diver. */
@@ -59,6 +60,6 @@ export function fooled(S: Sim, e: Enemy, p: Player): Player {
 export function stepDecoys(S: Sim, dt: number) {
   for (const d of S.decoys)
     if ((d.t -= dt) <= 0 && d.kind === 'bubble')
-      S.as(d.own, () => S.blast(d.p.x, d.p.z, 3.5, d.own.s.dmg * (0.5 + 2 * S.n('decoy')), { proc: 0.4, chain: { decoy: 1 } }));
+      S.as(d.own, () => S.blast(d.p.x, d.p.z, 3.5, d.own.s.dmg * (1 + 4 * S.n('decoy')), { proc: 0.4, chain: { decoy: 1 } }));
   if (S.decoys.length) S.decoys = S.decoys.filter(d => d.t > 0);
 }
