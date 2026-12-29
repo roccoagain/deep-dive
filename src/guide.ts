@@ -102,6 +102,7 @@ export const THINGS: Record<ThingKind, string> = {
   clam: 'Pays out under half the time, twice at most. The price climbs with each try. Cheaper in a clam garden.',
   altar: 'Free. Calls a pack led by an elite, and they carry extra salvage.',
   idol: 'A cursed relic, free. You can never put it down. One on every stage but the last.',
+  locker: 'Holds one piece of gear: an item with a key of its own, E, and a cooldown. You carry one, and leave your old one here. One on every stage but the last.',
   barrel: 'A little salvage. Just walk into it.',
   swap: 'Trades an item you choose for the one it shows, of the same tier. Three times at most.',
   vent: 'Restores half your health. Works twice, and costs more the second time.',

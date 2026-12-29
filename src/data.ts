@@ -569,8 +569,9 @@ export const TIERS = [
   { name: 'Leviathan', color: '#b884ff' },
   { name: 'Trophy', color: '#ffc83a' },
   { name: 'Cursed', color: '#ff9ec2' },
+  { name: 'Gear', color: '#ff9a5c' },
 ];
-// tier 0..4. Text in () is what each extra copy adds.
+// tier 0..5. Text in () is what each extra copy adds.
 export const ITEMS: Record<ItemId, ItemDef> = {
   bearings: { t: 0, n: 'Brass Bearings', d: 'Attack 13% faster (+13%).' },
   flippers: { t: 0, n: 'Long Flippers', d: 'Move 12% faster (+12%).' },
@@ -591,6 +592,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   compass: { t: 0, n: 'Shark Compass', d: 'Deal 14% (+14%) more damage to bosses and elites.' },
   shoal: { t: 0, n: 'Shoal Charm', d: 'Deal 5% (+5%) more damage for each other enemy close to your target, up to 5.' },
   whistle: { t: 0, n: 'Bosun’s Whistle', d: 'Using sonar makes you attack and move 20% (+20%) faster for 8 s.' },
+  gauge: {
+    t: 0,
+    n: 'Depth Gauge',
+    d: 'Every 20 s spent overcharging a beacon makes you deal 5% (+5%) more damage for the rest of the dive.',
+  },
   limpet: { t: 1, n: 'Limpet Drill', d: 'Each hit makes that enemy take 2% more damage from you, up to 30% (+30%).' },
   icepick: { t: 1, n: 'Ice Pick', d: 'Deal 30% (+30%) more damage to anything frozen, stunned, rooted or slowed by frost.' },
   cell: { t: 1, n: 'Storm Cell', d: 'Gain 5% crit. Crits arc lightning through 2 (+1) enemies for 60% of the hit.' },
@@ -623,6 +629,16 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   valve: { t: 1, n: 'Pressure Valve', d: 'Gain 5% crit. Crits grant 10% attack speed for 3 s, up to 3 (+2) times.' },
   chamber: { t: 1, n: 'Decompression Chamber', d: 'Abilities recharge 11% faster. Compounds with each copy.' },
   sponge: { t: 1, n: 'Blood Sponge', d: 'Gain 14 (+14) armor, and opening a chest heals 15% of your health.' },
+  decoy: {
+    t: 1,
+    n: 'Decoy Bubble',
+    d: 'Your Space ability leaves a bubble that enemies attack instead of you for 2.5 s. Then it pops for 250% (+200%) damage. One every 5 s. Bosses ignore it.',
+  },
+  ink: {
+    t: 1,
+    n: 'Ink Sac',
+    d: 'Falling below 35% health hides you in ink for 3 s (+1 s): all but bosses lose track of you. Recharges in 30 s.',
+  },
   eye: { t: 2, n: 'Kraken’s Eye', d: '8% chance on hit to implode the target, dragging enemies in for 320% (+320%).' },
   lung: { t: 2, n: 'Second Lung', d: 'Cheat death once. Used up when it saves you.' },
   conch: { t: 2, n: 'Resonant Conch', d: 'Every 10th hit rings out a shockwave for 450% (+450%) damage.' },
@@ -640,6 +656,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   wake: { t: 2, n: 'Leviathan’s Wake', d: 'Every 8 kills in quick succession send out a wave for 600% (+400%) within 8 m.' },
   spear: { t: 2, n: 'Narwhal Spear', d: 'Every 6 s, strike the toughest enemy within 14 m for 500% (+500%) damage.' },
+  pilot: {
+    t: 2,
+    n: 'Pilot Fish',
+    d: 'A fish follows you. Each time you use your right-click skill, it bites the enemy nearest your aim for 600% (+500%) damage.',
+  },
   mirror: { t: 2, n: 'Mirror Scale', d: 'Gain 10% crit. Crits deal triple damage instead of double. Each extra copy adds one more time.' },
   plate: { t: 3, n: 'Ironclaw Plate', d: 'Using your ultimate grants a shield of 25% (+20%) maximum health.' },
   lure: {
@@ -683,6 +704,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     d: 'Deal 4% more damage for each enemy within 10 m, up to 80%.',
     bad: 'Hordes are half again as big.',
   },
+  // Only lockers hold these. You carry one, in a slot of its own.
+  charge: { t: 5, n: 'Depth Charge', d: 'Throw it where you aim. It blows up after 0.8 s for 1000% damage within 5 m, stunning small enemies.', cd: 18 },
+  tank: { t: 5, n: 'Air Tank', d: 'Restore 40% of your health.', cd: 50 },
+  frost: { t: 5, n: 'Cold Seep', d: 'Freeze every enemy within 7 m for 2.5 s. Bosses are slowed instead.', cd: 35 },
+  swell: { t: 5, n: 'Bottled Swell', d: 'Send out a wave that hurls small enemies away for 300% damage and washes off every enemy shot within 8 m.', cd: 16 },
+  hush: { t: 5, n: 'Whisper Sonar', d: 'Find everything within 40 m. Nothing hears it.', cd: 45 },
 };
 export const ITEM_IDS = keysOf(ITEMS);
 export const byTier = (t: number) => ITEM_IDS.filter(i => ITEMS[i].t === t);
@@ -745,7 +772,7 @@ export const ODDS = {
 export const TROPHY = 0.22,
   CLAM = 0.45;
 /** What things cost at the calmest pressure. A salvage pod has a plain price and one for Relics. */
-export const PRICES = { chest: 25, big: 50, legend: 200, clam: 17, vent: 12, trio: [26, 52] } as const;
+export const PRICES = { chest: 25, big: 50, legend: 200, clam: 17, vent: 12, trio: [26, 52], locker: 20 } as const;
 export const CHEST_LINES: Record<ThingKind, string> = {
   chest: 'Salvage chest',
   big: 'Relic chest',
@@ -754,6 +781,7 @@ export const CHEST_LINES: Record<ThingKind, string> = {
   clam: 'Gambling clam',
   altar: 'Chum altar',
   idol: 'Drowned idol',
+  locker: 'Gear locker',
   barrel: 'Sunken barrel',
   swap: 'Barter crab',
   vent: 'Warm vent',

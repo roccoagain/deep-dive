@@ -113,7 +113,7 @@ const itemCard = (i: ItemId) => {
   return card(
     'item-' + i,
     `item b${it.t}`,
-    `${head('item-' + i, 48, `<span class="t${it.t}">${it.n}</span>`)}<p>${mark(it.d)}${it.bad ? ` <span class="bad">${esc(it.bad)}</span>` : ''}</p>`,
+    `${head('item-' + i, 48, `<span class="t${it.t}">${it.n}</span>`)}<p>${mark(it.d + (it.cd ? ` Ready again after ${it.cd} s.` : ''))}${it.bad ? ` <span class="bad">${esc(it.bad)}</span>` : ''}</p>`,
   );
 };
 const TIER_NOTE = [
@@ -122,6 +122,7 @@ const TIER_NOTE = [
   'Rare. The best of the ordinary items.',
   `Dropped by the boss it is named after: ${pc(TROPHY)} of the time by stage bosses, always by a final boss.`,
   'Only drowned idols hold these. Free, one of each at most, and never put down again.',
+  'Only gear lockers hold these. You carry one at a time and use it with E.',
 ];
 const most = (f: 'hp' | 'armor' | 'spd' | 'dmg') => Math.max(...CK.map(c => CLASSES[c][f])),
   KEYS = ['Left click', 'Right click', 'Space', 'Q'];

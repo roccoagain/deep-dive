@@ -2,6 +2,7 @@
 import type { ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
 import { MELT_OUT } from './fire';
+import { gearCd } from './gear';
 import { BROOD_MAX, FULL, KING_FORM, KING_T } from './brood';
 import { guards } from './kits';
 import { INK, Renderer, type Sheet } from './render';
@@ -80,7 +81,7 @@ else if (store.get<Partial<Options>>('options', {}).cls !== undefined) opt.cls =
 opt.cls = Math.max(0, Math.min(CK.length - 1, opt.cls | 0));
 opt.who = CK[opt.cls];
 /** What a key press asks for; kept a moment in case it cannot happen yet. */
-type Press = SkillInput | 'use';
+type Press = SkillInput | 'use' | 'gear';
 // Set up by boot. S is the run in progress: null on the menus, where nothing reads it.
 let R!: Renderer,
   V!: View,
@@ -448,10 +449,10 @@ function buildSkills() {
   const c = S.p.cls;
   const slot = (id: string, k: string, key: string) =>
     `<div class="sk" id="${id}"><div class="bx">${icon(k, 48)}<u></u><b></b><span class="n"></span></div>${key}</div>`;
-  $('br').innerHTML = `<div id="heard" hidden></div>` + slot('sonar', 'sonar', 'R: Sonar') + [1, 2, 3].map(i => slot('sk' + i, c + i, SKILL_KEY[i])).join('');
+  $('br').innerHTML = `<div id="heard" hidden></div><div class="sk" id="gear" hidden></div>` + slot('sonar', 'sonar', 'R: Sonar') + [1, 2, 3].map(i => slot('sk' + i, c + i, SKILL_KEY[i])).join('');
 }
 /** What an item does, and in red what a cursed one costs. */
-const about = (i: ItemId) => ITEMS[i].d + (ITEMS[i].bad ? ` <span style="color:${INK.red}">${ITEMS[i].bad}</span>` : '');
+const about = (i: ItemId) => ITEMS[i].d + (ITEMS[i].cd ? ` Ready again after ${f1(gearCd(S, i))} s.` : '') + (ITEMS[i].bad ? ` <span style="color:${INK.red}">${ITEMS[i].bad}</span>` : '');
 function drawItems() {
   $('items').innerHTML = S.p.itemOrder
     .map(i => `<span class="t${ITEMS[i].t}">${icon(i, 32)}${S.n(i) > 1 ? `<em>${S.p.items[i]}</em>` : ''}</span>`)
@@ -502,6 +503,10 @@ function promptFor(t: Thing) {
       return `${K}${L}<p>Calls an elite pack. They carry extra salvage.</p>`;
     case 'idol':
       return `${K}Take <span class="t4">${ITEMS[t.item!].n}</span><p>${about(t.item!)}</p><p>Free, but you can never put it down.</p>`;
+    case 'locker': {
+      const old = S.p.gear;
+      return `${K}Take <span class="t5">${ITEMS[t.item!].n}</span> ${c === 'Free' ? '' : c}<p>${about(t.item!)}</p><p>${old ? `You leave your ${ITEMS[old].n} here.` : 'Gear: use it with E.'}</p>`;
+    }
     case 'vent':
       return `${K}${L} ${c}<p>Restores half your health</p>`;
     case 'swap': {
@@ -599,6 +604,21 @@ function hud(dt: number) {
       },
     );
   }
+  put('ge', p.gear ?? '', v => {
+    const e = $('gear');
+    e.hidden = !v;
+    e.innerHTML = v && `<div class="bx">${icon(v, 48)}<u></u><b></b></div>E`;
+    hudCache.gt = undefined;
+  });
+  if (p.gear)
+    put('gt', p.gearT > 0 ? `${Math.min(360, Math.ceil((p.gearT / gearCd(S, p.gear)) * 120) * 3)}|${p.gearT < 1 ? p.gearT.toFixed(1) : Math.ceil(p.gearT)}` : '', v => {
+      const [h, t] = v.split('|'),
+        e = $('gear');
+      e.className = 'sk' + (v ? ' off' : '');
+      part(e, 'u').style.setProperty('--left', h + 'deg');
+      part(e, 'u').hidden = !v;
+      part(e, '.bx b').textContent = t ?? '';
+    });
   // sonar: pulses when it would help, and turns red while the deep is still stirred up by the last few
   {
     const f = S.sonarCd > 0 ? Math.ceil((S.sonarCd / SONAR_CD) * 120) * 3 : 0,
@@ -797,6 +817,7 @@ const DOT: Record<Thing['kind'], string> = {
   clam: INK.cyan,
   altar: INK.cyan,
   idol: TIERS[4].color,
+  locker: TIERS[5].color,
   swap: INK.cyan,
   vent: INK.soft,
   barrel: '#7d858e',
@@ -864,6 +885,11 @@ function onEvent(e: GameEvent) {
         `${icon(e.id, 48)}<span><span class="t${i.t}" style="font-size:26px">${i.n}</span><p>${about(e.id)}</p></span>`,
         4600,
       );
+      break;
+    }
+    case 'gear': {
+      const i = ITEMS[e.id];
+      toast(`${icon(e.id, 48)}<span><span class="t5" style="font-size:26px">${i.n}</span><p>${about(e.id)} Use it with E.</p></span>`, 5200);
       break;
     }
     case 'barter':
@@ -971,6 +997,7 @@ const f1 = (v: number) => String(Math.round(v * 10) / 10),
       ['Space', 'or <kbd>Shift</kbd> Dash or guard'],
       ['Q', 'Ultimate'],
       ['F', 'Use'],
+      ['E', 'Gear'],
       ['R', 'Sonar'],
       ['Esc', 'Close'],
     ]
@@ -996,7 +1023,10 @@ function drawPause() {
             .join('') + (i && p.maxCh[i] > 1 ? `<span>Charges <b>${p.maxCh[i]}</b></span>` : '');
         return `<div class="ab"><div class="bx">${icon(p.cls + i, 48)}</div><div><header><kbd>${SKILL_KEY[i]}</kbd><b>${k[0]}</b><em>${i ? f1(S.cdOf(i)) + ' s cooldown' : 'Hold to attack'}</em></header><p>${mark(k[1])}</p>${chips ? `<div class="chips">${chips}</div>` : ''}</div></div>`;
       })
-      .join('');
+      .join('') +
+    (p.gear
+      ? `<div class="ab"><div class="bx">${icon(p.gear, 48)}</div><div><header><kbd>E</kbd><b>${ITEMS[p.gear].n}</b><em>${f1(gearCd(S, p.gear))} s cooldown</em></header><p>${mark(ITEMS[p.gear].d)}</p></div></div>`
+      : '');
   $('pstats').innerHTML = [
     [Math.round(s.dmg), 'Damage'],
     [Math.round(s.as * 100) + '%', 'Attack speed'],
@@ -1158,6 +1188,7 @@ const down = (c: string) => {
   const slot = SKILL_CODE.findIndex(L => L.includes(c));
   if (slot > 0) press(NAMES[slot]);
   else if (c === 'KeyF') press('use');
+  else if (c === 'KeyE') press('gear');
   else if (c === 'KeyR') I.sonar = true;
 };
 const axis = (neg: string, neg2: string, pos: string, pos2: string) =>
