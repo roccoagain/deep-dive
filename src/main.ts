@@ -86,7 +86,7 @@ let R!: Renderer,
   V!: View,
   S!: Sim,
   menuS!: Sim,
-  state: 'boot' | 'title' | 'select' | 'play' | 'pause' | 'end' = 'boot',
+  state: 'boot' | 'title' | 'select' | 'play' | 'pause' | 'barter' | 'end' = 'boot',
   sheet!: Sheet,
   mouse = { x: innerWidth / 2, y: innerHeight / 2 },
   fade = 0,
@@ -347,7 +347,7 @@ function toMenu(to: 'title' | 'select' = 'title') {
   S = null!;
   $('title0').hidden = to !== 'title';
   $('select').hidden = to !== 'select';
-  $('hud').hidden = $('pause').hidden = $('end').hidden = true;
+  $('hud').hidden = $('pause').hidden = $('barter').hidden = $('end').hidden = true;
   document.body.classList.remove('playing');
   if (fresh) {
     V.setStage(menuS, CHAPEL);
@@ -420,7 +420,7 @@ function start() {
   mapObj = null;
   hudCache = {};
   $('toast').innerHTML = '';
-  $('title0').hidden = $('select').hidden = $('end').hidden = $('pause').hidden = true;
+  $('title0').hidden = $('select').hidden = $('end').hidden = $('pause').hidden = $('barter').hidden = true;
   $('hud').hidden = false;
   document.body.classList.add('playing');
   state = 'play';
@@ -506,7 +506,7 @@ function promptFor(t: Thing) {
       return `${K}${L} ${c}<p>Restores half your health</p>`;
     case 'swap': {
       const it = ITEMS[t.item!];
-      return `${K}Trade a random ${TIERS[it.t].name} item for <span class="t${it.t}">${it.n}</span><p>${it.d}</p>`;
+      return `${K}Trade for <span class="t${it.t}">${it.n}</span><p>${it.d}</p><p>${S.offers(t).length ? `Costs one ${TIERS[it.t].name} item, your choice.` : `You have no other ${TIERS[it.t].name} item to give.`}</p>`;
     }
     case 'beacon':
       return S.beacon.state === 'idle'
@@ -866,6 +866,9 @@ function onEvent(e: GameEvent) {
       );
       break;
     }
+    case 'barter':
+      barter(e.thing);
+      break;
     case 'swapped':
       drawItems();
       break;
@@ -1033,6 +1036,36 @@ function pause(on: boolean) {
   }
   pauseAudio(on);
 }
+/** The barter crab's counter: pick what to give it. The game waits meanwhile. */
+function barter(t: Thing | null) {
+  const on = !!t;
+  if (on === (state === 'barter') || (on && state !== 'play')) return;
+  state = on ? 'barter' : 'play';
+  $('barter').hidden = !on;
+  document.body.classList.toggle('playing', !on);
+  pauseAudio(on);
+  if (!t) {
+    for (const k in keys) keys[k] = false;
+    cv.focus();
+    return;
+  }
+  const it = ITEMS[t.item!];
+  $('bget').innerHTML = `${icon(t.item!, 48)}<span>For <span class="t${it.t}">${it.n}</span><p>${it.d}</p></span>`;
+  $('bgive').innerHTML = S.offers(t)
+    .map(
+      (i, n) =>
+        `<button data-i="${i}">${icon(i, 40)}<span><span class="t${ITEMS[i].t}">${ITEMS[i].n}${S.n(i) > 1 ? ' ×' + S.n(i) : ''}</span><p>${ITEMS[i].d}</p></span>${n < 9 ? `<kbd>${n + 1}</kbd>` : ''}</button>`,
+    )
+    .join('');
+  for (const b of $('bgive').querySelectorAll('button'))
+    b.onclick = () => {
+      S.trade(t, b.dataset.i as ItemId);
+      barter(null);
+    };
+  $('bgive').scrollTop = 0;
+  // not the first item: a stray Space would give it away
+  $('bno').focus();
+}
 function end() {
   state = 'end';
   const p = S.p,
@@ -1080,6 +1113,7 @@ $('back').onclick = () => {
   toMenu('title');
 };
 $('resume').onclick = () => pause(false);
+$('bno').onclick = () => barter(null);
 $('quit').onclick = () => {
   $('pause').hidden = true;
   if (!S.over) {
@@ -1139,6 +1173,13 @@ window.addEventListener('keydown', e => {
   }
   if (state === 'title') return;
   if (state === 'end') return;
+  if (state === 'barter') {
+    if (e.code === 'Escape' || e.code === 'KeyF') {
+      e.preventDefault();
+      if (!e.repeat) barter(null);
+    } else if (/^Digit[1-9]$/.test(e.code)) $('bgive').querySelectorAll('button')[+e.code[5]! - 1]?.click();
+    return;
+  }
   if (e.code === 'Escape' || e.code === 'Tab' || e.code === 'KeyP') {
     e.preventDefault();
     if (!e.repeat) pause(state === 'play');
@@ -1266,7 +1307,7 @@ function tick(dt: number) {
   if (!opt.shake) R.shake = R.kick.x = R.kick.z = 0;
   V.frame(
     S,
-    state === 'play' ? (V.stop > 0 ? dt * 0.06 : dt) : state === 'pause' ? 1e-5 : dt,
+    state === 'play' ? (V.stop > 0 ? dt * 0.06 : dt) : state === 'pause' || state === 'barter' ? 1e-5 : dt,
     !globalThis.__auto ? { ax: at.x, az: at.z, show: I.show } : I,
   );
 }

@@ -2040,22 +2040,10 @@ export class Sim {
         this.emit('altar', { x: t.x, z: t.z });
         break;
       }
-      case 'swap': {
-        const item = t.item!,
-          same = p.itemOrder.filter(i => i !== item && ITEMS[i].t === ITEMS[item].t && this.n(i) > 0);
-        if (!same.length) {
-          this.emit('poor');
-          break;
-        }
-        const g = this.R.pick(same);
-        this.takeItem(g);
-        this.calc();
-        this.emit('swapped', { id: g });
-        this.dropItem(item, t.x, t.z, a, true);
-        t.uses = (t.uses || 0) + 1;
-        if (t.uses >= 3) t.used = true;
+      case 'swap':
+        if (this.offers(t).length) this.emit('barter', { thing: t });
+        else this.emit('poor');
         break;
-      }
       case 'idol':
         opened();
         this.addItem(t.item!);
@@ -2082,6 +2070,21 @@ export class Sim {
         this.takeGate(t);
         break;
     }
+  }
+  /** What a barter crab would take from whoever is acting: anything of the tier it sells, but not more of the same. */
+  offers(t: Thing): ItemId[] {
+    return this.p.itemOrder.filter(i => i !== t.item && ITEMS[i].t === ITEMS[t.item!].t);
+  }
+  /** Give a barter crab this item for the one it holds. */
+  trade(t: Thing, give: ItemId) {
+    if (t.used || this.shut(t) || !this.offers(t).includes(give)) return false;
+    this.takeItem(give);
+    this.calc();
+    this.emit('swapped', { id: give });
+    this.dropItem(t.item!, t.x, t.z, Math.atan2(this.p.x - t.x, this.p.z - t.z) + this.R.range(-0.5, 0.5), true);
+    t.uses = (t.uses || 0) + 1;
+    if (t.uses >= 3) t.used = true;
+    return true;
   }
   ping() {
     if (this.sonarCd > 0) return;

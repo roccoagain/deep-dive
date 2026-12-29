@@ -1749,6 +1749,63 @@
         }
       }
     </style>
+    <style>
+      #barter .sheet {
+        width: min(760px, 100%);
+      }
+      #bget,
+      #bgive button {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 12px;
+        align-items: center;
+        text-align: left;
+        line-height: 1.08;
+      }
+      #bget {
+        font-size: 26px;
+      }
+      #barter p {
+        color: #afb5bf;
+        font-size: 18px;
+      }
+      #bgive {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 9px;
+        max-height: 50vh;
+        overflow: auto;
+        padding: 6px;
+        scrollbar-color: #5a5d63 #0d0e10;
+      }
+      #bgive button {
+        background: #0f0f11;
+        border: 3px solid #38393d;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      #bgive button:hover {
+        background: #202124;
+        border-color: #cad0db;
+      }
+      #bgive button:focus-visible {
+        outline: 3px solid var(--accent);
+      }
+      #bgive kbd {
+        font: inherit;
+        background: #cad0db;
+        color: #101012;
+        padding: 0 6px;
+      }
+    </style>
+    <section id="barter" class="over" hidden>
+      <div class="sheet px">
+        <h2>What will you give?</h2>
+        <div id="bget"></div>
+        <div id="bgive"></div>
+        <div class="acts"><button class="btn" id="bno">Keep everything</button></div>
+      </div>
+    </section>
     <section id="pause" class="over" hidden>
       <div class="sheet px">
         <div class="top">

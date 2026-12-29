@@ -867,6 +867,8 @@ export interface EventMap {
   open: Pt & { kind: ThingKind };
   drop: Pt & { tier: number };
   item: { id: ItemId };
+  /** A barter crab asks what you will give it. */
+  barter: { thing: Thing };
   swapped: { id: ItemId };
   win: Pt;
   lose: Pt;

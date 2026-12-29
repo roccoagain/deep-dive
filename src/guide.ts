@@ -103,7 +103,7 @@ export const THINGS: Record<ThingKind, string> = {
   altar: 'Free. Calls a pack led by an elite, and they carry extra salvage.',
   idol: 'A cursed relic, free. You can never put it down. One on every stage but the last.',
   barrel: 'A little salvage. Just walk into it.',
-  swap: 'Trades a random item of yours for the one it shows, of the same tier. Three times at most.',
+  swap: 'Trades an item you choose for the one it shows, of the same tier. Three times at most.',
   vent: 'Restores half your health. Works twice, and costs more the second time.',
   beacon: 'Wakes the boss. Beat it and stay in the ring to charge it, and the ways out open. Then you can overcharge it for more items, while the pressure climbs twice as fast.',
   gate: 'The way to the next stage. You choose between two, each with its own map and modifier.',
