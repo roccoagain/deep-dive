@@ -357,6 +357,8 @@ function joinUp(rooms: Room[], links: Link[]) {
   }
 }
 export const SITES: SiteKind[] = ['market', 'spring', 'nest', 'garden'];
+/** Chance that a clam garden's place on the map goes to the garden. Otherwise one clam lies somewhere by itself. */
+const GARDEN = 0.25;
 export class GameMap {
   seed: number;
   biome: BiomeId;
@@ -378,6 +380,8 @@ export class GameMap {
   lair?: Pt;
   currents: Current[];
   sites: Site[] = [];
+  /** A single clam lies out on the map in place of a clam garden. */
+  loneClam = false;
   door: Door | null = null;
   /** Every open cell that can be reached. */
   floor: number[] = [];
@@ -525,6 +529,10 @@ export class GameMap {
       main = rooms.slice();
     const sq = this.shape === 'halls';
     for (const kind of kinds) {
+      if (kind === 'garden' && R() >= GARDEN) {
+        this.loneClam = true;
+        continue;
+      }
       let o: Room | null = null;
       for (let g = 0; g < 500 && !o; g++) {
         const q: Room = { x: R.range(-48, 48), z: R.range(-48, 48), r: kind === 'nest' ? 6.6 : 5.6, site: kind, sq };
