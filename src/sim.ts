@@ -50,6 +50,11 @@ import {
   MODS,
   DIFFS,
   STAGE_BOSSES,
+  CLAM,
+  ODDS,
+  PRICES,
+  TROPHY,
+  type Odds,
   byTier,
   PRESSURE,
   STARTS,
@@ -669,13 +674,13 @@ export class Sim {
         c = cards.find(c => c[1] <= cr && (r -= c[2]) <= 0) || cards[6];
       const k = c[0];
       cr -= c[1];
-      if (k === 'chest') add(k, { cost: price(25) });
-      else if (k === 'big') add(k, { cost: price(50) });
-      else if (k === 'clam') add(k, { cost: price(17), tries: 0 });
+      if (k === 'chest') add(k, { cost: price(PRICES.chest) });
+      else if (k === 'big') add(k, { cost: price(PRICES.big) });
+      else if (k === 'clam') add(k, { cost: price(PRICES.clam), tries: 0 });
       else if (k === 'barrel') add(k, { r: 0.5 });
-      else if (k === 'vent') add(k, { cost: price(12) });
+      else if (k === 'vent') add(k, { cost: price(PRICES.vent) });
       else if (k === 'trio') {
-        const b = add(k, { r: 1.7, cost: price(R() < 0.8 ? 26 : 52) });
+        const b = add(k, { r: 1.7, cost: price(PRICES.trio[R() < 0.8 ? 0 : 1]) });
         if (b) {
           const rel = b.cost! > price(30);
           b.items = [0, 1, 2].map(() => R.pick(byTier(rel ? 1 : 0)));
@@ -687,8 +692,8 @@ export class Sim {
     // One cursed relic a stage, and never one you already carry.
     const cursed = byTier(4).filter(i => !this.me.items[i]);
     if (!this.arena && cursed.length) add('idol', { item: R.pick(cursed) });
-    if (this.mod('legend', 0)) add('legend', { cost: price(200) });
-    if (this.arena) add('legend', { cost: price(200) });
+    if (this.mod('legend', 0)) add('legend', { cost: price(PRICES.legend) });
+    if (this.arena) add('legend', { cost: price(PRICES.legend) });
   }
 
   // ---------- stats ----------
@@ -1298,7 +1303,7 @@ export class Sim {
     this.picks.push({ kind: 'item', id, x, z, y: 1, vx: Math.sin(a) * 3.2, vz: Math.cos(a) * 3.2, vy: 8, t: 0, solo });
     this.emit('drop', { x, z, tier: ITEMS[id].t });
   }
-  rollItem(w: [salvage: number, relic: number, leviathan: number]) {
+  rollItem(w: Odds) {
     let r = this.R() * (w[0] + w[1] + w[2]);
     const t = (r -= w[0]) < 0 ? 0 : (r -= w[1]) < 0 ? 1 : 2;
     return this.R.pick(byTier(t));
@@ -1814,7 +1819,7 @@ export class Sim {
           k = (this.arena ? 2 : 1 + this.mod('bossLoot', 0)) + (b.bosses.some(e => e.elite) ? 1 : 0);
         for (let i = 0; i < k; i++) {
           const tr = b.bosses[i % b.bosses.length]!.def.trophy!,
-            id = this.R() < (this.arena ? 1 : 0.22) ? tr : this.rollItem([0, 90, 10]);
+            id = this.R() < (this.arena ? 1 : TROPHY) ? tr : this.rollItem(ODDS.boss);
           const q = this.map.freeNear(L.x, L.z + (this.map.lair ? 7 : 0), 0.5); // not under the great eye
           this.dropItem(id, q.x, q.z, (i / k) * TAU);
         }
@@ -1827,7 +1832,7 @@ export class Sim {
         this.beaconDir = null;
         if (!this.arena)
           for (let i = 0; i < 2; i++)
-            this.dropItem(this.rollItem(i ? [70, 28, 2] : [0, 88, 12]), B.x, B.z, this.R() * TAU);
+            this.dropItem(this.rollItem(ODDS.ring[i]!), B.x, B.z, this.R() * TAU);
         this.openGates();
         this.emit('charged', { x: B.x, z: B.z });
       }
@@ -1983,19 +1988,19 @@ export class Sim {
       case 'chest':
         if (this.pay(t)) {
           opened();
-          this.dropItem(this.rollItem([78, 20, 2]), t.x, t.z, a);
+          this.dropItem(this.rollItem(ODDS.chest), t.x, t.z, a);
         }
         break;
       case 'big':
         if (this.pay(t)) {
           opened();
-          this.dropItem(this.rollItem([0, 82, 18]), t.x, t.z, a);
+          this.dropItem(this.rollItem(ODDS.big), t.x, t.z, a);
         }
         break;
       case 'legend':
         if (this.pay(t)) {
           opened();
-          this.dropItem(this.rollItem([0, 0, 1]), t.x, t.z, a);
+          this.dropItem(this.rollItem(ODDS.legend), t.x, t.z, a);
         }
         break;
       case 'trio':
@@ -2013,8 +2018,8 @@ export class Sim {
       case 'clam':
         if (this.pay(t)) {
           t.cost = Math.round(t.cost! * 1.45);
-          if (this.R() < 0.45) {
-            this.dropItem(this.rollItem([64, 30, 6]), t.x, t.z, a);
+          if (this.R() < CLAM) {
+            this.dropItem(this.rollItem(ODDS.clam), t.x, t.z, a);
             t.tries = (t.tries || 0) + 1;
             this.emit('win', { x: t.x, z: t.z });
           } else this.emit('lose', { x: t.x, z: t.z });

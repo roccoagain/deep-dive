@@ -6,7 +6,7 @@
 //      the floor, sonar and gas.
 //   5. Effects drawn into the same art-resolution buffer.
 //   6. Whole-number upscale, shifted by the camera's leftover sub-pixel fraction so scrolling stays smooth without shimmer.
-import type { BiomeId, Pt, RGB, Vec3 } from './types';
+import type { BiomeId, Flag, Pt, RGB, Vec3 } from './types';
 import { gl, openGL, ready, Mesh, Program, Target, Texture, type Layout, type Uniform } from './gl';
 import { cross, unit, weld, type Shape } from './geom';
 import { CORNER, RAMPS, RAMP_HEX, RI, build, type Part, type RampId } from './models';
@@ -1339,8 +1339,9 @@ const lightUniforms = (r: Pick<Renderer, 'gRT' | 'sRT' | 'vRT' | 'rampT' | 'nois
   uOut: { value: [] as number[] },
 });
 
-/** A model to cut an icon from: bare parts are centered and shrunk to fit; with p they are placed as told. */
-type SheetItem = Part[] | { p: Part[]; s?: number; y?: number; r?: number };
+/** A model to cut an icon from: bare parts, and any with fit, are centered and shrunk to fit; with p they are placed as told.
+ * mid centers them on what can be seen, not on where they stand. */
+type SheetItem = Part[] | { p: Part[]; s?: number; y?: number; r?: number; fit?: Flag; mid?: Flag; o?: CopyOpts };
 export interface Sheet {
   url: string;
   cols: number;
@@ -1746,7 +1747,8 @@ export class Renderer {
     U.uPush.value = [x, z, on];
   }
   // Render a sheet of models once, through the same pipeline, and cut it into icons.
-  sheet(list: SheetItem[], cell: number): Sheet {
+  // tilt: how far down it looks at them, in radians.
+  sheet(list: SheetItem[], cell: number, tilt = 0): Sheet {
     setView(16, 55);
     const cols = 12,
       rows = Math.ceil(list.length / cols),
@@ -1756,49 +1758,54 @@ export class Renderer {
     this.scene = [];
     this.tiles = [];
     this.setLook('icon');
-    const cw = cell / PPU;
+    const cw = cell / PPU,
+      up = Math.cos(tilt),
+      back = Math.sin(tilt);
     this.art(cols * cell, rows * cell);
     const W = this.aw / PPU,
       Hh = this.ah / PPU;
     list.forEach((it, i) => {
-      const bare = Array.isArray(it),
-        o = bare ? { p: it } : it,
+      const o: Exclude<SheetItem, Part[]> = Array.isArray(it) ? { p: it, fit: 1 } : it,
+        turn = o.r ?? -0.32,
         g = build(o.p),
         b = this.batch(g, 1);
       let k = ((0.92 * cw) / 1.25) * (o.s || 1),
         ox = 0,
         oy = -(o.y || 0) * k;
-      if (bare) {
+      if (o.fit) {
         // shrink and center anything that would spill into the next icon
         const q = g.geo,
-          c = Math.cos(-0.32),
-          n = Math.sin(-0.32),
+          c = Math.cos(turn),
+          n = Math.sin(turn),
           m = [9, -9, 9, -9],
           lim = cw - 4.5 / PPU;
         for (let j = 0; j < q.length; j += CORNER) {
-          const x = q[j] * c + q[j + 2] * n;
+          const x = q[j] * c + q[j + 2] * n,
+            y = q[j + 1] * up - (q[j + 2] * c - q[j] * n) * back;
           m[0] = Math.min(m[0], x);
           m[1] = Math.max(m[1], x);
-          m[2] = Math.min(m[2], q[j + 1]);
-          m[3] = Math.max(m[3], q[j + 1]);
+          m[2] = Math.min(m[2], y);
+          m[3] = Math.max(m[3], y);
         }
         k = Math.min(k, lim / (m[1] - m[0]), lim / (m[3] - m[2]));
-        const fit = (lo: number, hi: number) => Math.max(0, -lim / 2 - lo * k) + Math.min(0, lim / 2 - hi * k);
+        const fit = (lo: number, hi: number) =>
+          o.mid ? (-(lo + hi) / 2) * k : Math.max(0, -lim / 2 - lo * k) + Math.min(0, lim / 2 - hi * k);
         ox = fit(m[0], m[1]);
         oy = fit(m[2], m[3]);
       }
-      b.add(((i % cols) + 0.5) * cw - W / 2 + ox, Hh / 2 - (Math.floor(i / cols) + 0.5) * cw + oy, 0, o.r ?? -0.32, {
+      b.add(((i % cols) + 0.5) * cw - W / 2 + ox, (Hh / 2 - (Math.floor(i / cols) + 0.5) * cw + oy) / up, 0, turn, {
         s: k,
         acc: RI.steel,
         id: 2,
+        ...o.o,
       });
       b.flush();
     });
     const L = this.L;
     U.uCam.value = [0, 0, 0];
     U.uR.value = [1, 0, 0];
-    U.uU.value = [0, 1, 0];
-    U.uF.value = [0, 0, -1];
+    U.uU.value = [0, up, -back];
+    U.uF.value = [0, -back, -up];
     U.uHalf.value = [W / 2, Hh / 2];
     U.uAnim.value = 0;
     this.solids(this.gRT, this.seen);

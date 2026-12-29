@@ -26,6 +26,7 @@ import { ITEM_MODELS, SKILL_MODELS, SONAR_ICON, DIFF_MODELS, MODELS, type Part }
 import { N, H, GameMap } from './map';
 import { Gas } from './gas';
 import { startLogo } from './logo';
+import { esc, mark } from './text';
 import { Diary } from './diary';
 import { startAudio, sfx, ui, setVol, mood, pauseAudio } from './audio';
 
@@ -33,8 +34,7 @@ import { startAudio, sfx, ui, setVol, mood, pauseAudio } from './audio';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T,
   part = (e: HTMLElement, q: string) => e.querySelector<HTMLElement>(q)!,
   cv = $<HTMLCanvasElement>('game'),
-  CK = keysOf(CLASSES),
-  esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  CK = keysOf(CLASSES);
 const store = {
   get<T>(k: string, d: T): T {
     try {
@@ -208,14 +208,6 @@ const mouseIcon = (right: boolean) =>
   TABS = ['Overview', 'Skills', 'Records'];
 let tab = 1,
   since = 9;
-// Numbers in gold, effects in green, like a rulebook.
-const mark = (t: string) =>
-  esc(t)
-    .replace(/(\d[\d.,]*%(?: damage)?|\d[\d.]* s\b)/g, '<em class="d">$1</em>')
-    .replace(
-      /\b(slows?|stuns?|frozen|untouchable|toxin|restores a little health|crystal|pierces?|goes through every enemy|whirlpool|gas|stunning|charges?|hatch(?:es)?|latches on|tears? free|untouchable|trampling|solid rock|opens(?: it| what it hits)?|1 s off every cooldown|crescent|dash again|vanish|the slam|collapse it early|shatters?|molts|molted|takes the blow|cracks|hooks|drags|executes?|refreshes cull|bonus share|win back|shield|leak gas|slam it|run 35% faster|less damage|echo|shocks|alight|panic|burning|catches|goes out|jumps?|jumping)\b/gi,
-      '<em class="k">$1</em>',
-    );
 function pickCls(i: number) {
   opt.cls = (i + CK.length) % CK.length;
   opt.who = CK[opt.cls];

@@ -1,4 +1,4 @@
-// Builds the game into dist, like `bun build ./index.html --minify`, and also takes the comments and spare spaces out of the
+// Builds the game and its wiki into dist, like `bun build ./index.html --minify`, and also takes the comments and spare spaces out of the
 // shaders and the page, which that leaves alone.
 import type { BunPlugin } from 'bun';
 
@@ -20,7 +20,7 @@ const shaders: BunPlugin = {
   },
 };
 const { outputs } = await Bun.build({
-  entrypoints: ['./index.html'],
+  entrypoints: ['./index.html', './wiki/index.html'],
   outdir: process.argv[2] ?? 'dist',
   minify: true,
   // what only `bun run dev` needs is left out

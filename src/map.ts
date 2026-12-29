@@ -144,7 +144,7 @@ export function ribW(x: number) {
 }
 // How a stage is laid out. Each biome draws one of its shapes at random, so the same place is never built the same way twice.
 type Layout = 'caves' | 'canyon' | 'ring' | 'flats' | 'twin' | 'halls';
-const SHAPES: Partial<Record<BiomeId, Layout[]>> = {
+export const SHAPES: Partial<Record<BiomeId, Layout[]>> = {
   shelf: ['caves', 'ring', 'flats'],
   kelp: ['flats', 'canyon', 'caves'],
   ruins: ['halls'],
