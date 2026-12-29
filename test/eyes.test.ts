@@ -14,26 +14,42 @@ const start = (seed: number) => {
 
 test('it does the same whatever lies where it has not looked', () => {
   let steps = 0;
-  for (let seed = 1; seed <= 6; seed++) {
-    const a = start(seed),
-      b = start(seed);
+  for (let seed = 1; seed <= 12; seed++) {
+    const both = [start(seed), start(seed)] as const,
+      [a, b] = both;
+    for (const { S } of both) {
+      // rich enough for any chest it might know of, and nobody to fight
+      S.me.gold = 1e5;
+      S.spawn = () => null as never;
+      S.step(dt, { mx: 0, mz: 0, ax: 0, az: 0 });
+    }
     for (let i = 0; i < 60 * 60; i++) {
-      // everything not found yet is somewhere else in the second one, and there are no enemies beyond the screen
+      for (const { S } of both) S.enemies.length = 0;
+      // everything not found yet is somewhere else in the second one
       for (const t of b.S.things) if (!t.seen) t.x = t.z = H - 2;
-      const eyes = new Eyes(b.S);
-      b.S.enemies = eyes.enemies(b.S.me);
-      const I = { ...a.bot.act(dt) },
-        J = { ...b.bot.act(dt) };
-      expect(J).toEqual(I);
+      const [I, J] = both.map(q => ({ ...q.bot.act(dt) }));
+      expect(J).toEqual(I!);
       steps++;
-      a.S.step(dt, I);
-      b.S.step(dt, J);
+      a.S.step(dt, I!);
+      b.S.step(dt, J!);
       a.S.events.length = b.S.events.length = 0;
       // from here on the two may differ for good reason
-      if (a.S.things.some((t, k) => t.seen !== b.S.things[k]?.seen) || a.S.enemies.some(e => eyes.onScreen(a.S.me, e) || e.awake)) break;
+      if (a.S.things.some((t, k) => t.seen !== b.S.things[k]?.seen)) break;
     }
   }
-  expect(steps).toBeGreaterThan(200);
+  expect(steps).toBeGreaterThan(500);
+});
+
+test('it pays no mind to enemies beyond the screen', () => {
+  const { S } = start(2),
+    eyes = new Eyes(S),
+    at = (x: number, z: number) => Object.assign(S.spawn('skitter', S.me.x, S.me.z, { spawnT: 0 })!, { x: S.me.x + x, z: S.me.z + z });
+  S.enemies.length = 0;
+  const [near, side, below, marked] = [at(5, 5), at(17, 0), at(0, 12), at(30, 0)];
+  marked!.mark = 5; // sonar puts them on the map
+  expect(eyes.enemies(S.me)).toEqual([near!, marked!]);
+  expect(eyes.with(S.me, () => S.enemies.length)).toBe(2);
+  expect(S.enemies).toEqual([near!, side!, below!, marked!]);
 });
 
 test('it takes what is still dark for open water, and what it has seen for rock', () => {

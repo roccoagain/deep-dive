@@ -22,17 +22,19 @@ export class Eyes {
   enemies(p: Player): Enemy[] {
     return this.S.enemies.filter(e => e.boss || e.mark > 0 || this.onScreen(p, e));
   }
-  /** Do something with only the enemies it can know about in the game. */
+  /** Do something with only the enemies and things it can know about in the game. */
   with<T>(p: Player, f: () => T): T {
     const { S } = this,
-      all = S.enemies,
-      seen = this.enemies(p);
-    S.enemies = seen;
+      { enemies, things } = S,
+      [near, found] = [this.enemies(p), this.things()];
+    S.enemies = near;
+    S.things = found;
     try {
       return f();
     } finally {
-      // nothing is taken off the list while deciding what to press
-      S.enemies = all;
+      // nothing is taken off the lists while deciding what to press
+      S.enemies = enemies;
+      S.things = things;
     }
   }
   things(): Thing[] {
