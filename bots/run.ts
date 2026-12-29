@@ -59,6 +59,11 @@ const stylesOf = (c: ClassId): string[] => {
   if (!arg.style) return [intended(c)];
   return arg.style.split(',').filter(s => s === CREW || all.includes(s));
 };
+if (arg.style && arg.style !== 'all') {
+  // one that only some of these divers have is fine, one that none has is a slip
+  const known = [CREW, ...divers.flatMap(c => Object.keys(STYLES[c]))];
+  pick(arg.style, known);
+}
 /** Every run asked for. The same seeds for every style, so that they face the same dives. */
 const list = (trims: (Trim | undefined)[] = [undefined]) => {
   const L: Job[] = [];
@@ -69,7 +74,7 @@ const list = (trims: (Trim | undefined)[] = [undefined]) => {
           for (const trim of trims)
             for (const boss of what === 'bosses' ? BOSSES : [undefined])
               L.push({ cls, diff, style, trim, seed: (+arg.from + i) * 7919, crew: +arg.crew, limits, boss, print: what === 'same' });
-  if (!L.length) throw new Error('No such style for these divers');
+  if (!L.length) throw new Error('Nothing to play: --runs has to be 1 or more');
   return L;
 };
 
@@ -95,6 +100,10 @@ async function playAll(root: string, jobs = list()): Promise<Result[]> {
   for (let i = 0; i < jobs.length; i++) if (!done[i]) throw new Error(`run ${i} never came back`);
   return done;
 }
+/** Keep every run in the file asked for, if one was. */
+const save = async (R: Result[]) => {
+  if (arg.out) await Bun.write(arg.out, R.map(r => JSON.stringify(r)).join('\n') + '\n');
+};
 const speed = (R: Result[], t0: number) =>
   `${Math.round(R.reduce((n, r) => n + r.steps, 0) / ((performance.now() - t0) / 1000))} steps a second`;
 
@@ -155,8 +164,10 @@ function styles(R: Result[]) {
       if (s !== intended(c) && base.length === L.length) {
         const D = L.map((r, i) => cleared(r) - cleared(base[i]!)),
           m = mean(D),
-          g = give(D);
-        than = `${m < 0 ? '' : '+'}${m.toFixed(2)} ± ${g.toFixed(2)}  ${m > g ? 'BETTER' : m < -g ? 'worse' : 'too close to call'}`;
+          g = give(D),
+          by = `${m < 0 ? '' : '+'}${m.toFixed(2)}`;
+        // one run says nothing about how much they vary
+        than = D.length < 2 ? `${by}  too few runs to say` : `${by} ± ${g.toFixed(2)}  ${m > g ? 'BETTER' : m < -g ? 'worse' : 'too close to call'}`;
       }
       const tag = s === intended(c) ? ' (intended)' : '';
       console.log(`  ${(s + tag).padEnd(22)}${won.join('')}${mean(L.map(cleared)).toFixed(2).padStart(9)}   ${than}`);
@@ -172,6 +183,7 @@ async function tune() {
     { stand: 1.5, fear: 1 },
   ];
   const R = await playAll(arg.game, list(trims));
+  await save(R);
   for (const c of divers)
     for (const s of stylesOf(c)) {
       const score = trims.map(t => mean(R.filter(r => r.cls === c && r.style === s && r.trim!.stand === t.stand && r.trim!.fear === t.fear).map(cleared))),
@@ -191,6 +203,7 @@ if (what === 'same') {
   console.log(`other copy: ${speed(a, t0)}`);
   const t1 = performance.now(),
     b = await playAll(arg.game);
+  await save(b);
   console.log(`this copy:  ${speed(b, t1)}`);
   const differ = b.filter((r, i) => r.hash !== a[i]!.hash);
   console.log(`${b.length - differ.length} of ${b.length} runs identical`);
@@ -199,6 +212,6 @@ if (what === 'same') {
 }
 if (!['dives', 'bosses', 'styles'].includes(what)) throw new Error(`"${what}" is not one of dives, styles, tune, bosses, same`);
 const R = await playAll(arg.game);
-if (arg.out) await Bun.write(arg.out, R.map(r => JSON.stringify(r)).join('\n') + '\n');
+await save(R);
 console.log(`${R.length} runs, ${limits ? `reacting in ${limits.react} s, aim off by ${limits.off}°` : 'no human limits'}, ${speed(R, t0)}`);
 ({ bosses, dives, styles })[what]!(R);
