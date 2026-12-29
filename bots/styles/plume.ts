@@ -17,7 +17,7 @@ export const plume: Styles = {
       // otherwise it is kept for shoving off whoever got close
       { press: 'alt', when: v => v.ready(1) && v.near(2.5) > 0 && !(v.ready(3) && v.near(10, gassed(v)) > 2) },
     ],
-    trim: { stand: 1.5, fear: 1 },
+    trim: { stand: 0, fear: 1 },
   },
   bomber: {
     idea: 'Flasks for the burst, not the cloud. Undertow whenever it is up, and Congeal as soon as it would hit anyone.',
@@ -29,7 +29,7 @@ export const plume: Styles = {
       { press: 'util', when: v => v.ready(2) && (v.danger < 0.4 || v.near(2) > 1) && v.health < 0.75 },
       { press: 'alt', when: v => v.ready(1) && v.gap < 7.5 },
     ],
-    trim: { stand: 0, fear: 2 },
+    trim: { stand: 0, fear: 1 },
   },
   fog: {
     idea: 'Fight up close, inside the gas. Dissolve goes into the crowd to lay a cloud, not out of it.',
@@ -42,6 +42,6 @@ export const plume: Styles = {
       { press: 'alt', when: v => v.ready(1) && v.near(7, iced(v)) > 0 && v.gap < 8 },
       { press: 'alt', when: v => v.ready(1) && v.near(2.5) > 2 },
     ],
-    trim: { stand: 0, fear: 2 },
+    trim: { stand: 1.5, fear: 1 },
   },
 };
