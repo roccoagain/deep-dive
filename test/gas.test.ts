@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { Gas } from '../src/gas';
 import { H, N } from '../src/map';
 import type { GameMap } from '../src/map';
+import { Sim } from '../src/sim';
 
 const map = { solid: new Uint8Array(N * N) } as GameMap;
 
@@ -26,4 +27,42 @@ test('gas let go outside the map is lost and does no harm', () => {
     g.step(1 / 20);
     expect(g.at(1, 0, 0)).toBeGreaterThan(0.1);
   }
+});
+
+/** Lets go of a cloud around a diver, walks them straight out of it, and says how long they were in it and how far it moved. */
+function walkOut(ch: 0 | 1) {
+  const S = new Sim({ cls: 'riveter', diff: 'open', seed: 1 }),
+    p = S.me,
+    dt = 1 / 60;
+  S.map.solid.fill(0);
+  S.map.sdf.fill(-9);
+  S.gas.rewall();
+  S.things.length = 0;
+  p.x = p.z = 0;
+  S.gas.add(ch, 0, 0, 2.8, 0.9);
+  let time = 0;
+  for (let i = 0; i < 60; i++) {
+    S.enemies.length = S.shots.length = S.zones.length = 0;
+    p.hp = p.maxHp;
+    S.step(dt, { mx: 1, mz: 0, ax: 9, az: 0 });
+    if (S.gas.at(ch, p.x, p.z) > 0.1) time += dt;
+  }
+  let sum = 0,
+    x = 0;
+  for (let i = -20; i < 20; i += 0.5)
+    for (let j = -20; j < 20; j += 0.5) {
+      const g = S.gas.at(ch, i + 0.25, j + 0.25);
+      sum += g;
+      x += g * (i + 0.25);
+    }
+  return { time, moved: x / sum };
+}
+test('enemy gas does not come along with whoever walks out of it, and your own still does', () => {
+  const theirs = walkOut(1),
+    yours = walkOut(0);
+  expect(theirs.time).toBeGreaterThan(0.2);
+  expect(theirs.time).toBeLessThan(0.65);
+  expect(theirs.moved).toBeLessThan(0.3);
+  expect(yours.moved).toBeGreaterThan(theirs.moved + 0.3);
+  expect(yours.time).toBeGreaterThan(theirs.time);
 });

@@ -26,7 +26,8 @@ for (const c of divers)
         ...style,
         rules: style.rules.map((r, i) => ({ ...r, when: v => r.when(v) && !!used.add(i) })),
       };
-      for (let seed = 1; seed <= 12 && used.size < style.rules.length; seed++) {
+      // some rules come up in only one dive in twenty
+      for (let seed = 1; seed <= 60 && used.size < style.rules.length; seed++) {
         const S = new G.Sim({ cls: c, diff: 'open', seed }),
           bot = new Bot(S, G, null, seed, spy);
         while (!S.over && S.time < 900 && used.size < style.rules.length) {

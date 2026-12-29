@@ -2338,7 +2338,9 @@ export class Sim {
     if (this.n('segment')) p.coil = Math.min(1, p.coil + (v * dt) / 38);
     p.rot += angDiff(p.aim, p.rot) * (1 - Math.exp(-p.c.heft[2] * dt));
     for (let i = 0; i < 3; i++) p.pose[i] *= Math.exp(-9 * dt);
-    if (v > 2 && this.gas.total > 0) this.gas.push(p.x, p.z, 1.2, p.vx * 0.12, p.vz * 0.12);
+    // not while in enemy gas: it would come along, and take twice as long to get out of
+    if (v > 2 && this.gas.total > 0 && this.gas.at(1, p.x, p.z) < 0.02)
+      this.gas.push(p.x, p.z, 1.2, p.vx * 0.12, p.vz * 0.12);
     stepKit(p, dt);
     K.update(this, p, I, dt);
     for (let i = 1; i < 4; i++) {
