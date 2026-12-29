@@ -42,7 +42,6 @@ export const PRESSURE: [from: number, name: string][] = [
 export const CLASSES: Record<ClassId, ClassDef> = {
   // skills: the attack, the main skill (right-click), the dash or guard (Space or Shift) and the ultimate (Q)
   riveter: {
-    traits: [2, 2, 3],
     passive: [
       'Steady hands',
       'Every rivet you land makes you fire faster, up to 50% after 50 hits. Being hit resets it.',
@@ -83,7 +82,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     cds: [0, 5, 4.5, 14],
   },
   anchor: {
-    traits: [1, 3, 4],
     passive: ['Old iron', 'Go 4 s without being hurt and you mend 5% health a second until something hits you.'],
     look: ['#6f98ff', '#c3ccd6'],
     tips: [
@@ -134,7 +132,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     cds: [0, 5, 6, 13],
   },
   plume: {
-    traits: [2, 1, 2],
     passive: [
       'Toxin',
       'Your gas slows and stacks toxin, up to 20. Each stack makes an enemy take 2% more damage from everyone. They leak gas when they die.',
@@ -179,7 +176,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     cds: [0, 4.5, 9, 14],
   },
   marlin: {
-    traits: [4, 4, 1],
     passive: [
       'Opening',
       'Finishers open what they hit for 4 s. Your next strike on it deals 220% more and takes 1 s off every cooldown.',
@@ -234,7 +230,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     cds: [0, 4, 6.5, 14],
   },
   brood: {
-    traits: [2, 1, 3],
     passive: [
       'Clutch',
 'Crabs ride on your back, each keeping 6% of all damage off you. When you are hit, a molted one on you takes the blow instead: its shell cracks and it is small again. You set out with 4, and each stage boss that dies hatches one more, up to 8.',
@@ -290,7 +285,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     cds: [0, 4, 5, 18],
   },
   mako: {
-    traits: [3, 3, 3],
     passive: ['Cold blood', 'Win back half of all damage taken after 1.5 s unhurt.'],
     look: ['#ff9c4a', '#c3ccd6'],
     tips: [
@@ -340,7 +334,6 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     cds: [0, 4, 5.5, 14],
   },
   flare: {
-    traits: [2, 3, 2],
     passive: [
       'Catching',
       'Enemies that catch fire panic and run for 1.3 s, elites and bosses aside. Burning enemies set others beside them alight, and burn 30% harder for each burning neighbor, up to 5. An enemy alone goes out in 3 s. Two burning neighbors keep it going.',
@@ -747,10 +740,3 @@ export const CHEST_LINES: Record<ThingKind, string> = {
   beacon: 'Beacon',
   gate: 'Trench',
 };
-
-// Crewmate personality sliders, 0 to 4, with a word for each step.
-export const TRAITS: [name: string, steps: string[]][] = [
-  ['Wander', ['Glued to you', 'Stays near', 'Strays', 'Roams', 'Long gone']],
-  ['Nerve', ['Timid', 'Wary', 'Steady', 'Bold', 'Reckless']],
-  ['Loyalty', ['Selfish', 'Cool', 'Helpful', 'Loyal', 'Devoted']],
-];

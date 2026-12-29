@@ -99,8 +99,6 @@ export interface SimOptions {
   seed?: number;
   start?: BiomeId | null;
   crew?: ClassId[];
-  /** Wander, nerve and loyalty for each crewmate, 0 to 4. */
-  traits?: number[][];
 }
 type GateSpec = { dest: 'surface'; mods: ModId[] } | { dest: 'next' | 'deeper'; biome: BiomeId; mods: ModId[] };
 type SpawnOpts = {
@@ -221,7 +219,6 @@ export class Sim {
     seed = (Math.random() * 1e9) | 0,
     start = null,
     crew = [],
-    traits = [],
   }: SimOptions = {}) {
     this.R = rng(seed);
     this.diff = DIFFS.find(d => d.id === diff)!;
@@ -239,15 +236,9 @@ export class Sim {
     this.team = [this.me];
     this.calc();
     this.me.hp = this.me.maxHp;
-    for (const [k, tr] of crew
-      .map((k, i): [ClassId, number[] | undefined] => [k, traits[i]])
-      .filter(a => CLASSES[a[0]])
-      .slice(0, 3)) {
+    for (const k of crew.filter(k => CLASSES[k]).slice(0, 3)) {
       const b = this.makePlayer(k);
-      b.brain = newBrain(
-        this.R(),
-        (tr || CLASSES[k].traits).map(v => v / 4),
-      );
+      b.brain = newBrain(this.R(), [this.R(), this.R(), this.R()]);
       b.name = pickName(
         this.R,
         this.team.map(q => q.name),

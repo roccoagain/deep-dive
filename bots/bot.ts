@@ -18,6 +18,16 @@ export const loadGame = async (root: string): Promise<Game> => {
 
 /** For the crewmates' brain: those who keep their distance. The rest fight up close, and do worse when told to back off. */
 const KITERS: ClassId[] = ['riveter', 'flare', 'plume', 'brood'];
+/** Wander, nerve and loyalty, 0 to 4, for the crewmates' brain. Crewmates draw theirs at random; here they stay put, so that runs compare. */
+const NATURE: Record<ClassId, number[]> = {
+  riveter: [2, 2, 3],
+  anchor: [1, 3, 4],
+  plume: [2, 1, 2],
+  marlin: [4, 4, 1],
+  brood: [2, 1, 3],
+  mako: [3, 3, 3],
+  flare: [2, 3, 2],
+};
 const { hypot, sin, cos, min, max } = Math;
 type Goal = Pt & { t?: Thing; pick?: Pickup; roam?: boolean };
 
@@ -45,7 +55,7 @@ export class Bot {
     trim?: Trim,
   ) {
     // think fills in the rest the first time it sees the map
-    this.B = { tr: G.CLASSES[S.me.cls].traits.map(v => v / 4), ph: 0.5 } as Brain;
+    this.B = { tr: NATURE[S.me.cls].map(v => v / 4), ph: 0.5 } as Brain;
     this.fighter = style ? new Fighter(S, style, trim) : null;
     this.hands = limits && new Human(limits, seed);
   }

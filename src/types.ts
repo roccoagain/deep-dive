@@ -139,7 +139,6 @@ export interface DiffDef {
 /** Name, text, and the damage numbers shown on the pause screen. */
 export type SkillInfo = [name: string, text: string, numbers: [label: string, mult: number][]];
 export interface ClassDef {
-  traits: number[];
   passive: [name: string, text: string];
   look: [string, string];
   tips: string[];
@@ -346,7 +345,7 @@ export interface Wander extends Pt {
 export interface Brain {
   /** Personal offset, 0 to 1, so mates do not act in step. */
   ph: number;
-  /** Wander, nerve, loyalty: 0 to 1. */
+  /** Wander, nerve, loyalty: 0 to 1, drawn anew for every dive. */
   tr: number[];
   map: GameMap | null;
   mode: 'with' | 'roam';

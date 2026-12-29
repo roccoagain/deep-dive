@@ -19,7 +19,6 @@ import {
   ENEMIES,
   ELITES,
   CHEST_LINES,
-  TRAITS,
   SITE_INFO,
   keysOf,
 } from './data';
@@ -59,8 +58,6 @@ interface Options {
   sfx: number;
   music: number;
   crew: (ClassId | null)[];
-  /** Personality of each seat; null keeps the diver's own. */
-  tr: (number[] | null)[];
   shake: boolean;
   nums: boolean;
 }
@@ -71,7 +68,6 @@ const opt: Options = Object.assign(
     sfx: 70,
     music: 50,
     crew: [null, null, null],
-    tr: [null, null, null],
     shake: !matchMedia('(prefers-reduced-motion:reduce)').matches,
     nums: true,
   },
@@ -265,12 +261,6 @@ function drawTab() {
       .join('')}</table></div>`;
   $('tab').scrollTop = 0;
 }
-const traitsOf = (i: number) => {
-  const t = opt.tr?.[i];
-  return Array.isArray(t) && t.length === TRAITS.length
-    ? t.map(v => Math.max(0, Math.min(4, v | 0)))
-    : CLASSES[opt.crew[i]!].traits;
-};
 let slot = -1;
 function drawCrew() {
   // three seats; tap one, then a face
@@ -285,17 +275,10 @@ function drawCrew() {
     n = L.length;
   $('ctext').innerHTML =
     slot >= 0
-      ? `<div id="faces">${CK.map(c => `<button id="f-${c}" title="${CLASSES[c].name}" aria-label="${CLASSES[c].name}"><img alt="" src="${faces[c]}" class="face"></button>`).join('')}<button id="f-none" title="Leave empty" aria-label="Leave empty"><span>×</span></button></div>${
-          opt.crew[slot]
-            ? `<div id="traits">${TRAITS.map(([t, w], i) => {
-                const v = traitsOf(slot)[i];
-                return `<label><span>${t}</span><input id="tr-${i}" type="range" min="0" max="4" step="1" value="${v}" aria-valuetext="${w[v]}" style="--v:${v * 25}%"><b>${w[v]}</b></label>`;
-              }).join('')}</div>`
-            : ''
-        }`
+      ? `<div id="faces">${CK.map(c => `<button id="f-${c}" title="${CLASSES[c].name}" aria-label="${CLASSES[c].name}"><img alt="" src="${faces[c]}" class="face"></button>`).join('')}<button id="f-none" title="Leave empty" aria-label="Leave empty"><span>×</span></button></div>`
       : `<b>${
           n ? L.map(c => CLASSES[c].name).join(', ') : 'Diving alone'
-        }</b><span>${n ? 'Tap one to set their personality.' : 'Tap a seat to bring a teammate.'}</span>`;
+        }</b><span>${n ? 'Tap one to change them.' : 'Tap a seat to bring a teammate.'}</span>`;
   [0, 1, 2].forEach(
     i =>
       ($('s-' + i).onclick = () => {
@@ -307,10 +290,9 @@ function drawCrew() {
   );
   const set = (c: ClassId | null) => {
     const i = slot;
-    if (opt.crew[i] !== c) opt.tr[i] = null;
     opt.crew[i] = c;
     save();
-    if (!c) slot = -1;
+    slot = -1;
     ui();
     drawCrew();
     $('s-' + i).focus();
@@ -318,20 +300,6 @@ function drawCrew() {
   if (slot >= 0) {
     CK.forEach(c => ($('f-' + c).onclick = () => set(c)));
     $('f-none').onclick = () => set(null);
-    if (opt.crew[slot])
-      TRAITS.forEach(([, w], i) => {
-        const e = $<HTMLInputElement>('tr-' + i);
-        e.oninput = () => {
-          const T = [...traitsOf(slot)];
-          T[i] = +e.value;
-          opt.tr[slot] = T;
-          save();
-          e.style.setProperty('--v', T[i] * 25 + '%');
-          e.setAttribute('aria-valuetext', w[T[i]]);
-          e.nextElementSibling!.textContent = w[T[i]];
-          ui();
-        };
-      });
   }
 }
 function drawSelect() {
@@ -395,7 +363,6 @@ function toMenu(to: 'title' | 'select' = 'title') {
   }
   since = 0;
   slot = -1;
-  if (!Array.isArray(opt.tr)) opt.tr = [null, null, null];
   opt.crew = [0, 1, 2].map(i => {
     const c = opt.crew?.[i]; // a saved seat may name a diver who is gone
     return c && CLASSES[c] ? c : null;
@@ -453,7 +420,6 @@ function start() {
     diff: DIFFS[opt.diff].id,
     seed: (seed = (Math.random() * 1e9) | 0),
     crew: opt.crew.filter(c => c !== null),
-    traits: [0, 1, 2].filter(i => opt.crew[i]).map(traitsOf),
   });
   if (process.env.NODE_ENV !== 'production') diary = new Diary(S);
   mapObj = null;
