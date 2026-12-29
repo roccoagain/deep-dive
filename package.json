@@ -8,6 +8,7 @@
     "build": "bun build.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
+    "record": "bun test/record.ts",
     "bots": "bun bots/run.ts"
   },
   "devDependencies": {

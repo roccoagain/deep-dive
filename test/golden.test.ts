@@ -1,5 +1,5 @@
 // Plays long seeded runs with every diver and checks them against test/golden.json, recorded from
-// the game itself. After a balance change made on purpose, record it again. Any change to how the simulation plays shows up here, wanted or not.
+// the game itself. After a balance change made on purpose, record it again with `bun run record`. Any change to how the simulation plays shows up here, wanted or not.
 import { expect, test } from 'bun:test';
 import * as data from '../src/data';
 import * as map from '../src/map';
