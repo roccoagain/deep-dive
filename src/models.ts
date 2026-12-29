@@ -354,6 +354,7 @@ export type ModelId =
   | 'weapon'
   | 'mound'
   | 'tent'
+  | 'lock'
   | 'crystal'
   | 'shot'
   | 'bolt'
@@ -2762,6 +2763,13 @@ export const MODELS: Record<ModelId, Model> = {
     P(cyl(0.34, 0.34, 0.06, 8), 'orange', { at: [0, 0.5, 0], em: 1, hide: 1 }),
     P(ico(0.3, 0), 'r3b', { at: [0.8, 0.1, 0.3], flat: 1 }),
     P(ico(0.24, 0), 'r3b', { at: [-0.7, 0.1, 0.5], flat: 1 }),
+  ],
+  // Hangs over whatever is shut while the beacon charges. Tall, as it is seen from above.
+  lock: () => [
+    P(box(0.84, 0.86, 0.2), 'gold', { at: [0, 0, 0], em: 0.8 }),
+    P(tor(0.25, 0.085, 12, PI), 'white', { at: [0, 0.8, 0], scl: [1, 1.5, 1], em: 0.6 }),
+    ...mir(s => [P(cyl(0.085, 0.085, 0.42, 6), 'white', { at: [0.25 * s, 0.6, 0], em: 0.6 })]),
+    P(box(0.2, 0.42, 0.06), 'black', { at: [0, 0, 0.11] }),
   ],
   beacon: () => [
     ...[0, 2.094, 4.188].flatMap(a => [

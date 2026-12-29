@@ -1902,6 +1902,15 @@ export class Sim {
   }
 
   // ---------- interacting ----------
+  /** While the beacon charges, nothing outside its ring opens. */
+  shut(t: Thing) {
+    return (
+      this.beacon.state === 'charging' &&
+      !this.arena &&
+      t.kind !== 'beacon' &&
+      Math.hypot(t.x - this.map.beacon.x, t.z - this.map.beacon.z) > ZONE_R
+    );
+  }
   near() {
     const p = this.p;
     let b: Thing | null = null,
@@ -1924,14 +1933,7 @@ export class Sim {
             (this.arena && this.beacon.state === 'done'))
         )
           continue;
-        if (
-          this.beacon.state === 'charging' &&
-          t.kind !== 'beacon' &&
-          !this.arena &&
-          Math.hypot(t.x - this.map.beacon.x, t.z - this.map.beacon.z) > ZONE_R
-        ) {
-          t.locked = true;
-        } else t.locked = false;
+        t.locked = this.shut(t);
         bd = d;
         b = t;
       }

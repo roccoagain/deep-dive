@@ -13,6 +13,7 @@ import type {
   Pt,
   RGB,
   ShotKind,
+  Thing,
   Vec3,
 } from './types';
 import { H } from './map';
@@ -171,6 +172,8 @@ const FAR = new Set<EventType>([
   'burnout',
 ]);
 // Theirs to know, not yours to see.
+/** How high the padlock hangs, clear of whatever is under it. */
+const LOCK_Y: Partial<Record<Thing['kind'], number>> = { big: 2.4, legend: 2.6, trio: 2.6, idol: 4.4, swap: 2.6 };
 const QUIET = new Set<EventType>(['level', 'item', 'ready', 'gold', 'poor', 'shield']);
 
 // ---------- what is in the air ----------
@@ -2889,8 +2892,9 @@ export class View {
     for (const t of S.things) {
       if (Math.abs(t.x - r.cam.x) > 20 || Math.abs(t.z - r.cam.z) > 18) continue;
       if (t.used && t.kind === 'barrel') continue;
-      const near = S.nearThing === t && !t.used;
-      const id = t.used ? ROLE.prop : near ? ROLE.near : ROLE.thing;
+      const near = S.nearThing === t && !t.used,
+        shut = !t.used && S.shut(t);
+      const id = t.used || (shut && !near) ? ROLE.prop : near ? ROLE.near : ROLE.thing;
       t.op = (t.op || 0) + ((t.used ? 1 : 0) - (t.op || 0)) * 0.2;
       const rot =
         t.kind === 'trio' || t.kind === 'beacon' || t.kind === 'gate'
@@ -2898,21 +2902,23 @@ export class View {
           : t.kind === 'chest' || t.kind === 'big'
             ? (t.rot % 1.2) - 0.6
             : t.rot * 0.3;
-      const o: CopyOpts = { id, pa: t.op, hide: t.used ? 1 : 0, seed: t.id % 7 };
+      const o: CopyOpts = { id, pa: t.op, hide: t.used || shut ? 1 : 0, seed: t.id % 7 };
       if (t.kind === 'gate') {
         o.acc = t.dest === 'surface' ? RI.sky : RI[GATE[t.biome!]];
         r.light(t.x, 1.6, t.z + 1, 8, t.dest === 'surface' ? C.cyan : C.cyan, 1);
       }
       this.B(t.kind, 24).add(t.x, 0, t.z, rot, o);
+      // barrels only lose their glow: there are too many for a padlock each
+      if (shut && t.kind !== 'barrel') this.B('lock', 24).add(t.x, LOCK_Y[t.kind] ?? 2, t.z, Math.sin(this.t * 1.5) * 0.2, { id: ROLE.gold });
       if (t.kind === 'trio' && !t.used)
         for (let i = 0; i < 3; i++) {
-          const sel = near && S.trioSlot(t) === i;
+          const sel = near && !shut && S.trioSlot(t) === i;
           this.B(`it_${t.items![i]}`, 24).add(
             t.x + TRIO[i][0],
             1.15 + (sel ? 0.25 : 0) + Math.sin(this.t * 2 + i) * 0.05,
             t.z + TRIO[i][1],
             sel ? this.t * 2 : Math.sin(this.t + i) * 0.4,
-            { s: sel ? 1.15 : 0.85, id: sel ? ROLE.near : ROLE.tier + ITEMS[t.items![i]].t },
+            { s: sel ? 1.15 : 0.85, id: sel ? ROLE.near : shut ? ROLE.prop : ROLE.tier + ITEMS[t.items![i]].t },
           );
           if (sel) {
             r.ground.put(t.x + TRIO[i][0], 0.16, t.z + TRIO[i][1], this.t, 2, 2, 0, 10, 1, 0.85, 0.35, 1);
@@ -2920,8 +2926,8 @@ export class View {
           }
         }
       if ((t.kind === 'swap' || t.kind === 'idol') && !t.used)
-        this.B(`it_${t.item!}`, 24).add(t.x, t.kind === 'idol' ? 3.35 + Math.sin(this.t * 1.5) * 0.08 : 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: ROLE.tier + ITEMS[t.item!].t });
-      if (!t.used) {
+        this.B(`it_${t.item!}`, 24).add(t.x, t.kind === 'idol' ? 3.35 + Math.sin(this.t * 1.5) * 0.08 : 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: shut ? ROLE.prop : ROLE.tier + ITEMS[t.item!].t });
+      if (!t.used && !shut) {
         if (t.kind === 'chest') r.light(t.x, 1, t.z + 0.6, 3, C.cyan, 0.55);
         if (t.kind === 'big') r.light(t.x, 1, t.z + 0.8, 4, C.cyan, 0.7);
         if (t.kind === 'legend') r.light(t.x, 1.4, t.z, 7, C.cyan, 1);

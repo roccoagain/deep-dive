@@ -808,6 +808,8 @@ const DOT: Record<Thing['kind'], string> = {
   beacon: INK.white,
   gate: INK.white,
 };
+/** On the map, whatever cannot be opened until the beacon is charged. */
+const SHUT = '#a3abb5';
 function drawMap() {
   const d = mi.data,
     M = S.map;
@@ -835,7 +837,7 @@ function drawMap() {
       if (t.kind === 'beacon' || t.kind === 'gate') {
         dot(t.x, t.z, INK.dark, 8);
         dot(t.x, t.z, DOT[t.kind], 6);
-      } else dot(t.x, t.z, DOT[t.kind], t.kind === 'barrel' ? 2 : 4);
+      } else dot(t.x, t.z, S.shut(t) ? SHUT : DOT[t.kind], t.kind === 'barrel' ? 2 : 4);
     }
   for (const q of S.picks) if (q.kind === 'item') dot(q.x, q.z, INK.gold, 3);
   for (const e of S.enemies)
