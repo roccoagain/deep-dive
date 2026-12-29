@@ -69,6 +69,7 @@ export class Human {
     out.fire = this.now.fire;
     out.altHold = this.now.altHold;
     out.use = I.use;
+    out.sonar = I.sonar;
 
     // The error wanders; it is never drawn afresh each step, which would average out to a perfect aim.
     const k = dt / DRIFT,

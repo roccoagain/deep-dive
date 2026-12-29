@@ -1,8 +1,9 @@
 // Plays the game without graphics, for balance and for trying out new features. How it fights is up to a style
 // (styles/), or to the brain crewmates use. Finding its way through a dive and leaving bad gas are the same for all. Anything meant for these
 // bots alone goes here and not in src/allies.ts, or crewmates change for players too.
-import type { Brain, ClassId, Flow, Input, Pickup, Player, Pt, Thing } from '../src/types';
+import type { Brain, ClassId, Enemy, Flow, Input, Pickup, Player, Pt, Thing } from '../src/types';
 import type { Sim } from '../src/sim';
+import { Eyes } from './eyes';
 import { Fighter } from './fight';
 import { Human, type Limits } from './human';
 import type { Style, Trim } from './style';
@@ -28,6 +29,9 @@ const NATURE: Record<ClassId, number[]> = {
   mako: [3, 3, 3],
   flare: [2, 3, 2],
 };
+/** Seconds into a stage after which it uses sonar if the beacon has not turned up, and between two tries. */
+const PING = 120,
+  PING_AGAIN = 45;
 const { hypot, sin, cos, min, max } = Math;
 type Goal = Pt & { t?: Thing; pick?: Pickup; roam?: boolean };
 
@@ -41,9 +45,12 @@ export class Bot {
   private kz = 0;
   private stage = -1;
   private goal: Goal | null = null;
-  private flow: Flow | null = null;
+  private flow: Flow = new Int16Array(0);
+  private eyes: Eyes;
+  private pinged = 0;
   private wait = 0;
   private stuck = 0;
+  /** Where it is off to look around, and what it was heading for before. */
   private roam: Pt | null = null;
   private bad = new Set<Thing>();
   constructor(
@@ -58,6 +65,7 @@ export class Bot {
     this.B = { tr: NATURE[S.me.cls].map(v => v / 4), ph: 0.5 } as Brain;
     this.fighter = style ? new Fighter(S, style, trim) : null;
     this.hands = limits && new Human(limits, seed);
+    this.eyes = new Eyes(S);
   }
   /** What to press this step. */
   act(dt: number, travel = true): Input {
@@ -66,19 +74,22 @@ export class Bot {
     if (S.stage !== this.stage) {
       this.stage = S.stage;
       this.goal = this.roam = null;
+      this.pinged = 0;
       this.bad.clear();
       this.hands?.reset();
     }
-    I.use = false;
+    I.use = I.sonar = false;
     let walking = false,
-      T = null;
+      T = null as Enemy | null;
     if (!p.dead) {
-      S.as(p, () => this.G.think(S, p, this.B, I, dt));
-      T = this.B.T;
-      if (this.fighter) {
-        I.alt = I.util = I.spec = I.fire = false;
-        if (T) T = this.fighter.act(p, T, I, dt);
-      } else if (KITERS.includes(p.cls)) this.kite(p);
+      this.eyes.with(p, () => {
+        S.as(p, () => this.G.think(S, p, this.B, I, dt));
+        T = this.B.T;
+        if (this.fighter) {
+          I.alt = I.util = I.spec = I.fire = false;
+          if (T) T = this.fighter.act(p, T, I, dt);
+        } else if (KITERS.includes(p.cls)) this.kite(p);
+      });
       this.leaveGas(p);
       const bs = S.beacon.state;
       if (travel && !this.B.T && bs !== 'charging' && bs !== 'over') {
@@ -169,7 +180,7 @@ export class Bot {
       }
     }
   }
-  /** Loot first, then the beacon, then the way down. */
+  /** Loot first, then the beacon, then the way down, looking around for them until they turn up. */
   private travel(p: Player, dt: number) {
     const { S, I } = this,
       M = S.map;
@@ -177,18 +188,21 @@ export class Bot {
       this.wait = 0.5;
       const g = this.nearest(p);
       if (!g) this.goal = null;
-      else if (!this.goal || this.goal.x !== g.x || this.goal.z !== g.z) {
+      else {
+        if (!this.goal || this.goal.x !== g.x || this.goal.z !== g.z) this.stuck = 0;
         this.goal = g;
-        this.stuck = 0;
-        const q = M.freeNear(g.x, g.z, 0.5);
-        this.flow = M.flow(q.x, q.z);
+        // more of the map may have been uncovered since
+        if (!this.flow.length) this.flow = new Int16Array(M.solid.length);
+        this.eyes.wayTo(g.roam ? g : M.freeNear(g.x, g.z, 0.5), this.flow);
+        // walled off, as far as anyone can tell
+        if (this.flow[M.idx(p.x, p.z)]! < 0) this.stuck = 99;
       }
     }
     const g = this.goal;
     if (!g) return;
     const d = hypot(g.x - p.x, g.z - p.z),
       D = { x: 0, z: 0 };
-    M.flowDir(this.flow!, p.x, p.z, D);
+    M.flowDir(this.flow, p.x, p.z, D);
     if (d < 2.5 || (!D.x && !D.z)) {
       D.x = (g.x - p.x) / (d || 1);
       D.z = (g.z - p.z) / (d || 1);
@@ -207,6 +221,17 @@ export class Bot {
       this.stuck = 0;
     }
   }
+  /** Has everything right around a spot been seen? */
+  private uncovered(q: Pt) {
+    const { map, reveal } = this.S;
+    return [
+      [0, 0],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].every(([x, z]) => reveal[map.idx(q.x + x!, q.z + z!)]);
+  }
   /** Loot it could not get to. */
   private lost = new Set<Pickup>();
   private nearest(p: Player): Goal | undefined {
@@ -216,23 +241,37 @@ export class Bot {
       L: Goal[] = [];
     for (const q of S.picks) if (q.kind === 'item' && !this.lost.has(q)) L.push({ x: q.x, z: q.z, pick: q });
     if (!L.length && !late && bs === 'idle')
-      for (const t of S.things) {
+      for (const t of this.eyes.things()) {
         if (t.used || t.sealed || t.locked || this.bad.has(t) || p.gold < (t.cost || 0)) continue;
         if (['chest', 'big', 'trio', 'legend'].includes(t.kind) || (t.kind === 'vent' && p.hp < p.maxHp * 0.5))
           L.push({ x: t.x, z: t.z, t });
       }
     if (!L.length) {
       const to = (kind: Thing['kind']) => {
-        const t = S.things.find(t => t.kind === kind);
-        if (t) L.push({ x: t.x, z: t.z, t });
-      };
-      if (bs === 'done') to('gate');
+          const t = this.eyes.things().find(t => t.kind === kind);
+          if (t) L.push({ x: t.x, z: t.z, t });
+          return !!t;
+        },
+        look = () => {
+          const { roam } = this,
+            // until all of it is in view
+            q = roam && hypot(roam.x - p.x, roam.z - p.z) > 6 && !this.uncovered(roam) ? roam : this.eyes.unknown(p, roam);
+          this.roam = q;
+          if (q) L.push({ ...q, roam: true });
+          return !!q;
+        };
+      if (bs === 'done') to('gate') || look();
       else if (bs === 'idle') {
-        if (S.stageTime < 240 && !S.arena) {
-          if (this.roam && hypot(this.roam.x - p.x, this.roam.z - p.z) < 2) this.roam = null;
-          this.roam ||= S.map.randFloor(S.R, 1.4);
-          L.push({ x: this.roam.x, z: this.roam.z, roam: true });
-        } else if (p.hp > p.maxHp * 0.8 || late) to('beacon');
+        const rested = p.hp > p.maxHp * 0.8 || late,
+          found = this.eyes.things().some(t => t.kind === 'beacon');
+        if (!found && S.stageTime > PING && p.hp > p.maxHp * 0.6 && S.sonarCd <= 0 && S.stageTime - this.pinged > PING_AGAIN) {
+          this.pinged = S.stageTime;
+          this.I.sonar = true;
+        }
+        if (S.arena || S.stageTime > 240) {
+          if (!found) look();
+          else if (rested) to('beacon');
+        } else if (!look() && rested) to('beacon');
       }
     }
     return L.sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z))[0];
