@@ -2,12 +2,18 @@
 import type { ClassId, DiffId, EnemyId } from '../src/types';
 import { Bot, loadGame, type Game } from './bot';
 import type { Limits } from './human';
+import type { Trim } from './style';
+import { STYLES } from './styles';
 
 export interface Job {
   cls: ClassId;
   diff: DiffId;
   seed: number;
   crew: number;
+  /** One of the diver's in styles/, or the crewmates' brain. */
+  style: string;
+  /** Instead of the style's own, while tuning. */
+  trim?: Trim;
   limits: Limits | null;
   /** Fight this boss with a fixed build instead of playing a dive, and never die. */
   boss?: EnemyId;
@@ -60,7 +66,7 @@ function dive(G: Game, job: Job): Result {
   const { cls, diff, seed } = job,
     others = (Object.keys(G.CLASSES) as ClassId[]).filter(c => c !== cls),
     S = new G.Sim({ cls, diff, seed, crew: others.slice(0, job.crew) }),
-    bot = new Bot(S, G, job.limits, seed),
+    bot = new Bot(S, G, job.limits, seed, STYLES[cls][job.style], job.trim),
     print = job.print ? new Print() : null;
   let steps = 0;
   while (!S.over && S.time < 5400) {
@@ -107,7 +113,7 @@ function duel(G: Game, job: Job & { boss: EnemyId }): Result {
   p.hp = p.maxHp;
   const spawn = S.spawn.bind(S);
   S.spawn = (t, x, z, o = {}) => (o.event && G.ENEMIES[t].boss ? spawn(boss, x, z, { ...o, elite: null }) : spawn(t, x, z, o));
-  const bot = new Bot(S, G, job.limits, seed);
+  const bot = new Bot(S, G, job.limits, seed, STYLES[cls][job.style], job.trim);
   p.x = S.map.beacon.x + 5;
   p.z = S.map.beacon.z + 2;
   S.startBeacon();
