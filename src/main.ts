@@ -520,7 +520,7 @@ function promptFor(t: Thing) {
     case 'gate':
       return t.dest === 'surface'
         ? `${K}Surface<p>End the run and win</p>`
-        : `${K}${t.dest === 'deeper' ? 'Dive deeper: ' : ''}${BIOMES[t.biome!].name}<p>${modLine(t.mods!)}</p>`;
+        : `${K}${t.dest === 'deeper' ? 'Dive deeper: ' : ''}${BIOMES[t.biome!].name}<p>${modLine(t.mods!)}</p>${S.p.gold >= 1 && !S.keeps(t) ? '<p>Salvage you have left turns into a little XP</p>' : ''}`;
   }
   return '';
 }
@@ -965,6 +965,9 @@ function onEvent(e: GameEvent) {
       break;
     case 'altar':
       toast('<span>Blood in the water.</span>', 2400);
+      break;
+    case 'cashed':
+      toast(`<span><span class="coin"></span>${e.gold.toLocaleString('en-US')} left over<p>Turned into ${e.xp.toLocaleString('en-US')} XP.</p></span>`, 5000);
       break;
     case 'poor':
       put('po', performance.now(), () => {

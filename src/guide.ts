@@ -107,5 +107,5 @@ export const THINGS: Record<ThingKind, string> = {
   swap: 'Trades an item you choose for the one it shows, of the same tier. Three times at most.',
   vent: 'Restores half your health. Works twice, and costs more the second time.',
   beacon: 'Wakes the boss. Beat it and stay in the ring to charge it, and the ways out open. Then you can overcharge it for more items, while the pressure climbs twice as fast.',
-  gate: 'The way to the next stage. You choose between two, each with its own map and modifier.',
+  gate: 'The way to the next stage. You choose between two, each with its own map and modifier. Salvage you have left turns into a little XP, except on the way to the Hadal Floor, where you keep it.',
 };

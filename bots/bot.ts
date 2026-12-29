@@ -262,7 +262,8 @@ export class Bot {
       late = S.stageTime > 300,
       L: Goal[] = [];
     for (const q of S.picks) if (q.kind === 'item' && !this.lost.has(q)) L.push({ x: q.x, z: q.z, pick: q });
-    if (!L.length && !late && bs === 'idle')
+    // once the way down is open, it spends what it has before it goes
+    if (!L.length && ((!late && bs === 'idle') || bs === 'done'))
       for (const t of this.eyes.things()) {
         if (t.used || t.sealed || t.locked || this.bad.has(t) || p.gold < (t.cost || 0)) continue;
         if (['chest', 'big', 'trio', 'legend'].includes(t.kind) || (t.kind === 'locker' && !p.gear) || (t.kind === 'vent' && p.hp < p.maxHp * 0.5))

@@ -881,6 +881,8 @@ export interface EventMap {
   charged: Pt;
   overcharge: Pt;
   overpay: { n: number };
+  /** Salvage left over from the last stage turned into XP. */
+  cashed: { gold: number; xp: number };
   // things and items
   gold: {};
   poor: {};
