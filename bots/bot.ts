@@ -1,9 +1,11 @@
-// Plays the game without graphics, for balance and for trying out new features. It fights with the brain crewmates use, and adds
-// what that lacks: finding its way through a dive, backing off from a crowd, and leaving bad gas. Anything meant for these
+// Plays the game without graphics, for balance and for trying out new features. How it fights is up to a style
+// (styles/), or to the brain crewmates use. Finding its way through a dive and leaving bad gas are the same for all. Anything meant for these
 // bots alone goes here and not in src/allies.ts, or crewmates change for players too.
 import type { Brain, ClassId, Flow, Input, Pickup, Player, Pt, Thing } from '../src/types';
 import type { Sim } from '../src/sim';
+import { Fighter } from './fight';
 import { Human, type Limits } from './human';
+import type { Style, Trim } from './style';
 
 /** The modules of the game to play. Handed over rather than imported, so that two versions can be compared. */
 export type Game = Pick<typeof import('../src/sim'), 'Sim'> &
@@ -14,7 +16,7 @@ export const loadGame = async (root: string): Promise<Game> => {
   return { ...sim, ...allies, ...data };
 };
 
-/** Those who keep their distance. The rest fight up close, and do worse when told to back off. */
+/** For the crewmates' brain: those who keep their distance. The rest fight up close, and do worse when told to back off. */
 const KITERS: ClassId[] = ['riveter', 'flare', 'plume', 'brood'];
 const { hypot, sin, cos, min, max } = Math;
 type Goal = Pt & { t?: Thing; pick?: Pickup; roam?: boolean };
@@ -24,6 +26,7 @@ export class Bot {
   private I: Input = { mx: 0, mz: 0, ax: 0, az: 0 };
   private B: Brain;
   private hands: Human | null;
+  private fighter: Fighter | null;
   private kx = 0;
   private kz = 0;
   private stage = -1;
@@ -38,9 +41,12 @@ export class Bot {
     private G: Game,
     limits: Limits | null,
     seed: number,
+    style?: Style,
+    trim?: Trim,
   ) {
     // think fills in the rest the first time it sees the map
     this.B = { tr: G.CLASSES[S.me.cls].traits.map(v => v / 4), ph: 0.5 } as Brain;
+    this.fighter = style ? new Fighter(S, style, trim) : null;
     this.hands = limits && new Human(limits, seed);
   }
   /** What to press this step. */
@@ -54,10 +60,15 @@ export class Bot {
       this.hands?.reset();
     }
     I.use = false;
-    let walking = false;
+    let walking = false,
+      T = null;
     if (!p.dead) {
       S.as(p, () => this.G.think(S, p, this.B, I, dt));
-      if (KITERS.includes(p.cls)) this.kite(p);
+      T = this.B.T;
+      if (this.fighter) {
+        I.alt = I.util = I.spec = I.fire = false;
+        if (T) T = this.fighter.act(p, T, I, dt);
+      } else if (KITERS.includes(p.cls)) this.kite(p);
       this.leaveGas(p);
       const bs = S.beacon.state;
       if (travel && !this.B.T && bs !== 'charging' && bs !== 'over') {
@@ -65,7 +76,7 @@ export class Bot {
         this.travel(p, dt);
       }
     }
-    return this.hands ? this.hands.act(I, p, this.B.T, walking, dt) : I;
+    return this.hands ? this.hands.act(I, p, T, walking, dt) : I;
   }
   private leaveGas(p: Player) {
     const { gas, map: M } = this.S,

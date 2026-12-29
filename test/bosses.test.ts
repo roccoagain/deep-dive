@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { ENEMIES, STAGE_BOSSES } from '../src/data';
+import { H } from '../src/map';
 import { Sim } from '../src/sim';
 import type { DiffId, EliteId, Enemy, EnemyId, Input } from '../src/types';
 
@@ -119,4 +120,16 @@ test('the Headsman takes less while its guard is up, and answers', () => {
   expect(before - e.hp).toBeLessThan(400);
   watch(S, e, 0.1);
   expect(e.state).toBe('step');
+});
+
+test('the Long Coil stays on the map', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const { S, e } = duel('coil', undefined, seed);
+    let far = 0;
+    watch(S, e, 90, () => {
+      e.hp = e.maxHp;
+      if (!e.under) far = Math.max(far, Math.abs(e.x), Math.abs(e.z));
+    });
+    expect(far).toBeLessThan(H);
+  }
 });

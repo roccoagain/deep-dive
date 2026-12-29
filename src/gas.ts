@@ -148,8 +148,9 @@ export class Gas {
     this.frac = this.acc / T;
     if (this.stale) {
       const [i0, i1, j0, j1] = this.stale;
+      // gas let go outside the map leaves a box with nothing in it, and copying from there would throw
       for (const c of [0, 1] as const)
-        if (this.some[c] || this.had[c]) for (let j = j0; j <= j1; j++) this.p[c].set(this.d[c].subarray(j * G + i0, j * G + i1 + 1), j * G + i0);
+        if (i0 <= i1 && (this.some[c] || this.had[c])) for (let j = j0; j <= j1; j++) this.p[c].set(this.d[c].subarray(j * G + i0, j * G + i1 + 1), j * G + i0);
       this.had = [...this.some];
       this.stale = null;
     }

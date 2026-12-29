@@ -1,7 +1,10 @@
 // Bots play the game and the results are added up. No graphics, on every core.
 //   bun run bots                      dives with every diver on every difficulty, against the targets
+//   bun run bots styles               does the way each diver is meant to be played beat the other ways? See styles/
+//   bun run bots tune                 give every style the same go at finding its best distance and care, and print them
 //   bun run bots bosses               how long each boss takes and how much it hurts
 //   bun run bots same ../old-copy     do both copies play the same seeds identically? For changes that should not alter play
+// --style crew (the crewmates' brain), or one from styles/, or all. Without it each diver is played as intended.
 // --runs 10  --diver plume,mako  --diff open  --crew 3  --from 100 (first seed)  --perfect (no human limits)
 // --react 0.35  --off 8 (one limit changed, see human.ts)  --game ../other-copy  --out runs.jsonl
 import { parseArgs } from 'node:util';
@@ -11,6 +14,8 @@ import { CLASSES, DIFFS } from '../src/data';
 import type { ClassId, DiffId, EnemyId } from '../src/types';
 import { PLAYER } from './human';
 import type { Job, Result } from './play';
+import type { Trim } from './style';
+import { CREW, intended, STYLES } from './styles';
 
 const { values: arg, positionals } = parseArgs({
   allowPositionals: true,
@@ -18,6 +23,7 @@ const { values: arg, positionals } = parseArgs({
     runs: { type: 'string' },
     diver: { type: 'string' },
     diff: { type: 'string' },
+    style: { type: 'string' },
     crew: { type: 'string', default: '0' },
     from: { type: 'string', default: '1' },
     perfect: { type: 'boolean', default: false },
@@ -43,18 +49,32 @@ const TARGETS: Record<DiffId, number[]> = {
 const BOSSES: EnemyId[] = ['crab', 'angler', 'coil', 'bell', 'mantis', 'bathyarch'];
 const divers = pick(arg.diver, Object.keys(CLASSES) as ClassId[]),
   diffs = pick(arg.diff ?? (what === 'bosses' ? 'open' : undefined), DIFFS.map(d => d.id)),
-  runs = +(arg.runs ?? (what === 'dives' ? 10 : what === 'bosses' ? 4 : 1)),
+  runs = +(arg.runs ?? ({ dives: 10, bosses: 4, styles: 30, tune: 14 }[what] ?? 1)),
+  many = what === 'styles' || what === 'tune',
   limits = arg.perfect ? null : { ...PLAYER, ...(arg.react && { react: +arg.react }), ...(arg.off && { off: +arg.off }) };
 
-const jobs: Job[] = [];
-for (let i = 0; i < runs; i++)
-  for (const diff of diffs)
-    for (const cls of divers)
-      for (const boss of what === 'bosses' ? BOSSES : [undefined])
-        jobs.push({ cls, diff, seed: (+arg.from + i) * 7919, crew: +arg.crew, limits, boss, print: what === 'same' });
+const stylesOf = (c: ClassId): string[] => {
+  const all = Object.keys(STYLES[c]);
+  if (arg.style === 'all' || (many && !arg.style)) return what === 'tune' ? all : [...all, CREW];
+  if (!arg.style) return [intended(c)];
+  return arg.style.split(',').filter(s => s === CREW || all.includes(s));
+};
+/** Every run asked for. The same seeds for every style, so that they face the same dives. */
+const list = (trims: (Trim | undefined)[] = [undefined]) => {
+  const L: Job[] = [];
+  for (let i = 0; i < runs; i++)
+    for (const diff of diffs)
+      for (const cls of divers)
+        for (const style of stylesOf(cls))
+          for (const trim of trims)
+            for (const boss of what === 'bosses' ? BOSSES : [undefined])
+              L.push({ cls, diff, style, trim, seed: (+arg.from + i) * 7919, crew: +arg.crew, limits, boss, print: what === 'same' });
+  if (!L.length) throw new Error('No such style for these divers');
+  return L;
+};
 
 /** Play every job, each on the next free core. */
-async function playAll(root: string): Promise<Result[]> {
+async function playAll(root: string, jobs = list()): Promise<Result[]> {
   const done: Result[] = [];
   let next = 0;
   await Promise.all(
@@ -100,7 +120,6 @@ function dives(R: Result[]) {
   if (late) console.log(`\n${late} ran out of time and count for no stage they were on.`);
 }
 function bosses(R: Result[]) {
-  const mean = (L: number[]) => L.reduce((a, b) => a + b, 0) / L.length;
   console.log('seconds to kill | full health bars lost\n' + ''.padEnd(9), ...BOSSES.map(b => b.padStart(11)));
   for (const c of divers)
     console.log(
@@ -112,7 +131,60 @@ function bosses(R: Result[]) {
     );
 }
 
+/** Stages cleared, 0 to 5: says more about a dive than won or lost. */
+const cleared = (r: Result) => (r.over === 'won' ? 5 : Math.min(5, r.stage - 1));
+const mean = (L: number[]) => L.reduce((a, b) => a + b, 0) / L.length;
+/** How far off a mean is likely to be, 19 times in 20. */
+const give = (L: number[]) => {
+  const m = mean(L);
+  return (1.96 * Math.sqrt(L.reduce((s, v) => s + (v - m) ** 2, 0) / (L.length - 1))) / Math.sqrt(L.length);
+};
+
+function styles(R: Result[]) {
+  console.log('Stages cleared out of 5, and against the intended style on the same dives. ± covers 19 cases in 20.');
+  for (const c of divers) {
+    console.log(`\n${c.padEnd(24)}${diffs.map(d => `${d} won`.padStart(13)).join('')}${'cleared'.padStart(9)}   against intended`);
+    const base = R.filter(r => r.cls === c && r.style === intended(c));
+    for (const s of stylesOf(c)) {
+      const L = R.filter(r => r.cls === c && r.style === s),
+        won = diffs.map(d => {
+          const Q = L.filter(r => r.diff === d);
+          return `${((100 * Q.filter(r => r.over === 'won').length) / Q.length).toFixed(0)}%`.padStart(13);
+        });
+      let than = '';
+      if (s !== intended(c) && base.length === L.length) {
+        const D = L.map((r, i) => cleared(r) - cleared(base[i]!)),
+          m = mean(D),
+          g = give(D);
+        than = `${m < 0 ? '' : '+'}${m.toFixed(2)} ± ${g.toFixed(2)}  ${m > g ? 'BETTER' : m < -g ? 'worse' : 'too close to call'}`;
+      }
+      const tag = s === intended(c) ? ' (intended)' : '';
+      console.log(`  ${(s + tag).padEnd(22)}${won.join('')}${mean(L.map(cleared)).toFixed(2).padStart(9)}   ${than}`);
+    }
+  }
+}
+async function tune() {
+  const trims: Trim[] = [
+    { stand: 0, fear: 1 },
+    { stand: 0, fear: 0.5 },
+    { stand: 0, fear: 2 },
+    { stand: -1.5, fear: 1 },
+    { stand: 1.5, fear: 1 },
+  ];
+  const R = await playAll(arg.game, list(trims));
+  for (const c of divers)
+    for (const s of stylesOf(c)) {
+      const score = trims.map(t => mean(R.filter(r => r.cls === c && r.style === s && r.trim!.stand === t.stand && r.trim!.fear === t.fear).map(cleared))),
+        best = trims[score.indexOf(Math.max(...score))]!;
+      console.log(`${c}.${s}`.padEnd(22), score.map(v => v.toFixed(2)).join('  '), `  trim: { stand: ${best.stand}, fear: ${best.fear} }`);
+    }
+}
+
 const t0 = performance.now();
+if (what === 'tune') {
+  await tune();
+  process.exit();
+}
 if (what === 'same') {
   if (!old) throw new Error('Which copy to compare with? bun run bots same ../old-copy');
   const a = await playAll(old);
@@ -125,8 +197,8 @@ if (what === 'same') {
   for (const r of differ.slice(0, 5)) console.log(`  differs: ${r.cls}, ${r.diff}, seed ${r.seed}`);
   process.exit(differ.length ? 1 : 0);
 }
-if (what !== 'dives' && what !== 'bosses') throw new Error(`"${what}" is not one of dives, bosses, same`);
+if (!['dives', 'bosses', 'styles'].includes(what)) throw new Error(`"${what}" is not one of dives, styles, tune, bosses, same`);
 const R = await playAll(arg.game);
 if (arg.out) await Bun.write(arg.out, R.map(r => JSON.stringify(r)).join('\n') + '\n');
 console.log(`${R.length} runs, ${limits ? `reacting in ${limits.react} s, aim off by ${limits.off}°` : 'no human limits'}, ${speed(R, t0)}`);
-(what === 'bosses' ? bosses : dives)(R);
+({ bosses, dives, styles })[what]!(R);

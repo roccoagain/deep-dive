@@ -930,8 +930,10 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
     } else {
       const o = { x: nx, z: nz };
       S.map.collide(o, 0.9);
-      e.x = o.x;
-      e.z = o.z;
+      // deep in rock that can push it further in, and from there on out of the map
+      const q = !S.map.blocked(o.x, o.z) ? o : S.map.blocked(e.x, e.z) ? S.map.freeNear(e.x, e.z, 0.3) : e;
+      e.x = q.x;
+      e.z = q.z;
       e.rot += dt * 4;
     }
     e.bitT = (e.bitT || 0) - dt;
