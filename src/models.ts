@@ -2747,6 +2747,15 @@ export const MODELS: Record<ModelId, Model> = {
     ]),
     P(cyl(0.34, 0.24, 0.1, 8), 'gold', { at: [0, 1.12, 0.75] }),
   ],
+  // A diver's locker, its door open once it is empty.
+  locker: () => [
+    P(box(1.1, 1.5, 0.7), 'iron', { at: [0, 0.8, 0] }),
+    P(box(1.2, 0.12, 0.8), 'steel', { at: [0, 1.58, 0] }),
+    P(box(0.92, 1.24, 0.06), 'slate', { at: [0, 0.8, 0.36] }),
+    ...[1.12, 1.26].map(y => P(box(0.5, 0.05, 0.05), 'black', { at: [0, y, 0.4] })),
+    P(box(0.92, 0.1, 0.05), 'orange', { at: [0, 0.9, 0.4], em: 0.7, hide: 1 }),
+    P(sph(0.08, 6, 5), 'brass', { at: [0.32, 0.7, 0.42] }),
+  ],
   swap: () => [
     P(ico(0.6, 1), 'copper', { at: [0, 0.6, 0], scl: [1.2, 0.7, 1], flat: 1 }),
     P(box(1.2, 0.1, 0.8), 'wood', { at: [0, 1.02, 0], idle: [0.03, 0] }),
@@ -4319,6 +4328,14 @@ export const EN_RAMP: Record<EnemyId | 'mound', RampId> = {
 };
 
 // ---------- item icons (also shown in the world) ----------
+/** A little fish, seen from its side: its nose is to the right. */
+const fish = (body: RampId, band: RampId): Part[] => [
+  P(sph(0.34, 10, 7), body, { at: [0.06, 0, 0], scl: [1.3, 0.8, 0.6], em: 0.4 }),
+  ...[-0.12, 0.16].map(x => P(tor(0.23, 0.07, 10), band, { at: [x, 0, 0], rot: [0, PI / 2, 0], scl: [0.85, 1.12, 1] })),
+  P(cone(0.3, 0.36, 4), band, { at: [-0.5, 0, 0], rot: [0, 0, -PI / 2], scl: [1, 1, 0.3], ax: Y, idle: [0.5, 0], piv: [-0.3, 0, 0] }),
+  P(cone(0.14, 0.26, 4), band, { at: [0, 0.32, 0], scl: [1, 1, 0.35] }),
+  ...mir(s => [P(sph(0.07, 5, 4), 'white', { at: [0.36, 0.06, 0.13 * s], em: 0.8 })]),
+];
 export const ITEM_MODELS: Record<ItemId, Model> = {
   bearings: () => [
     P(tor(0.4, 0.14, 14), 'brass'),
@@ -4528,6 +4545,58 @@ export const ITEM_MODELS: Record<ItemId, Model> = {
   lure: () => [
     P(tor(0.34, 0.05, 10, PI * 1.1), 'indigo', { at: [-0.04, 0.1, 0] }),
     P(sph(0.2, 9, 7), 'yellow', { at: [0.3, -0.12, 0], em: 1 }),
+  ],
+  decoy: () => [
+    P(sph(0.42, 12, 8), 'glass', { em: 0.25 }),
+    P(sph(0.16, 7, 5), 'orange', { at: [0, 0.04, 0.32], em: 0.5 }),
+    P(box(0.2, 0.2, 0.1), 'orange', { at: [0, -0.18, 0.34], em: 0.4 }),
+    P(sph(0.09, 6, 4), 'white', { at: [-0.18, 0.24, 0.3], em: 1 }),
+  ],
+  ink: () => [
+    P(sph(0.36, 9, 7), 'magenta', { at: [0, 0.1, 0], scl: [1, 1.1, 0.9], em: 0.45 }),
+    P(cone(0.2, 0.4, 7), 'magenta', { at: [0, -0.34, 0], rot: [PI, 0, 0], em: 0.3 }),
+    P(sph(0.13, 7, 5), 'black', { at: [0.12, 0.16, 0.28] }),
+    ...[-0.26, 0.3].map(x => P(sph(0.09, 6, 4), 'black', { at: [x, -0.42, 0.1] })),
+  ],
+  pilot: () => fish('cyan', 'black'),
+  gauge: () => [
+    P(cyl(0.44, 0.44, 0.16, 14), 'copper', { rot: TUBE }),
+    P(cyl(0.35, 0.35, 0.05, 14), 'black', { at: [0, 0, 0.09], rot: TUBE }),
+    P(tor(0.28, 0.04, 10, PI), 'green', { at: [0, 0, 0.12], em: 0.6 }),
+    P(box(0.06, 0.32, 0.05), 'red', { at: [0.08, 0.06, 0.15], rot: [0, 0, -0.7], em: 0.8 }),
+    P(cyl(0.09, 0.09, 0.2, 7), 'copper', { at: [0, -0.5, 0] }),
+  ],
+  charge: () => [
+    P(cyl(0.3, 0.3, 0.7, 10), 'iron', { rot: [0, 0, 0.5] }),
+    P(cyl(0.32, 0.32, 0.12, 10), 'orange', { at: [-0.1, 0.18, 0], rot: [0, 0, 0.5], em: 0.4 }),
+    P(cyl(0.32, 0.32, 0.12, 10), 'orange', { at: [0.1, -0.18, 0], rot: [0, 0, 0.5], em: 0.4 }),
+    P(sph(0.1, 6, 5), 'red', { at: [-0.2, 0.38, 0], em: 1 }),
+  ],
+  tank: () => [
+    ...[-0.18, 0.18].map(x => P(cap(0.17, 0.5, 9), 'yellow', { at: [x, -0.08, 0] })),
+    P(box(0.62, 0.09, 0.3), 'iron', { at: [0, -0.1, 0.03] }),
+    P(cyl(0.06, 0.06, 0.4, 6), 'steel', { at: [0, 0.42, 0], rot: [0, 0, PI / 2] }),
+    P(sph(0.09, 6, 5), 'green', { at: [0, 0.46, 0.06], em: 0.9 }),
+  ],
+  frost: () => [
+    P(cyl(0.2, 0.42, 0.4, 8), 'slate', { at: [0, -0.3, 0], flat: 1 }),
+    ...[
+      [0, 0.24, 0, 0.7],
+      [-0.2, 0.06, 0.4, 0.5],
+      [0.2, 0.08, -0.4, 0.5],
+    ].map(([x, y, r, h]) => P(cone(0.13, h!, 5), 'ice', { at: [x!, y!, 0.04], rot: [0, 0, r!], flat: 1, em: 0.5 })),
+  ],
+  swell: () => [
+    P(cyl(0.3, 0.34, 0.6, 9), 'glass', { at: [0, -0.14, 0], em: 0.1 }),
+    P(cyl(0.12, 0.2, 0.22, 8), 'glass', { at: [0, 0.27, 0] }),
+    P(cyl(0.11, 0.11, 0.14, 7), 'wood', { at: [0, 0.44, 0] }),
+    P(tor(0.17, 0.07, 10, PI * 1.4), 'blue', { at: [0, -0.12, 0.3], em: 0.7 }),
+  ],
+  hush: () => [
+    P(tor(0.4, 0.05, 14, PI), 'cyan', { at: [0, 0.06, 0], em: 0.8 }),
+    P(tor(0.24, 0.05, 12, PI), 'cyan', { at: [0, 0.06, 0], em: 0.8 }),
+    P(sph(0.1, 7, 5), 'white', { at: [0, 0.04, 0], em: 1 }),
+    P(cyl(0.34, 0.2, 0.26, 9), 'iron', { at: [0, -0.22, 0] }),
   ],
   segment: () => [
     P(sph(0.36, 10, 7), 'teal', { scl: [1, 0.85, 0.8] }),

@@ -140,11 +140,11 @@ test('items for bosses and items for crowds', () => {
   S = quiet('limpet');
   const f = foe(S);
   for (let i = 0; i < 40; i++) S.hit(f, 1, { proc: 1 });
-  expect(dealt(S, f, 1)).toBeCloseTo(130);
+  expect(dealt(S, f, 1)).toBeCloseTo(160);
   S = quiet('icepick');
   const g = foe(S);
   g.frozen = 1;
-  expect(dealt(S, g)).toBeCloseTo(130);
+  expect(dealt(S, g)).toBeCloseTo(160);
 });
 
 test('Rust Spores spread, the Wake breaks and the Spear picks the toughest', () => {

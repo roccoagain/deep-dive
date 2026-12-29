@@ -17,7 +17,7 @@ export interface Limits {
 export const PLAYER: Limits = { react: 0.27, trail: 0.1, swing: 0.09, off: 5 };
 /** Seconds the aim's error takes to become a different one. */
 const DRIFT = 0.35;
-const KEYS = ['alt', 'util', 'spec'] as const;
+const KEYS = ['alt', 'util', 'spec', 'gear'] as const;
 type Frame = Input & { at: number };
 
 export class Human {
@@ -53,7 +53,7 @@ export class Human {
     this.queue.push({ ...I, at: this.time });
     // no two reactions take the same time
     if (R() < dt * 2) this.wait = L.react * R.range(0.67, 1.33);
-    out.alt = out.util = out.spec = false;
+    out.alt = out.util = out.spec = out.gear = false;
     let aimed: Frame | null = null;
     while (this.queue.length && this.queue[0]!.at <= this.time - this.wait) {
       const f = (this.now = this.queue.shift()!);

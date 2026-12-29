@@ -66,6 +66,8 @@ import { GameMap, rng, under, N, H } from './map';
 import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
+import { bubble, fooled, ink, stepDecoys, type Decoy } from './decoys';
+import { useGear } from './gear';
 import { dazzle, newFire, sparks, stepFire, stepPanic, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, shelled } from './kits';
 import { think, pickName } from './allies';
@@ -213,6 +215,7 @@ export class Sim {
   eliteT!: number;
   lastBoss?: BossId;
   nearThing: Thing | null = null;
+  decoys: Decoy[] = [];
   private _cur?: Pt;
   // kept here by main.ts for the length of a run
   /** The Bathyarch has been beaten. */
@@ -302,6 +305,11 @@ export class Sim {
       spearT: 0,
       wakeN: 0,
       wakeT: 0,
+      bubbleT: 0,
+      inkT: 0,
+      depth: 0,
+      gear: null,
+      gearT: 0,
       still: 0,
       lureT: 0,
       lureA: 0,
@@ -438,6 +446,7 @@ export class Sim {
     this.enemies = [];
     this.shots = [];
     this.zones = [];
+    this.decoys = [];
     this.fire = newFire();
     this.picks = [];
     this.things = [];
@@ -694,6 +703,7 @@ export class Sim {
     // One cursed relic a stage, and never one you already carry.
     const cursed = byTier(4).filter(i => !this.me.items[i]);
     if (!this.arena && cursed.length) add('idol', { item: R.pick(cursed) });
+    if (!this.arena) add('locker', { item: R.pick(byTier(5).filter(i => i !== this.me.gear)), cost: price(PRICES.locker) });
     if (this.mod('legend', 0)) add('legend', { cost: price(PRICES.legend) });
     if (this.arena) add('legend', { cost: price(PRICES.legend) });
   }
@@ -710,18 +720,18 @@ export class Sim {
     p.maxHp = Math.round((c.hp + 28 * n('bulkhead')) * grow * (n('glass') ? 0.5 : 1));
     if (p.maxHp > old && !p.dead) p.hp += p.maxHp - old;
     p.hp = Math.min(p.hp, p.maxHp);
-    const ad = p.buffs.adrenal.n * 0.09,
-      va = p.buffs.valve.n * 0.1,
+    const ad = p.buffs.adrenal.n * 0.14,
+      va = p.buffs.valve.n * 0.13,
       wh = p.whistleT > 0 ? 0.2 * n('whistle') : 0;
-    S.dmg = c.dmg * (1 + 0.2 * l) * (1 + 0.4 * n('crown')) * (n('glass') ? 2 : 1) * (p.brain ? MATE_DMG : 1);
+    S.dmg = c.dmg * (1 + 0.2 * l) * (1 + 0.4 * n('crown')) * (1 + 0.05 * n('gauge') * p.depth) * (n('glass') ? 2 : 1) * (p.brain ? MATE_DMG : 1);
     S.as = 1 + 0.13 * n('bearings') + ad + va + wh;
     S.spd = c.spd * (1 + 0.12 * n('flippers') + ad + wh) * this.modSafe('swift');
-    S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0) + (n('cell') ? 0.05 : 0) + (n('mirror') ? 0.1 : 0);
-    S.armor = c.armor + 14 * n('sponge');
+    S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0) + (n('cell') ? 0.08 : 0) + (n('mirror') ? 0.1 : 0);
+    S.armor = c.armor + 20 * n('sponge');
     S.flat = 4 * n('barnacle') * (1 + 0.14 * l);
     S.regen = 1 + 0.2 * l;
     S.block = hyper(0.115, n('scales'));
-    S.cdr = Math.pow(0.89, n('chamber')) * (n('watch') ? 0.5 : 1);
+    S.cdr = Math.pow(0.82, n('chamber')) * (n('watch') ? 0.5 : 1);
     p.maxCh[1] = 1 + n('spare');
     p.maxCh[2] = n('ballast') ? 0 : p.cls === 'riveter' ? 2 : 1;
   }
@@ -872,7 +882,7 @@ export class Sim {
           z: p.z,
           a: (i / k) * TAU,
           spd: 15,
-          dmg: S.dmg * 1.6,
+          dmg: S.dmg * 2.2,
           r: 0.3,
           life: 0.55,
           kind: 'spine',
@@ -880,6 +890,7 @@ export class Sim {
           chain: { urchin: 1 },
         });
     }
+    if (p.hp > 0) ink(this, p);
     if (p.hp <= 0) {
       if (this.n('lung')) {
         this.takeItem('lung');
@@ -972,12 +983,12 @@ export class Sim {
     if (dist < 5.5 && this.n('knife')) d *= 1 + 0.18 * this.n('knife');
     let k: number;
     if ((k = this.n('compass')) && (e.boss || e.elite)) d *= 1 + 0.14 * k;
-    if ((k = this.n('icepick')) && (e.frozen > 0 || e.stun > 0 || e.root > 0 || e.chill > 0)) d *= 1 + 0.3 * k;
+    if ((k = this.n('icepick')) && (e.frozen > 0 || e.stun > 0 || e.root > 0 || e.chill > 0)) d *= 1 + 0.6 * k;
     if ((k = this.n('shoal')) && !o.dot) d *= 1 + 0.05 * k * this.crowd(e, 4, 5, e);
     if (this.n('tide') && !o.dot) d *= 1 + 0.04 * this.crowd(p, 10, 20);
     if (this.braced(p)) d *= 1.4;
     if ((k = this.n('limpet')) && proc > 0) {
-      d *= 1 + 0.02 * Math.min(15 * k, e.limpet || 0);
+      d *= 1 + 0.04 * Math.min(15 * k, e.limpet || 0);
       e.limpet = (e.limpet || 0) + 1;
     }
     if (!o.dot && proc > 0 && p.clubT <= 0 && this.n('club')) {
@@ -1058,7 +1069,7 @@ export class Sim {
     }
     if (proc > 0) this.onHit(e, at, d, proc, o.chain || {});
     if (crit && proc > 0 && (k = this.n('cell')) && !o.chain?.cell)
-      this.arc(at, d * 0.6, 1 + k, 7, { ...o.chain, cell: 1 });
+      this.arc(at, d * 1.2, 1 + 2 * k, 7, { ...o.chain, cell: 1 });
     const tooth = this.n('tooth');
     if (!e.boss && tooth && e.hp > 0 && e.hp < e.maxHp * hyper(0.15, tooth)) {
       e.hp = 0;
@@ -1084,16 +1095,17 @@ export class Sim {
       n = (i: ItemId) => this.n(i),
       use = (k: ItemId): Chain => ({ ...chain, [k]: 1 });
     let k: number;
-    if (n('leech')) this.heal(1.5 * n('leech') * proc, true);
+    if (n('leech')) this.heal(2 * n('leech') * proc, true);
     if ((k = n('rust')) && this.roll(0.12 * k * proc)) this.corrode(e, at);
-    if (n('spores') && this.roll(0.06 * proc)) this.corrode(e, at);
-    if ((k = n('roe')) && !chain.roe && this.roll(hyper(0.075, k) * proc)) {
+    if (n('spores') && this.roll(0.2 * proc)) this.corrode(e, at);
+    if (n('icepick') && this.roll(0.1 * proc)) e.chill = Math.max(e.chill, 3);
+    if ((k = n('roe')) && !chain.roe && this.roll(hyper(0.11, k) * proc)) {
       if (e.boss) e.chill = 2;
       else e.frozen = Math.max(e.frozen, 1.4);
       this.emit('freeze', { x: at.x, z: at.z });
     }
-    if ((k = n('eel')) && !chain.eel && this.roll(0.22 * proc)) this.arc(at, d * 0.7, 1 + 2 * k, 7.5, use('eel'));
-    if ((k = n('harpoon')) && !chain.harpoon && this.roll(0.1 * proc))
+    if ((k = n('eel')) && !chain.eel && this.roll(0.25 * proc)) this.arc(at, d * 1.5, 1 + 2 * k, 7.5, use('eel'));
+    if ((k = n('harpoon')) && !chain.harpoon && this.roll(0.15 * proc))
       this.shoot({
         x: p.x,
         z: p.z,
@@ -1249,7 +1261,7 @@ export class Sim {
             z: e.z,
             a: this.R() * TAU,
             spd: 9,
-            dmg: S.dmg * 1.2,
+            dmg: S.dmg * 1.7,
             r: 0.4,
             life: 3.2,
             kind: 'piranha',
@@ -1846,6 +1858,12 @@ export class Sim {
         b.over = 0;
         b.overN++;
         this.dropItem(this.rollItem([62, 33, 5 + b.overN * 2]), B.x, B.z);
+        for (const q of up)
+          this.as(q, () => {
+            if (!this.n('gauge')) return;
+            q.depth++;
+            this.calc();
+          });
         this.emit('overpay', { n: b.overN });
       }
     }
@@ -1991,7 +2009,7 @@ export class Sim {
       a = Math.atan2(p.x - t.x, p.z - t.z) + this.R.range(-0.5, 0.5),
       opened = () => {
         t.used = true;
-        if (this.n('sponge')) this.heal(p.maxHp * 0.15);
+        if (this.n('sponge')) this.heal(p.maxHp * 0.2);
         this.emit('open', { x: t.x, z: t.z, kind: t.kind });
       };
     if (t.used || t.locked) {
@@ -2054,22 +2072,21 @@ export class Sim {
         this.emit('altar', { x: t.x, z: t.z });
         break;
       }
-      case 'swap': {
-        const item = t.item!,
-          same = p.itemOrder.filter(i => i !== item && ITEMS[i].t === ITEMS[item].t && this.n(i) > 0);
-        if (!same.length) {
-          this.emit('poor');
-          break;
-        }
-        const g = this.R.pick(same);
-        this.takeItem(g);
-        this.calc();
-        this.emit('swapped', { id: g });
-        this.dropItem(item, t.x, t.z, a, true);
-        t.uses = (t.uses || 0) + 1;
-        if (t.uses >= 3) t.used = true;
+      case 'swap':
+        if (this.offers(t).length) this.emit('barter', { thing: t });
+        else this.emit('poor');
         break;
-      }
+      case 'locker':
+        if (t.cost) {
+          if (!this.pay(t)) break;
+          t.cost = 0;
+          opened();
+        }
+        // what you carried stays behind. How long until gear is ready stays with you: a swap must not hurry it.
+        [p.gear, t.item] = [t.item!, p.gear ?? undefined];
+        t.used = !t.item;
+        this.emit('gear', { id: p.gear });
+        break;
       case 'idol':
         opened();
         this.addItem(t.item!);
@@ -2096,6 +2113,21 @@ export class Sim {
         this.takeGate(t);
         break;
     }
+  }
+  /** What a barter crab would take from whoever is acting: anything of the tier it sells, but not more of the same. */
+  offers(t: Thing): ItemId[] {
+    return this.p.itemOrder.filter(i => i !== t.item && ITEMS[i].t === ITEMS[t.item!].t);
+  }
+  /** Give a barter crab this item for the one it holds. */
+  trade(t: Thing, give: ItemId) {
+    if (t.used || this.shut(t) || !this.offers(t).includes(give)) return false;
+    this.takeItem(give);
+    this.calc();
+    this.emit('swapped', { id: give });
+    this.dropItem(t.item!, t.x, t.z, Math.atan2(this.p.x - t.x, this.p.z - t.z) + this.R.range(-0.5, 0.5), true);
+    t.uses = (t.uses || 0) + 1;
+    if (t.uses >= 3) t.used = true;
+    return true;
   }
   ping() {
     if (this.sonarCd > 0) return;
@@ -2142,8 +2174,13 @@ export class Sim {
       I.use = false;
       if (near) {
         this.open(near, near.kind === 'trio' ? this.trioSlot(near) : 0);
+        if (near.used) this.nearThing = null;
         if (this.over || st !== this.stage || lp !== this.loop) return;
       }
+    }
+    if (I.gear) {
+      I.gear = false;
+      useGear(this, { x: I.ax, z: I.az });
     }
     if (I.sonar) {
       I.sonar = false;
@@ -2186,6 +2223,7 @@ export class Sim {
       }
     }
     this.gas.step(dt);
+    stepDecoys(this, dt);
     this.stepEnemies(dt);
     stepFire(this, dt);
     this.stepShots(dt);
@@ -2257,6 +2295,9 @@ export class Sim {
       }
     }
     if (p.clubT > 0) p.clubT -= dt;
+    if (p.bubbleT > 0) p.bubbleT -= dt;
+    if (p.inkT > 0) p.inkT -= dt;
+    if (p.gearT > 0) p.gearT -= dt;
     if (p.wakeT > 0 && (p.wakeT -= dt) <= 0) p.wakeN = 0;
     if (p.whistleT > 0 && (p.whistleT -= dt) <= 0) this.calc();
     if (p.shield > 0) p.shield = Math.max(0, p.shield - dt * p.maxHp * 0.03);
@@ -2375,6 +2416,7 @@ export class Sim {
           I[key] = false;
           if (p.ch[i] === p.maxCh[i]) p.cd[i] = this.cdOf(i);
           p.ch[i]--;
+          if (i === 1) this.onAlt(I);
           if (i === 2) this.onUtil();
           if (i === 3 && !K.ownSpec) this.onSpec();
         } else I[key] = false;
@@ -2411,9 +2453,22 @@ export class Sim {
   }
   cdOf(i: number) {
     const p = this.p;
-    return p.c.cds[i] * p.s.cdr * (i === 1 ? Math.pow(0.85, this.n('spare')) : 1);
+    return p.c.cds[i] * p.s.cdr * (i === 1 ? Math.pow(0.65, this.n('spare')) : 1);
+  }
+  /** The right-click skill was used: the pilot fish goes for whoever is nearest the aim. */
+  onAlt(I: Input) {
+    const p = this.p,
+      k = this.n('pilot');
+    if (!k) return;
+    const a = Math.atan2(I.ax - p.x, I.az - p.z),
+      d = Math.min(12, Math.hypot(I.ax - p.x, I.az - p.z)),
+      e = this.closest(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, 5) ?? this.closest(p.x, p.z, 10);
+    if (!e) return;
+    this.emit('bite', { x: e.x, z: e.z, who: p });
+    this.after(0.25, () => !e.dead && this.hit(e, p.s.dmg * (1 + 8 * k), { proc: 1, chain: { pilot: 1 } }));
   }
   onUtil() {
+    bubble(this, this.p);
     const k = this.n('net'),
       p = this.p;
     if (k) {
@@ -2423,7 +2478,7 @@ export class Sim {
       for (const e of this.enemies)
         if (!e.dead && Math.hypot(e.x - x, e.z - z) < 4.5 + e.r) {
           if (!e.boss) e.root = Math.max(e.root, 1 + 0.6 * k);
-          this.hit(e, p.s.dmg * 2, { proc: 0.3 });
+          this.hit(e, p.s.dmg * (2 + 4 * k), { proc: 0.5 });
         }
     }
   }
@@ -2497,6 +2552,7 @@ export class Sim {
         }
         p = this.p = e.tg;
       }
+      if (this.decoys.length) p = this.p = fooled(this, e, e.tg ?? me);
       for (let i = e.dots.length - 1; i >= 0; i--) e.dots[i].t -= dt;
       e.tick = (e.tick || 0) + dt;
       const g = gas.total > 0 && !e.hidden ? gas.at(0, e.x, e.z) : 0;

@@ -93,12 +93,21 @@ export type ItemId =
   | 'watch'
   | 'ledger'
   | 'heart'
-  | 'tide';
+  | 'tide'
+  | 'decoy'
+  | 'ink'
+  | 'pilot'
+  | 'gauge'
+  | 'charge'
+  | 'tank'
+  | 'frost'
+  | 'swell'
+  | 'hush';
 export type BiomeId = 'shelf' | 'kelp' | 'ruins' | 'wreck' | 'vents' | 'glass' | 'whale' | 'hadal';
 export type ModId = 'rich' | 'feeding' | 'quiet' | 'dark' | 'swift' | 'twin' | 'toll';
 export type SiteKind = 'vault' | 'market' | 'spring' | 'nest' | 'garden';
 export type ThingKind =
-  'chest' | 'big' | 'legend' | 'trio' | 'clam' | 'altar' | 'barrel' | 'swap' | 'vent' | 'idol' | 'beacon' | 'gate';
+  'chest' | 'big' | 'legend' | 'trio' | 'clam' | 'altar' | 'barrel' | 'swap' | 'vent' | 'idol' | 'locker' | 'beacon' | 'gate';
 export type ShotKind =
   | 'rivet'
   | 'breach'
@@ -188,6 +197,8 @@ export interface ItemDef {
   d: string;
   /** What a cursed relic takes from you. */
   bad?: string;
+  /** Seconds until gear can be used again. */
+  cd?: number;
 }
 export interface BiomeDef {
   name: string;
@@ -255,6 +266,7 @@ export interface Input extends Buffered, Partial<Record<SkillInput, boolean>> {
   fire?: boolean;
   altHold?: boolean;
   use?: boolean;
+  gear?: boolean;
   sonar?: boolean;
   show?: boolean;
 }
@@ -443,6 +455,14 @@ export interface Player extends Pt {
   spearT: number;
   wakeN: number;
   wakeT: number;
+  /** Seconds until the next decoy bubble, and the next cloud of ink. */
+  bubbleT: number;
+  inkT: number;
+  /** Times 20 s were spent overcharging with a Depth Gauge. */
+  depth: number;
+  /** What is in the gear slot, and seconds until it can be used. */
+  gear: ItemId | null;
+  gearT: number;
   /** Seconds spent standing still. */
   still: number;
   lureT: number;
@@ -869,7 +889,17 @@ export interface EventMap {
   open: Pt & { kind: ThingKind };
   drop: Pt & { tier: number };
   item: { id: ItemId };
+  /** A barter crab asks what you will give it. */
+  barter: { thing: Thing };
   swapped: { id: ItemId };
+  /** Gear taken from a locker. */
+  gear: { id: ItemId };
+  charge: Pt & { r: number; from: Pt };
+  seep: Pt & { r: number };
+  swell: Pt & { r: number };
+  hush: Pt & { r: number };
+  ink: Pt;
+  bite: Pt & { who: Player };
   win: Pt;
   lose: Pt;
   altar: Pt;

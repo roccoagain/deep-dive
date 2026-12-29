@@ -20,6 +20,7 @@ import { H } from './map';
 import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
 import { FULL, KING_FORM, KING_T } from './brood';
 import { aboard, guards } from './kits';
+import { inked } from './decoys';
 import { rgb, glyph, PPU, SWIM_K, setView, INK, ROLE, type Batch, type CopyOpts, type Renderer } from './render';
 import { heavy, quick, slam, HEAVY_T, SLAM_T } from './swing';
 import { makeLand, scatter, propGeo, type Land, type Prop, type PropLight } from './land';
@@ -41,6 +42,7 @@ const C = {
   smoke: rgb('#3c4047'),
   dust: rgb('#85888c'),
   dark: rgb(INK.dark),
+  ink: rgb('#5b52a8'),
   /** The cold edge of Flare's fire. */
   flame: rgb('#6fb4e6'),
 } satisfies Record<string, RGB>;
@@ -173,7 +175,7 @@ const FAR = new Set<EventType>([
 ]);
 // Theirs to know, not yours to see.
 /** How high the padlock hangs, clear of whatever is under it. */
-const LOCK_Y: Partial<Record<Thing['kind'], number>> = { big: 2.4, legend: 2.6, trio: 2.6, idol: 4.4, swap: 2.6 };
+const LOCK_Y: Partial<Record<Thing['kind'], number>> = { big: 2.4, legend: 2.6, trio: 2.6, idol: 4.4, swap: 2.6, locker: 3 };
 const QUIET = new Set<EventType>(['level', 'item', 'ready', 'gold', 'poor', 'shield']);
 
 // ---------- what is in the air ----------
@@ -274,6 +276,10 @@ export class View {
   b: Record<string, Batch> = {};
   /** The last footfall drawn for each heavy walker. */
   steps = new WeakMap<Player, number>();
+  /** Where each pilot fish swims, and what it is off to bite. */
+  fish = new WeakMap<Player, Pt & { a: number; to?: Pt & { t: number } }>();
+  /** Depth charges in the air, or lying there about to blow. */
+  lobs: { a: Pt; b: Pt; r: number; t: number }[] = [];
   /** How each diver last held a weapon, so a swing settles instead of snapping back. stab: seconds since Mako's stab. */
   held = new WeakMap<Player, { pa: number; pb: number; pitch: number; stab: number }>();
   /** Marlin's headfirst swim: which way, where the stroke is, how flat he lies, and seconds since the dash ended. */
@@ -1234,6 +1240,59 @@ export class View {
           }
           this.g(3, e.x, e.z, e.r * 1.2, C.soft, 0.3);
           break;
+        case 'charge':
+          this.g(3, e.from.x, e.from.z, 2, C.white, 0.2);
+          this.lobs.push({ a: e.from, b: e, t: 0, r: e.r });
+          break;
+        case 'seep':
+          for (let i = 0; i < 3; i++) this.g(3, e.x, e.z, e.r * (1 + i * 0.5), i % 2 ? C.white : C.ice, 0.3 + i * 0.14);
+          this.flash(e.x, 1, e.z, e.r * 2, C.ice, 1.2, 0.4);
+          this.burst(e.x, 0.5, e.z, 40, { v: 13, u: 3, life: 0.7, cs: [C.ice, C.white], add: 1, s: 4 });
+          this.shake(3);
+          break;
+        case 'swell':
+          for (let i = 0; i < 48; i++) {
+            const a = (i / 48) * TAU;
+            this.part(e.x + Math.sin(a), rr(0.2, 0.9), e.z + Math.cos(a), {
+              vx: Math.sin(a) * 26,
+              vz: Math.cos(a) * 26,
+              vy: rr(1, 4),
+              g: 8,
+              c: i % 2 ? C.ice : C.white,
+              s: 7,
+              s2: 2,
+              d: 2.4,
+              life: 0.6,
+            });
+          }
+          for (let i = 0; i < 2; i++) this.g(3, e.x, e.z, e.r * (1.5 + i * 0.7), C.ice, 0.3 + i * 0.1);
+          this.shake(4);
+          break;
+        case 'hush':
+          // softer than the sonar, and it wakes nothing
+          for (let i = 0; i < 4; i++) this.g(3, e.x, e.z, 10 + i * 9, C.cyan, 0.5 + i * 0.25);
+          break;
+        case 'ink':
+          for (let i = 0; i < 36; i++)
+            this.part(e.x, rr(0.1, 0.9), e.z, {
+              vx: rr(-6, 6),
+              vz: rr(-6, 6),
+              vy: rr(-0.5, 2),
+              d: 2.6,
+              c: i % 3 ? C.dark : C.ink,
+              s: 9,
+              s2: 14,
+              sh: 1,
+              a: 0.85,
+              life: rr(0.8, 1.6),
+            });
+          this.flash(e.x, 1, e.z, 6, C.ink, 1, 0.3);
+          break;
+        case 'bite': {
+          const f = this.fish.get(e.who);
+          if (f) f.to = { x: e.x, z: e.z, t: 0 };
+          break;
+        }
         case 'net':
           this.g(9, e.x, e.z, e.r * 2, C.soft, 1.2);
           break;
@@ -2010,6 +2069,10 @@ export class View {
       this.B('it_lure', 24).add(x, 1.7, z, p.lureA, { s: 0.9, id: ROLE.crew });
       r.light(x, 1.7, z, 4, C.white, 0.7);
     }
+    if (S.n('pilot')) this.pilot(p, dt);
+    // hidden: a cloud that goes where you go
+    if (S.decoys.length && inked(S, p) && R() < 0.6)
+      this.part(p.x + rr(-0.9, 0.9), rr(0, 0.6), p.z + rr(-0.6, 0.6), { vy: 0.3, c: R() < 0.5 ? C.ink : C.dark, s: 5, s2: 9, sh: 1, a: 0.6, life: 0.7 });
     if (S.n('segment') && p.coil >= 1 && R() < 0.25)
       this.arc(
         [p.x + rr(-0.6, 0.6), rr(0.2, 1.8), p.z + rr(-0.6, 0.6)],
@@ -2886,9 +2949,43 @@ export class View {
       }
     }
   }
+  /** The pilot fish: at your shoulder, and off to bite when you use your right-click skill. */
+  private pilot(p: Player, dt: number) {
+    let f = this.fish.get(p);
+    if (!f || Math.hypot(f.x - p.x, f.z - p.z) > 25) this.fish.set(p, (f = { x: p.x, z: p.z, a: 0 }));
+    const a = p.rot + 2.3 + Math.sin(this.t * 0.9) * 0.5,
+      b = f.to,
+      home = { x: p.x + Math.sin(a) * 1.7, z: p.z + Math.cos(a) * 1.7 },
+      go = b ?? home,
+      dx = go.x - f.x,
+      dz = go.z - f.z,
+      k = 1 - Math.exp(-(b ? 16 : 5) * dt);
+    f.x += dx * k;
+    f.z += dz * k;
+    f.a = Math.hypot(dx, dz) > 0.5 ? Math.atan2(dx, dz) : p.rot;
+    if (b && (b.t += dt) > 0.3) {
+      f.to = undefined;
+      this.burst(f.x, 1, f.z, 8, { v: 5, u: 3, life: 0.3, cs: [C.white, C.cyan], add: 1, s: 3 });
+    }
+    this.B('it_pilot', 24).add(f.x, 1.3 + Math.sin(this.t * 2.4) * 0.12, f.z, f.a - Math.PI / 2, { s: 1.2, id: ROLE.crew });
+  }
   stuff(S: Sim, dt: number) {
     const r = this.r,
       B = S.beacon;
+    for (const d of S.decoys)
+      if (d.kind === 'bubble') {
+        const u = Math.min(1, d.t * 4); // swells before it pops
+        this.B('it_decoy', 24).add(d.p.x, 1.1 + Math.sin(this.t * 4) * 0.1, d.p.z, Math.sin(this.t * 2) * 0.4, { s: 2.6 - 0.6 * u, id: ROLE.crew });
+        r.light(d.p.x, 1.2, d.p.z, 5, C.cyan, 0.8);
+      }
+    this.lobs = this.lobs.filter(q => (q.t += dt) < 0.8);
+    for (const q of this.lobs) {
+      const u = Math.min(1, q.t / 0.4),
+        x = q.a.x + (q.b.x - q.a.x) * u,
+        z = q.a.z + (q.b.z - q.a.z) * u;
+      this.B('it_charge', 24).add(x, 0.4 + Math.sin(u * Math.PI) * 2.2, z, this.t * 9, { s: 1.1, id: ROLE.crew, flash: u === 1 && Math.floor(q.t * 16) % 2 ? 1 : 0 });
+      r.field(q.b.x, q.b.z, q.r, C.white, 0.3, q.t / 0.8, 2);
+    }
     for (const t of S.things) {
       if (Math.abs(t.x - r.cam.x) > 20 || Math.abs(t.z - r.cam.z) > 18) continue;
       if (t.used && t.kind === 'barrel') continue;
@@ -2925,14 +3022,15 @@ export class View {
             r.light(t.x + TRIO[i][0], 1.4, t.z + TRIO[i][1] + 0.4, 4, C.gold, 1);
           }
         }
-      if ((t.kind === 'swap' || t.kind === 'idol') && !t.used)
-        this.B(`it_${t.item!}`, 24).add(t.x, t.kind === 'idol' ? 3.35 + Math.sin(this.t * 1.5) * 0.08 : 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: shut ? ROLE.prop : ROLE.tier + ITEMS[t.item!].t });
+      if ((t.kind === 'swap' || t.kind === 'idol' || t.kind === 'locker') && !t.used)
+        this.B(`it_${t.item!}`, 24).add(t.x, t.kind === 'idol' ? 3.35 + Math.sin(this.t * 1.5) * 0.08 : t.kind === 'locker' ? 2.15 : 1.55, t.z, Math.sin(this.t) * 0.5, { s: 0.8, id: shut ? ROLE.prop : ROLE.tier + ITEMS[t.item!].t });
       if (!t.used && !shut) {
         if (t.kind === 'chest') r.light(t.x, 1, t.z + 0.6, 3, C.cyan, 0.55);
         if (t.kind === 'big') r.light(t.x, 1, t.z + 0.8, 4, C.cyan, 0.7);
         if (t.kind === 'legend') r.light(t.x, 1.4, t.z, 7, C.cyan, 1);
         if (t.kind === 'trio') r.light(t.x, 1.2, t.z + 0.6, 4, C.cyan, 0.6);
         if (t.kind === 'clam') r.light(t.x, 0.9, t.z, 3.4, C.cyan, 0.6);
+        if (t.kind === 'locker') r.light(t.x, 1.4, t.z + 0.8, 4, TC[5]!, 0.7);
         if (t.kind === 'idol') r.light(t.x, 1.6, t.z + 0.8, 5, TC[4]!, 0.9);
         if (t.kind === 'altar') r.light(t.x, 1.2, t.z, 4.5, C.cyan, 0.8);
         if (t.kind === 'vent') {

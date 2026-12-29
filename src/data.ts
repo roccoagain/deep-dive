@@ -22,9 +22,9 @@ import type {
 export const keysOf = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
 
 export const DIFFS: DiffDef[] = [
-  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.85, spawn: 1, horde: 0.6, most: 50, tough: [1.04, 1.37, 2.05, 2.6, 3.08], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
-  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.1, spawn: 1.15, horde: 1, most: 80, tough: [0.9, 1.25, 1.6, 1.95, 2], blurb: 'The intended dive.' },
-  { id: 'crush', name: 'Crush Depth', d: 0.135, hurt: 1.2, spawn: 1.4, horde: 1.6, most: 120, tough: [0.8, 1, 1.35, 1.6, 1.65], blurb: 'Pressure climbs fast. Hordes fill the screen.' },
+  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.85, spawn: 1, horde: 0.6, most: 50, tough: [1.04, 1.5, 2.7, 3.6, 4.7], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
+  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.16, spawn: 1.15, horde: 1, most: 80, tough: [0.94, 1.45, 2.0, 2.7, 3.0], blurb: 'The intended dive.' },
+  { id: 'crush', name: 'Crush Depth', d: 0.135, hurt: 1.26, spawn: 1.4, horde: 1.6, most: 120, tough: [0.85, 1.18, 1.65, 2.1, 2.65], blurb: 'Pressure climbs fast. Hordes fill the screen.' },
 ];
 // Names for the pressure gauge, by difficulty coefficient.
 export const PRESSURE: [from: number, name: string][] = [
@@ -569,8 +569,9 @@ export const TIERS = [
   { name: 'Leviathan', color: '#b884ff' },
   { name: 'Trophy', color: '#ffc83a' },
   { name: 'Cursed', color: '#ff9ec2' },
+  { name: 'Gear', color: '#ff9a5c' },
 ];
-// tier 0..4. Text in () is what each extra copy adds.
+// tier 0..5. Text in () is what each extra copy adds.
 export const ITEMS: Record<ItemId, ItemDef> = {
   bearings: { t: 0, n: 'Brass Bearings', d: 'Attack 13% faster (+13%).' },
   flippers: { t: 0, n: 'Long Flippers', d: 'Move 12% faster (+12%).' },
@@ -591,38 +592,53 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   compass: { t: 0, n: 'Shark Compass', d: 'Deal 14% (+14%) more damage to bosses and elites.' },
   shoal: { t: 0, n: 'Shoal Charm', d: 'Deal 5% (+5%) more damage for each other enemy close to your target, up to 5.' },
   whistle: { t: 0, n: 'Bosun’s Whistle', d: 'Using sonar makes you attack and move 20% (+20%) faster for 8 s.' },
-  limpet: { t: 1, n: 'Limpet Drill', d: 'Each hit makes that enemy take 2% more damage from you, up to 30% (+30%).' },
-  icepick: { t: 1, n: 'Ice Pick', d: 'Deal 30% (+30%) more damage to anything frozen, stunned, rooted or slowed by frost.' },
-  cell: { t: 1, n: 'Storm Cell', d: 'Gain 5% crit. Crits arc lightning through 2 (+1) enemies for 60% of the hit.' },
+  gauge: {
+    t: 0,
+    n: 'Depth Gauge',
+    d: 'Every 20 s spent overcharging a beacon makes you deal 5% (+5%) more damage for the rest of the dive.',
+  },
+  limpet: { t: 1, n: 'Limpet Drill', d: 'Each hit makes that enemy take 4% more damage from you, up to 60% (+60%).' },
+  icepick: { t: 1, n: 'Ice Pick', d: 'Hits have an 10% chance to slow with frost for 3 s. Deal 60% (+60%) more damage to anything frozen, stunned, rooted or slowed by frost.' },
+  cell: { t: 1, n: 'Storm Cell', d: 'Gain 8% crit. Crits arc lightning through 3 (+2) enemies for 120% of the hit.' },
   spores: {
     t: 1,
     n: 'Rust Spores',
-    d: '6% chance on hit to corrode. When a corroded enemy dies, everything within 5 m (+1.5 m) corrodes too.',
+    d: '20% chance on hit to corrode. When a corroded enemy dies, everything within 5 m (+1.5 m) corrodes too.',
   },
-  eel: { t: 1, n: 'Bottled Eel', d: '22% chance on hit to arc lightning through 3 (+2) enemies for 70% of the hit.' },
+  eel: { t: 1, n: 'Bottled Eel', d: '25% chance on hit to arc lightning through 3 (+2) enemies for 150% of the hit.' },
   harpoon: {
     t: 1,
     n: 'Harpoon Rack',
-    d: '10% chance on hit to fire a homing harpoon for 260% (+260%) of the hit. It yanks small enemies toward you.',
+    d: '15% chance on hit to fire a homing harpoon for 260% (+260%) of the hit. It yanks small enemies toward you.',
   },
-  leech: { t: 1, n: 'Leech Gland', d: 'Restore 1.5 (+1.5) health on every hit.' },
-  adrenal: { t: 1, n: 'Adrenal Sac', d: 'Kills grant 9% attack and move speed for 4 s, up to 4 (+2) times.' },
-  spare: { t: 1, n: 'Twin Magazine', d: 'Your right-click skill holds 1 (+1) more charge and recharges 15% faster.' },
+  leech: { t: 1, n: 'Leech Gland', d: 'Restore 2 (+2) health on every hit.' },
+  adrenal: { t: 1, n: 'Adrenal Sac', d: 'Kills grant 14% attack and move speed for 4 s, up to 4 (+2) times.' },
+  spare: { t: 1, n: 'Twin Magazine', d: 'Your right-click skill holds 1 (+1) more charge and recharges 35% faster.' },
   roe: {
     t: 1,
     n: 'Frost Roe',
-    d: '7% chance on hit to freeze for 1.4 s. Stacks with falling returns. Bosses are slowed instead.',
+    d: '10% chance on hit to freeze for 1.4 s. Stacks with falling returns. Bosses are slowed instead.',
   },
-  urchin: { t: 1, n: 'Urchin Mantle', d: 'When hurt, fire 10 (+5) spines for 160% damage.' },
-  chum: { t: 1, n: 'Chum Bucket', d: 'Kills release 2 (+1) piranhas that hunt nearby enemies for 120% damage.' },
+  urchin: { t: 1, n: 'Urchin Mantle', d: 'When hurt, fire 10 (+5) spines for 220% damage.' },
+  chum: { t: 1, n: 'Chum Bucket', d: 'Kills release 2 (+1) piranhas that hunt nearby enemies for 170% damage.' },
   net: {
     t: 1,
     n: 'Ghost Net',
-    d: 'Your Space ability also casts a net around you that roots enemies for 1.6 s (+0.6 s) and deals 200%.',
+    d: 'Your Space ability also casts a net around you that roots enemies for 1.6 s (+0.6 s) and deals 600% (+400%).',
   },
-  valve: { t: 1, n: 'Pressure Valve', d: 'Gain 5% crit. Crits grant 10% attack speed for 3 s, up to 3 (+2) times.' },
-  chamber: { t: 1, n: 'Decompression Chamber', d: 'Abilities recharge 11% faster. Compounds with each copy.' },
-  sponge: { t: 1, n: 'Blood Sponge', d: 'Gain 14 (+14) armor, and opening a chest heals 15% of your health.' },
+  valve: { t: 1, n: 'Pressure Valve', d: 'Gain 5% crit. Crits grant 13% attack speed for 3 s, up to 3 (+2) times.' },
+  chamber: { t: 1, n: 'Decompression Chamber', d: 'Abilities and gear recharge 18% faster. Compounds with each copy.' },
+  sponge: { t: 1, n: 'Blood Sponge', d: 'Gain 20 (+20) armor, and opening a chest heals 20% of your health.' },
+  decoy: {
+    t: 1,
+    n: 'Decoy Bubble',
+    d: 'Your Space ability leaves a bubble that enemies attack instead of you for 2.5 s. Then it pops for 500% (+400%) damage. One every 5 s. Bosses ignore it.',
+  },
+  ink: {
+    t: 1,
+    n: 'Ink Sac',
+    d: 'Falling below 35% health mends 20% of it and hides you in ink for 3 s (+1 s): all but bosses lose track of you. Recharges in 30 s.',
+  },
   eye: { t: 2, n: 'Kraken’s Eye', d: '8% chance on hit to implode the target, dragging enemies in for 320% (+320%).' },
   lung: { t: 2, n: 'Second Lung', d: 'Cheat death once. Used up when it saves you.' },
   conch: { t: 2, n: 'Resonant Conch', d: 'Every 10th hit rings out a shockwave for 450% (+450%) damage.' },
@@ -640,6 +656,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   wake: { t: 2, n: 'Leviathan’s Wake', d: 'Every 8 kills in quick succession send out a wave for 600% (+400%) within 8 m.' },
   spear: { t: 2, n: 'Narwhal Spear', d: 'Every 6 s, strike the toughest enemy within 14 m for 500% (+500%) damage.' },
+  pilot: {
+    t: 2,
+    n: 'Pilot Fish',
+    d: 'A fish follows you. Each time you use your right-click skill, it bites the enemy nearest your aim for 900% (+800%) damage.',
+  },
   mirror: { t: 2, n: 'Mirror Scale', d: 'Gain 10% crit. Crits deal triple damage instead of double. Each extra copy adds one more time.' },
   plate: { t: 3, n: 'Ironclaw Plate', d: 'Using your ultimate grants a shield of 25% (+20%) maximum health.' },
   lure: {
@@ -669,7 +690,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     d: 'While you stand still, take 60% less damage and deal 40% more.',
     bad: 'You lose your Space ability.',
   },
-  watch: { t: 4, n: 'Stopped Watch', d: 'Abilities recharge twice as fast.', bad: 'The pressure rises 50% faster.' },
+  watch: { t: 4, n: 'Stopped Watch', d: 'Abilities and gear recharge twice as fast.', bad: 'The pressure rises 50% faster.' },
   ledger: {
     t: 4,
     n: 'Drowned Ledger',
@@ -683,6 +704,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     d: 'Deal 4% more damage for each enemy within 10 m, up to 80%.',
     bad: 'Hordes are half again as big.',
   },
+  // Only lockers hold these. You carry one, in a slot of its own.
+  charge: { t: 5, n: 'Depth Charge', d: 'Throw it where you aim. It blows up after 0.8 s for 1000% damage within 5 m, stunning small enemies.', cd: 18 },
+  tank: { t: 5, n: 'Air Tank', d: 'Restore 40% of your health.', cd: 50 },
+  frost: { t: 5, n: 'Cold Seep', d: 'Freeze every enemy within 7 m for 2.5 s. Bosses are slowed instead.', cd: 35 },
+  swell: { t: 5, n: 'Bottled Swell', d: 'Send out a wave that hurls small enemies away for 300% damage and washes off every enemy shot within 8 m.', cd: 16 },
+  hush: { t: 5, n: 'Whisper Sonar', d: 'Find everything within 40 m. Nothing hears it.', cd: 45 },
 };
 export const ITEM_IDS = keysOf(ITEMS);
 export const byTier = (t: number) => ITEM_IDS.filter(i => ITEMS[i].t === t);
@@ -745,7 +772,7 @@ export const ODDS = {
 export const TROPHY = 0.22,
   CLAM = 0.45;
 /** What things cost at the calmest pressure. A salvage pod has a plain price and one for Relics. */
-export const PRICES = { chest: 25, big: 50, legend: 200, clam: 17, vent: 12, trio: [26, 52] } as const;
+export const PRICES = { chest: 25, big: 50, legend: 200, clam: 17, vent: 12, trio: [26, 52], locker: 20 } as const;
 /** XP for each salvage left over when you leave a stage. Low, so that spending it always beats saving it. */
 export const LEFTOVER_XP = 0.25;
 export const CHEST_LINES: Record<ThingKind, string> = {
@@ -756,6 +783,7 @@ export const CHEST_LINES: Record<ThingKind, string> = {
   clam: 'Gambling clam',
   altar: 'Chum altar',
   idol: 'Drowned idol',
+  locker: 'Gear locker',
   barrel: 'Sunken barrel',
   swap: 'Barter crab',
   vent: 'Warm vent',

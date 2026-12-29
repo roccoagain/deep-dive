@@ -3,7 +3,6 @@
 Things to do, roughly in order. Move a finished one to Done.
 
 ## Next
-- One slot for an active item, on its own key.
 - Unlocks: feats that add new items, or a second version of a diver's skill.
 - Stage events: a blackout, a current, a wandering miniboss guarding a chest.
 
@@ -19,3 +18,6 @@ Things to do, roughly in order. Move a finished one to Done.
   bosses and some for hordes.
 - Brood reworked: her crabs are armor while they ride on her and damage once thrown. She calls them home, rides them, or
   piles them into a king crab.
+- Gear: one item you use yourself, with E. A locker on every stage holds one of five.
+- Barter crabs let you choose what to give. Relics are stronger, and four new items work with the dash, the right-click skill,
+  low health and overcharging.

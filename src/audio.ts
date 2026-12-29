@@ -259,6 +259,19 @@ const S: Sounds & { ui(): void } = {
   lose: () => tone(300, 160, 0.3, 0.1, 'triangle'),
   poor: () => gate('poor', 0.15) && tone(170, 120, 0.13, 0.13),
   swapped: () => tone(500, 300, 0.12, 0.1),
+  gear: () => [392, 587].forEach((f, i) => tone(f, f, 0.24, 0.1, 'triangle', { at: i * 0.09, echo: 1 })),
+  charge: () => tone(260, 130, 0.3, 0.14, 'triangle'),
+  seep: () => {
+    hiss(5200, 900, 0.6, 0.2, 1.5);
+    tone(1900, 900, 0.5, 0.07, 'triangle', { echo: 1 });
+  },
+  swell: () => hiss(300, 1800, 0.55, 0.34, 0.8, 'lowpass'),
+  hush: () => tone(620, 600, 1.2, 0.06, 'sine', { echo: 1 }),
+  ink: () => {
+    hiss(700, 120, 0.7, 0.3, 0.8, 'lowpass');
+    tone(160, 60, 0.4, 0.14, 'sine');
+  },
+  bite: () => tone(700, 1300, 0.09, 0.07, 'triangle'),
   ready: e => e.i > 1 && tone(990, 1320, 0.07, 0.035, 'triangle'),
   sonar: () => {
     tone(1180, 1140, 1.1, 0.16, 'sine', { echo: 1 });

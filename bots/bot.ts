@@ -78,7 +78,7 @@ export class Bot {
       this.bad.clear();
       this.hands?.reset();
     }
-    I.use = I.sonar = false;
+    I.use = I.sonar = I.gear = false;
     let walking = false,
       T = null as Enemy | null;
     if (!p.dead) {
@@ -90,6 +90,7 @@ export class Bot {
           if (T) T = this.fighter.act(p, T, I, dt);
         } else if (KITERS.includes(p.cls)) this.kite(p);
       });
+      I.gear = this.wantsGear(p, T);
       this.leaveGas(p);
       const bs = S.beacon.state;
       if (travel && !this.B.T && bs !== 'charging' && bs !== 'over') {
@@ -98,6 +99,27 @@ export class Bot {
       }
     }
     return this.hands ? this.hands.act(I, p, T, walking, dt) : I;
+  }
+  /** Is this the moment for what is in the gear slot? */
+  private wantsGear(p: Player, T: Enemy | null) {
+    if (!p.gear || p.gearT > 0) return false;
+    const { S } = this,
+      L = this.eyes.enemies(p).filter(e => !e.dead && !e.hidden && !e.owner && e.spawnT <= 0 && e.awake),
+      by = (q: Pt, r: number) => L.filter(e => hypot(e.x - q.x, e.z - q.z) < r + e.r).length,
+      hurt = p.hp / p.maxHp;
+    switch (p.gear) {
+      case 'charge':
+        return !!T && hypot(T.x - p.x, T.z - p.z) < 11 && (T.boss || by(T, 4) > 2);
+      case 'tank':
+        return hurt < 0.5;
+      case 'frost':
+        return by(p, 6) > (hurt < 0.5 ? 1 : 3);
+      case 'swell':
+        return by(p, 5) > (hurt < 0.5 ? 0 : 2);
+      case 'hush':
+        return S.beacon.state === 'idle' && S.stageTime > 20 && !this.eyes.things().some(t => t.kind === 'beacon');
+    }
+    return false;
   }
   private leaveGas(p: Player) {
     const { gas, map: M } = this.S,
@@ -244,7 +266,7 @@ export class Bot {
     if (!L.length && ((!late && bs === 'idle') || bs === 'done'))
       for (const t of this.eyes.things()) {
         if (t.used || t.sealed || t.locked || this.bad.has(t) || p.gold < (t.cost || 0)) continue;
-        if (['chest', 'big', 'trio', 'legend'].includes(t.kind) || (t.kind === 'vent' && p.hp < p.maxHp * 0.5))
+        if (['chest', 'big', 'trio', 'legend'].includes(t.kind) || (t.kind === 'locker' && !p.gear) || (t.kind === 'vent' && p.hp < p.maxHp * 0.5))
           L.push({ x: t.x, z: t.z, t });
       }
     if (!L.length) {
