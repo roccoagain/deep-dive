@@ -35,8 +35,8 @@ const PANIC_SPD = 4.6,
   PANIC_SEE = 9;
 /** What a flare is stuck to burns this much hotter: his answer to a boss, which has no neighbors. */
 const STUCK = 5;
-/** Share of its damage that an enemy with a flare stuck to it still deals: it cannot see past the glare. Bosses do not
- * panic, so this is what lets him stand close to one. */
+/** Share of its damage that an enemy with a flare stuck to it still deals: it cannot see past the glare. Elites and
+ * bosses do not panic, so this is what lets him stand close to one. */
 const DAZZLED = 0.5;
 const FLARE_T = 6,
   FLIGHT = 0.25;
@@ -87,9 +87,9 @@ export function ignite(S: Sim, hit: Enemy, own: Player, from?: Pt) {
   e.heat = e.ash = 0;
   e.lick = undefined;
 }
-/** It drops what it was doing and runs. Bosses hold their nerve. */
+/** It drops what it was doing and runs. Elites and bosses hold their nerve. */
 function panic(S: Sim, e: Enemy) {
-  if (e.boss) return;
+  if (e.boss || e.elite) return;
   e.panic = PANIC_T;
   e.state = 'idle';
   e.st = e.bit = e.poseHold = 0;

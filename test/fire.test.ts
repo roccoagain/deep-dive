@@ -136,6 +136,19 @@ test('a warned blow is called off, and a boss does not run', () => {
   expect(boss.L[0]!.panic || 0).toBe(0);
 });
 
+test('an elite burns like the rest, but keeps its nerve and its attack', () => {
+  const { S, p, L, run } = loose('jelly', [[3, 0]]),
+    e = L[0]!;
+  e.elite = 'frigid';
+  e.cd = 0;
+  run(0.3);
+  expect(S.zones.some(z => z.src === e)).toBe(true);
+  ignite(S, e, p);
+  expect(e.burn).toBeGreaterThan(0);
+  expect(e.panic || 0).toBe(0);
+  expect(S.zones.some(z => z.src === e)).toBe(true);
+});
+
 test('a flare burns what it is stuck to five times as hot', () => {
   const stuck = pit([[0, 0]]),
     by = pit([[0, 0]]);

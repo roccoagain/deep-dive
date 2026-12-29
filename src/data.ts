@@ -343,7 +343,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     traits: [2, 3, 2],
     passive: [
       'Catching',
-      'Enemies that catch fire panic and run for 1.3 s, bosses aside. Burning enemies set others beside them alight, and burn 30% harder for each burning neighbor, up to 5. An enemy alone goes out in 3 s. Two burning neighbors keep it going.',
+      'Enemies that catch fire panic and run for 1.3 s, elites and bosses aside. Burning enemies set others beside them alight, and burn 30% harder for each burning neighbor, up to 5. An enemy alone goes out in 3 s. Two burning neighbors keep it going.',
     ],
     look: ['#9fdcff', '#c3ccd6'],
     tips: [
