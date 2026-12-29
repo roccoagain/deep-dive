@@ -22,9 +22,9 @@ import type {
 export const keysOf = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
 
 export const DIFFS: DiffDef[] = [
-  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.85, spawn: 1, horde: 0.6, most: 50, tough: [1.04, 1.45, 2.15, 2.85, 3.35], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
-  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.13, spawn: 1.15, horde: 1, most: 80, tough: [0.93, 1.35, 1.7, 2.25, 2.3], blurb: 'The intended dive.' },
-  { id: 'crush', name: 'Crush Depth', d: 0.135, hurt: 1.23, spawn: 1.4, horde: 1.6, most: 120, tough: [0.84, 1.08, 1.4, 1.7, 1.95], blurb: 'Pressure climbs fast. Hordes fill the screen.' },
+  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.85, spawn: 1, horde: 0.6, most: 50, tough: [1.04, 1.5, 2.7, 3.6, 4.7], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
+  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.16, spawn: 1.15, horde: 1, most: 80, tough: [0.94, 1.45, 2.0, 2.7, 3.0], blurb: 'The intended dive.' },
+  { id: 'crush', name: 'Crush Depth', d: 0.135, hurt: 1.26, spawn: 1.4, horde: 1.6, most: 120, tough: [0.85, 1.18, 1.65, 2.1, 2.65], blurb: 'Pressure climbs fast. Hordes fill the screen.' },
 ];
 // Names for the pressure gauge, by difficulty coefficient.
 export const PRESSURE: [from: number, name: string][] = [
