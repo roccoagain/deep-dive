@@ -2,6 +2,7 @@
 // published game sends nothing anywhere. `bun run bots mine` sums them up.
 import { appendFileSync, mkdirSync } from 'node:fs';
 import index from './index.html';
+import wiki from './wiki/index.html';
 
 const DIR = process.env.DIVES ?? `${import.meta.dir}/dives`;
 /** The commit being played, with a + when there are changes on top. */
@@ -15,6 +16,8 @@ const server = Bun.serve({
   development: true,
   routes: {
     '/': index,
+    '/wiki/': wiki,
+    '/wiki': Response.redirect('/wiki/'),
     '/dives': {
       async POST(req, server) {
         // only the game itself: any page open in the browser could send something here

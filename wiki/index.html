@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Deep Dive wiki</title>
+    <meta name="description" content="Every diver, item, enemy, boss and map in Deep Dive." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="../fonts/fonts.css" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #e0e7f3;
+        --dim: #9599a2;
+        --panel: #121214;
+        --edge: #3d3f43;
+        --accent: #f7ffff;
+        --gold: #ffc83a;
+        --sea: #45e6f2;
+        --red: #ff4656;
+        --a: var(--sea);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-padding-top: 70px;
+        scrollbar-color: #5a5d63 #0d0e10;
+      }
+      body {
+        margin: 0;
+        background: #070709;
+        color: var(--ink);
+        font:
+          20px/1.2 Jersey,
+          'Courier New',
+          monospace;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      p,
+      ul,
+      dl,
+      dd {
+        margin: 0;
+        padding: 0;
+        font-weight: 400;
+        list-style: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:focus-visible,
+      input:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      b {
+        font-weight: 400;
+      }
+      .t0 {
+        color: #8fc4ee;
+      }
+      .t1 {
+        color: #62e07a;
+      }
+      .t2 {
+        color: #b884ff;
+      }
+      .t3 {
+        color: #ffc83a;
+      }
+      .t4 {
+        color: #ff9ec2;
+      }
+      .bad {
+        color: var(--red);
+      }
+      em.d {
+        font-style: normal;
+        color: var(--accent);
+      }
+      em.k {
+        font-style: normal;
+        color: #62e07a;
+      }
+      .ic {
+        display: block;
+        flex: none;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+      }
+      .coin {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 6px;
+        background: var(--gold);
+        box-shadow:
+          inset -3px -3px 0 #9a6f12,
+          inset 3px 3px 0 #ffe9a8;
+      }
+      .top,
+      main {
+        max-width: 1500px;
+        margin: auto;
+        padding: 0 clamp(14px, 3vw, 40px);
+      }
+      .top {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: center;
+        justify-content: space-between;
+        padding-block: 26px 18px;
+      }
+      h1 {
+        font:
+          clamp(44px, 7vw, 76px)/1 Jacquard,
+          Jersey,
+          monospace;
+        color: #e2e9f5;
+        text-shadow: 0 4px 0 #2b333a;
+      }
+      .btn {
+        background: var(--accent);
+        border: 3px solid #d5dbe7;
+        box-shadow: 0 0 0 3px #060607;
+        color: #121315;
+        font-size: 26px;
+        padding: 6px 26px;
+      }
+      .btn:hover {
+        background: #bec4cf;
+      }
+      #nav {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #0f0f11;
+        border-block: 3px solid var(--edge);
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        padding: 6px max(clamp(14px, 3vw, 40px), calc(50vw - 710px));
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      #nav a {
+        flex: none;
+        padding: 6px 12px;
+        white-space: nowrap;
+        color: #cad0db;
+      }
+      #nav a:hover {
+        background: #2d2e32;
+        color: #fff;
+      }
+      #find {
+        margin-left: auto;
+        flex: 0 1 260px;
+        min-width: 150px;
+        min-height: 40px;
+        padding: 4px 12px;
+        font: inherit;
+        color: inherit;
+        background: #060607;
+        border: 3px solid var(--edge);
+      }
+      #glance {
+        margin-top: 22px;
+        padding: 6px 18px;
+        background: var(--panel);
+        border: 3px solid var(--edge);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        gap: 14px;
+        align-items: center;
+        padding: 9px 0;
+      }
+      .row + .row {
+        border-top: 3px solid #232426;
+      }
+      .row > a {
+        color: #cad0db;
+        font-size: 22px;
+      }
+      .row > a:hover {
+        color: #fff;
+      }
+      .row > a b {
+        color: var(--accent);
+        font-size: 30px;
+      }
+      .row > div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .tile,
+      .word {
+        background: #060607;
+        border: 2px solid var(--edge);
+      }
+      .word {
+        padding: 5px 11px;
+      }
+      .tile:hover,
+      .word:hover {
+        border-color: #fff;
+        background: #232428;
+      }
+      .b0 {
+        border-color: #47647b;
+      }
+      .b1 {
+        border-color: #3d8a50;
+      }
+      .b2 {
+        border-color: #7a56b0;
+      }
+      .b3 {
+        border-color: #b08a26;
+      }
+      .b4 {
+        border-color: #b0607f;
+      }
+      section {
+        scroll-margin-top: -30px;
+        padding-top: 40px;
+      }
+      h2 {
+        font:
+          48px/1 Jacquard,
+          Jersey,
+          monospace;
+        color: #e2e9f5;
+      }
+      .note {
+        color: var(--dim);
+        max-width: 80ch;
+        margin-top: 6px;
+      }
+      .sub {
+        font-size: 28px;
+        margin-top: 24px;
+      }
+      .sub small {
+        font-size: 20px;
+        color: var(--dim);
+        margin-left: 14px;
+      }
+      .grid {
+        display: grid;
+        gap: 10px;
+        margin-top: 14px;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+      }
+      .grid.dense {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+      }
+      .grid.wide {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
+      }
+      .grid.gauge {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      }
+      .card {
+        background: #0f0f11;
+        border: 3px solid #38393d;
+        padding: 10px 12px;
+        display: grid;
+        gap: 4px 12px;
+        align-content: start;
+        line-height: 1.12;
+      }
+      .card:target {
+        border-color: #fff;
+      }
+      .card.b0 {
+        border-color: #2c3c49;
+      }
+      .card.b1 {
+        border-color: #27512f;
+      }
+      .card.b2 {
+        border-color: #493569;
+      }
+      .card.b3 {
+        border-color: #66511a;
+      }
+      .card.b4 {
+        border-color: #663a4b;
+      }
+      .card.item:target {
+        border-color: #fff;
+      }
+      .card p,
+      .card li {
+        color: #c9cfdb;
+      }
+      .card h3 {
+        font-size: 25px;
+        line-height: 1.05;
+      }
+      .card h3 small {
+        display: block;
+        font-size: 19px;
+        color: var(--dim);
+      }
+      .bx {
+        background: #060607;
+      }
+      .item,
+      .foe {
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .item .bx,
+      .foe .bx {
+        grid-row: 1 / span 3;
+      }
+      .foe > :not(.bx) {
+        grid-column: 2;
+      }
+      .odds {
+        font-size: 18px;
+      }
+      .odds span {
+        margin-right: 8px;
+      }
+      dl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 18px;
+        margin-top: 4px;
+      }
+      dl div {
+        display: flex;
+        gap: 7px;
+      }
+      dt {
+        color: var(--dim);
+      }
+      dd {
+        color: var(--accent);
+      }
+      .diver header {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 14px;
+        margin-bottom: 6px;
+      }
+      .diver header .bx {
+        grid-row: 1 / span 2;
+      }
+      .diver h3 {
+        font:
+          38px/1 Jacquard,
+          Jersey,
+          monospace;
+      }
+      .diver h3 small {
+        font:
+          20px/1.1 Jersey,
+          monospace;
+        color: var(--a);
+      }
+      .bars {
+        display: grid;
+        align-content: end;
+      }
+      .st {
+        display: grid;
+        grid-template-columns: 66px 1fr 38px;
+        gap: 10px;
+        align-items: center;
+        color: var(--dim);
+        font-size: 18px;
+        line-height: 1.05;
+      }
+      .st i {
+        height: 10px;
+        background: linear-gradient(var(--a) 0 0) 0 / var(--w) 100% no-repeat #060607;
+      }
+      .st b {
+        color: var(--ink);
+        text-align: right;
+      }
+      .sk {
+        display: grid;
+        grid-template-columns: 48px 1fr;
+        gap: 12px;
+        padding: 5px 0;
+      }
+      .sk .bx {
+        height: 48px;
+      }
+      .sk .none {
+        display: grid;
+        place-items: center;
+      }
+      .sk .none::after {
+        content: '';
+        width: 14px;
+        height: 14px;
+        background: var(--a);
+        transform: rotate(45deg);
+      }
+      .sk h4 {
+        font-size: 23px;
+        line-height: 1.05;
+        color: var(--a);
+      }
+      .sk p {
+        font-size: 19px;
+      }
+      kbd {
+        font: inherit;
+        font-size: 17px;
+        color: var(--dim);
+        float: right;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--dim);
+      }
+      .diver li {
+        margin-top: 5px;
+        padding-left: 18px;
+        position: relative;
+        font-size: 19px;
+      }
+      .diver li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 6px;
+        width: 8px;
+        height: 8px;
+        background: var(--a);
+      }
+      .boss {
+        grid-template-columns: 160px 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .boss .bx {
+        grid-row: 1 / span 2;
+      }
+      .boss h3 {
+        font:
+          36px/1 Jacquard,
+          Jersey,
+          monospace;
+      }
+      .boss h3 small {
+        font:
+          20px/1.2 Jersey,
+          monospace;
+      }
+      .boss .where {
+        color: var(--ink);
+      }
+      .moves {
+        grid-column: 1 / -1;
+        display: grid;
+        gap: 4px;
+        margin-top: 4px;
+      }
+      .moves b {
+        color: #ff8a96;
+        margin-right: 4px;
+      }
+      .moves .half b {
+        color: var(--gold);
+      }
+      .drop {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .map canvas {
+        width: calc(100% + 24px);
+        margin: -10px -12px 4px;
+        aspect-ratio: 24 / 13;
+        filter: brightness(1.6);
+        image-rendering: pixelated;
+        background: #060607;
+      }
+      .map dl {
+        display: grid;
+        gap: 1px;
+      }
+      .map dt {
+        flex: 0 0 84px;
+      }
+      .blind .bx,
+      .blind .map canvas,
+      .blind .drop .ic {
+        display: none;
+      }
+      .blind .foe,
+      .blind .item,
+      .blind .boss {
+        display: block;
+      }
+      #none {
+        padding: 40px 0;
+        color: var(--dim);
+      }
+      footer {
+        height: 80px;
+      }
+      @media (max-width: 760px) {
+        .row {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+        #nav {
+          flex-wrap: nowrap;
+        }
+        #find {
+          order: -1;
+          margin: 0 6px 0 0;
+          flex: 0 0 150px;
+        }
+        .boss {
+          grid-template-columns: 110px 1fr;
+        }
+        .boss .bx {
+          zoom: 0.6875;
+        }
+        .diver header .bx {
+          zoom: 0.75;
+        }
+        .foe .bx {
+          zoom: 0.75;
+        }
+        .sub small {
+          display: block;
+          margin: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <h1>Deep Dive wiki</h1>
+      <a class="btn" href="..">Play</a>
+    </div>
+    <nav id="nav" aria-label="Sections">
+      <input id="find" type="search" placeholder="Search, like “on hit”" aria-label="Search the wiki" autocomplete="off" />
+    </nav>
+    <main>
+      <div id="glance" aria-label="Overview"></div>
+      <div id="all"></div>
+      <p id="none" hidden>Nothing down here by that name.</p>
+    </main>
+    <footer></footer>
+    <script type="module" src="../src/wiki.ts"></script>
+  </body>
+</html>

@@ -726,6 +726,26 @@ export const SITE_INFO: Record<SiteKind, [name: string, text: string]> = {
   nest: ['Nest', 'Crowded. The chest in the middle is half price.'],
   garden: ['Clam garden', 'Three gambling clams, going cheap.'],
 };
+/** Chances of a Salvage, Relic or Leviathan item, as weights. */
+export type Odds = [salvage: number, relic: number, leviathan: number];
+export const ODDS = {
+  chest: [78, 20, 2],
+  big: [0, 82, 18],
+  legend: [0, 0, 1],
+  clam: [64, 30, 6],
+  /** From a stage boss, when it does not drop its trophy. */
+  boss: [0, 90, 10],
+  /** The two items for charging the beacon. */
+  ring: [
+    [0, 88, 12],
+    [70, 28, 2],
+  ],
+} satisfies Record<string, Odds | Odds[]>;
+/** Chance that a stage boss drops its trophy, and that a gambling clam pays. */
+export const TROPHY = 0.22,
+  CLAM = 0.45;
+/** What things cost at the calmest pressure. A salvage pod has a plain price and one for Relics. */
+export const PRICES = { chest: 25, big: 50, legend: 200, clam: 17, vent: 12, trio: [26, 52] } as const;
 export const CHEST_LINES: Record<ThingKind, string> = {
   chest: 'Salvage chest',
   big: 'Relic chest',

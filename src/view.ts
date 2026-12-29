@@ -45,7 +45,7 @@ const C = {
   flame: rgb('#6fb4e6'),
 } satisfies Record<string, RGB>;
 /** The accent and role of each elite. */
-const ELR: Record<EliteId, [RampId, number]> = {
+export const ELR: Record<EliteId, [RampId, number]> = {
   boiling: ['orange', ROLE.elite],
   frigid: ['ice', ROLE.elite + 1],
   voltaic: ['yellow', ROLE.elite + 2],
