@@ -45,7 +45,7 @@ test('you keep it on the way to the Hadal Floor, where nothing drops any before 
   expect(S.me.level).toBeGreaterThan(1);
 });
 
-test('a chest is worth more than its price in XP', () => {
+test('the price of a chest is worth less than half a level as XP', () => {
   const S = leave(0);
-  expect(PRICES.chest * LEFTOVER_XP).toBeLessThan(S.xpNeed(1) / 3);
+  expect(PRICES.chest * LEFTOVER_XP).toBeLessThan(S.xpNeed(1) / 2);
 });

@@ -22,9 +22,9 @@ import type {
 export const keysOf = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
 
 export const DIFFS: DiffDef[] = [
-  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.85, spawn: 1, horde: 0.6, most: 50, tough: [1.04, 1.5, 2.7, 3.6, 4.7], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
-  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.16, spawn: 1.15, horde: 1, most: 80, tough: [0.94, 1.45, 2.0, 2.7, 3.0], blurb: 'The intended dive.' },
-  { id: 'crush', name: 'Crush Depth', d: 0.135, hurt: 1.26, spawn: 1.4, horde: 1.6, most: 120, tough: [0.85, 1.18, 1.65, 2.1, 2.65], blurb: 'Pressure climbs fast. Hordes fill the screen.' },
+  { id: 'shallows', name: 'Shallows', d: 0.055, hurt: 0.85, spawn: 1, horde: 0.6, most: 50, tough: [1.06, 1.55, 2.4, 2.9, 3.4], blurb: 'Pressure climbs slowly. Small hordes. Hits hurt less.' },
+  { id: 'open', name: 'Open Water', d: 0.092, hurt: 1.16, spawn: 1.15, horde: 1, most: 80, tough: [0.9, 1.38, 1.75, 2.15, 2.35], blurb: 'The intended dive.' },
+  { id: 'crush', name: 'Crush Depth', d: 0.135, hurt: 1.26, spawn: 1.4, horde: 1.6, most: 120, tough: [0.82, 1.04, 1.4, 1.7, 2], blurb: 'Pressure climbs fast. Hordes fill the screen.' },
 ];
 // Names for the pressure gauge, by difficulty coefficient.
 export const PRESSURE: [from: number, name: string][] = [
@@ -772,7 +772,9 @@ export const ODDS = {
 export const TROPHY = 0.22,
   CLAM = 0.45;
 /** What things cost at the calmest pressure. A salvage pod has a plain price and one for Relics. */
-export const PRICES = { chest: 25, big: 50, legend: 200, clam: 17, vent: 12, trio: [26, 52], locker: 20 } as const;
+export const PRICES = { chest: 50, big: 150, legend: 350, clam: 34, vent: 12, trio: [52, 150], locker: 60 } as const;
+/** How fast prices follow the pressure. Above 1 they outgrow what enemies drop, so you can buy most of stage 1 and have to choose later. */
+export const PRICE_GROWTH = 1.55;
 /** XP for each salvage left over when you leave a stage. Low, so that spending it always beats saving it. */
 export const LEFTOVER_XP = 0.25;
 export const CHEST_LINES: Record<ThingKind, string> = {
