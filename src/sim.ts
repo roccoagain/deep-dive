@@ -718,18 +718,18 @@ export class Sim {
     p.maxHp = Math.round((c.hp + 28 * n('bulkhead')) * grow * (n('glass') ? 0.5 : 1));
     if (p.maxHp > old && !p.dead) p.hp += p.maxHp - old;
     p.hp = Math.min(p.hp, p.maxHp);
-    const ad = p.buffs.adrenal.n * 0.09,
+    const ad = p.buffs.adrenal.n * 0.12,
       va = p.buffs.valve.n * 0.1,
       wh = p.whistleT > 0 ? 0.2 * n('whistle') : 0;
     S.dmg = c.dmg * (1 + 0.2 * l) * (1 + 0.4 * n('crown')) * (1 + 0.05 * n('gauge') * p.depth) * (n('glass') ? 2 : 1) * (p.brain ? MATE_DMG : 1);
     S.as = 1 + 0.13 * n('bearings') + ad + va + wh;
     S.spd = c.spd * (1 + 0.12 * n('flippers') + ad + wh) * this.modSafe('swift');
-    S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0) + (n('cell') ? 0.05 : 0) + (n('mirror') ? 0.1 : 0);
+    S.crit = 0.01 + 0.09 * n('coral') + (n('valve') ? 0.05 : 0) + (n('cell') ? 0.08 : 0) + (n('mirror') ? 0.1 : 0);
     S.armor = c.armor + 14 * n('sponge');
     S.flat = 4 * n('barnacle') * (1 + 0.14 * l);
     S.regen = 1 + 0.2 * l;
     S.block = hyper(0.115, n('scales'));
-    S.cdr = Math.pow(0.89, n('chamber')) * (n('watch') ? 0.5 : 1);
+    S.cdr = Math.pow(0.85, n('chamber')) * (n('watch') ? 0.5 : 1);
     p.maxCh[1] = 1 + n('spare');
     p.maxCh[2] = n('ballast') ? 0 : p.cls === 'riveter' ? 2 : 1;
   }
@@ -981,12 +981,12 @@ export class Sim {
     if (dist < 5.5 && this.n('knife')) d *= 1 + 0.18 * this.n('knife');
     let k: number;
     if ((k = this.n('compass')) && (e.boss || e.elite)) d *= 1 + 0.14 * k;
-    if ((k = this.n('icepick')) && (e.frozen > 0 || e.stun > 0 || e.root > 0 || e.chill > 0)) d *= 1 + 0.3 * k;
+    if ((k = this.n('icepick')) && (e.frozen > 0 || e.stun > 0 || e.root > 0 || e.chill > 0)) d *= 1 + 0.4 * k;
     if ((k = this.n('shoal')) && !o.dot) d *= 1 + 0.05 * k * this.crowd(e, 4, 5, e);
     if (this.n('tide') && !o.dot) d *= 1 + 0.04 * this.crowd(p, 10, 20);
     if (this.braced(p)) d *= 1.4;
     if ((k = this.n('limpet')) && proc > 0) {
-      d *= 1 + 0.02 * Math.min(15 * k, e.limpet || 0);
+      d *= 1 + 0.03 * Math.min(15 * k, e.limpet || 0);
       e.limpet = (e.limpet || 0) + 1;
     }
     if (!o.dot && proc > 0 && p.clubT <= 0 && this.n('club')) {
@@ -1067,7 +1067,7 @@ export class Sim {
     }
     if (proc > 0) this.onHit(e, at, d, proc, o.chain || {});
     if (crit && proc > 0 && (k = this.n('cell')) && !o.chain?.cell)
-      this.arc(at, d * 0.6, 1 + k, 7, { ...o.chain, cell: 1 });
+      this.arc(at, d * 0.8, 1 + 2 * k, 7, { ...o.chain, cell: 1 });
     const tooth = this.n('tooth');
     if (!e.boss && tooth && e.hp > 0 && e.hp < e.maxHp * hyper(0.15, tooth)) {
       e.hp = 0;
@@ -1095,13 +1095,14 @@ export class Sim {
     let k: number;
     if (n('leech')) this.heal(1.5 * n('leech') * proc, true);
     if ((k = n('rust')) && this.roll(0.12 * k * proc)) this.corrode(e, at);
-    if (n('spores') && this.roll(0.06 * proc)) this.corrode(e, at);
+    if (n('spores') && this.roll(0.12 * proc)) this.corrode(e, at);
+    if (n('icepick') && this.roll(0.08 * proc)) e.chill = Math.max(e.chill, 3);
     if ((k = n('roe')) && !chain.roe && this.roll(hyper(0.075, k) * proc)) {
       if (e.boss) e.chill = 2;
       else e.frozen = Math.max(e.frozen, 1.4);
       this.emit('freeze', { x: at.x, z: at.z });
     }
-    if ((k = n('eel')) && !chain.eel && this.roll(0.22 * proc)) this.arc(at, d * 0.7, 1 + 2 * k, 7.5, use('eel'));
+    if ((k = n('eel')) && !chain.eel && this.roll(0.25 * proc)) this.arc(at, d, 1 + 2 * k, 7.5, use('eel'));
     if ((k = n('harpoon')) && !chain.harpoon && this.roll(0.1 * proc))
       this.shoot({
         x: p.x,
@@ -2438,7 +2439,7 @@ export class Sim {
   }
   cdOf(i: number) {
     const p = this.p;
-    return p.c.cds[i] * p.s.cdr * (i === 1 ? Math.pow(0.85, this.n('spare')) : 1);
+    return p.c.cds[i] * p.s.cdr * (i === 1 ? Math.pow(0.75, this.n('spare')) : 1);
   }
   /** The right-click skill was used: the pilot fish goes for whoever is nearest the aim. */
   onAlt(I: Input) {
@@ -2463,7 +2464,7 @@ export class Sim {
       for (const e of this.enemies)
         if (!e.dead && Math.hypot(e.x - x, e.z - z) < 4.5 + e.r) {
           if (!e.boss) e.root = Math.max(e.root, 1 + 0.6 * k);
-          this.hit(e, p.s.dmg * 2, { proc: 0.3 });
+          this.hit(e, p.s.dmg * (1 + 3 * k), { proc: 0.5 });
         }
     }
   }

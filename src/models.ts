@@ -4553,12 +4553,12 @@ export const ITEM_MODELS: Record<ItemId, Model> = {
     P(sph(0.09, 6, 4), 'white', { at: [-0.18, 0.24, 0.3], em: 1 }),
   ],
   ink: () => [
-    P(sph(0.36, 9, 7), 'violet', { at: [0, 0.1, 0], scl: [1, 1.1, 0.9], em: 0.45 }),
-    P(cone(0.2, 0.4, 7), 'violet', { at: [0, -0.34, 0], rot: [PI, 0, 0], em: 0.3 }),
+    P(sph(0.36, 9, 7), 'magenta', { at: [0, 0.1, 0], scl: [1, 1.1, 0.9], em: 0.45 }),
+    P(cone(0.2, 0.4, 7), 'magenta', { at: [0, -0.34, 0], rot: [PI, 0, 0], em: 0.3 }),
     P(sph(0.13, 7, 5), 'black', { at: [0.12, 0.16, 0.28] }),
     ...[-0.26, 0.3].map(x => P(sph(0.09, 6, 4), 'black', { at: [x, -0.42, 0.1] })),
   ],
-  pilot: () => fish('sky', 'navy'),
+  pilot: () => fish('cyan', 'black'),
   gauge: () => [
     P(cyl(0.44, 0.44, 0.16, 14), 'copper', { rot: TUBE }),
     P(cyl(0.35, 0.35, 0.05, 14), 'black', { at: [0, 0, 0.09], rot: TUBE }),
