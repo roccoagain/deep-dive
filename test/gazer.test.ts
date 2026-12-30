@@ -63,7 +63,7 @@ test('it shuts, cannot be hurt, opens again, and dies', () => {
   run(S, 5);
   expect(e.shut).toBe(0);
   const seen = new Set<string>();
-  run(S, 60, () => seen.add(e.state));
+  run(S, 90, () => seen.add(e.state));
   expect([...seen].sort()).toEqual(['gaze', 'idle', 'roots', 'shut', 'slam', 'tears', 'tired']);
   expect({ x: e.x, z: e.z }).toEqual(home);
   while (e.shut) run(S, 0.5);

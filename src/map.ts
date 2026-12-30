@@ -359,6 +359,10 @@ function joinUp(rooms: Room[], links: Link[]) {
 export const SITES: SiteKind[] = ['market', 'spring', 'nest', 'garden'];
 /** Chance that a clam garden's place on the map goes to the garden. Otherwise one clam lies somewhere by itself. */
 const GARDEN = 0.25;
+/** Half the width that every tunnel keeps, however rough its walls. */
+const LANE = 1.6;
+/** Open cells there have to be past each end of a current. About a quarter of a stage. */
+const ONWARD = 900;
 export class GameMap {
   seed: number;
   biome: BiomeId;
@@ -374,6 +378,8 @@ export class GameMap {
   solid: Uint8Array;
   /** Distance to the nearest wall: below 0 is open water. */
   sdf: Float32Array;
+  /** 1 where a gap was too narrow and got filled with rock. */
+  filled = new Uint8Array(N * N);
   spawn: Pt;
   beacon: Pt;
   /** Where the great eye fights from, on the dives where it does. */
@@ -446,10 +452,14 @@ export class GameMap {
         for (const l of links) d = Math.min(d, segWithin(x, z, l[0].x, l[0].z, l[1].x, l[1].z, d + l[2]) - l[2]);
         const rough = this.shape === 'halls' ? 0.22 : 1;
         d += ((n1(x * 0.16, z * 0.16) - 0.5) * 5 + (n2(x * 0.42, z * 0.42) - 0.5) * 1.8) * rough;
+        // However rough the walls, the middle of a tunnel stays open.
+        for (const l of links) d = Math.min(d, segWithin(x, z, l[0].x, l[0].z, l[1].x, l[1].z, d + LANE) - LANE);
         for (const p of pillars) {
           const q = within(x - p.x, z - p.z, p.r + 0.4 - d);
           if (q < Infinity) d = Math.max(d, p.r - q + (n2(x * 0.7, z * 0.7) - 0.5) * 0.8);
         }
+        // no rock right up against the landmark, where it would leave gaps
+        if (this.lm && !arena) d = Math.min(d, this.lmDist(x, z) - 2.6);
         if (this.lm)
           for (const w of this.lm.walls)
             d = Math.max(d, w[4] - segWithin(x - this.lm.x, z - this.lm.z, w[0], w[1], w[2], w[3], w[4] - d));
@@ -459,6 +469,7 @@ export class GameMap {
         sdf[j * N + i] = d;
         solid[j * N + i] = d > 0 ? 1 : 0;
       }
+    this.fillGaps();
     // Keep only what is reachable from the first room.
     let s = this.freeNear(rooms[0].x, rooms[0].z + (arena ? 10 : 0));
     const f = this.flow(s.x, s.z);
@@ -510,7 +521,79 @@ export class GameMap {
           })
           .filter(c => c.l > 9 && c.w < 5.8 && this.lmDist((c.a.x + c.b.x) / 2, (c.a.z + c.b.z) / 2) > 5)
           .sort((p, q) => q.l - p.l)
-          .slice(0, 3);
+          .reduce<Current[]>((L, c) => (L.length < 3 && this.leadsOn(c) ? [...L, c] : L), []);
+  }
+  /** Is this open cell part of a gap too narrow to swim through? Every way through has to fit a square of two by two cells,
+   * which is room enough for anything that collide() moves. */
+  private tight(k: number) {
+    const s = this.solid,
+      sq = (q: number) => !s[q] && !s[q + 1] && !s[q + N] && !s[q + N + 1],
+      // the four squares this cell can be a corner of
+      nw = sq(k - N - 1),
+      ne = sq(k - N),
+      sw = sq(k - 1),
+      se = sq(k);
+    if (!nw && !ne && !sw && !se) return true;
+    // two squares that only meet at this corner
+    if ((nw && se && !ne && !sw) || (ne && sw && !nw && !se)) return true;
+    // a neighbor that no square shares with it, to the right or below
+    if ((!s[k + 1] && !ne && !se) || (!s[k + N] && !sw && !se)) return true;
+    // open water on the other side of a corner, where shots slip through
+    return !!((s[k + 1] && s[k + N] && !s[k + N + 1]) || (s[k - 1] && s[k + N] && !s[k + N - 1]));
+  }
+  /** Fill gaps that could be seen and shot through but not swum through. Filling one can make another, so go on until none are left.
+   * Returns the filled cells and what their distances were. The outermost cells are always rock. */
+  private fillGaps() {
+    const cells: Door['cells'] = [];
+    for (let more = true; more;) {
+      more = false;
+      for (let k = N; k < N * N - N; k++)
+        if (!this.solid[k] && this.tight(k)) {
+          cells.push([k, this.sdf[k]]);
+          this.solid[k] = this.filled[k] = 1;
+          this.sdf[k] = Math.max(0.5, -this.sdf[k]);
+          more = true;
+        }
+    }
+    return cells;
+  }
+  /** Does a current carry a diver all the way through, whichever way it runs, and is there plenty of map to go on to from
+   * both ends without swimming back against it? */
+  private leadsOn(c: Current) {
+    const o = { x: 0, z: 0 };
+    for (const way of [1, -1])
+      for (const side of [-0.5, 0, 0.5]) {
+        const from = way > 0 ? c.a : c.b;
+        o.x = from.x + c.X * way + c.Z * side * c.w;
+        o.z = from.z + c.Z * way - c.X * side * c.w;
+        if (this.blocked(o.x, o.z)) {
+          if (side) continue;
+          return false;
+        }
+        for (let i = 0; i < c.l * 8; i++) {
+          o.x += c.X * way * 0.2;
+          o.z += c.Z * way * 0.2;
+          this.collide(o, 0.5);
+        }
+        const u = ((o.x - c.a.x) * c.X + (o.z - c.a.z) * c.Z) * way + (way > 0 ? 0 : c.l);
+        if (u < c.l - 2) return false;
+      }
+    // Plug the middle of the tunnel and see how much can still be reached from each end.
+    const plug: number[] = [],
+      mx = (c.a.x + c.b.x) / 2,
+      mz = (c.a.z + c.b.z) / 2;
+    for (let k = 0; k < N * N; k++) {
+      const x = (k % N) + 0.5 - H - mx,
+        z = Math.floor(k / N) + 0.5 - H - mz;
+      if (!this.solid[k] && Math.abs(x * c.X + z * c.Z) < 1.5 && Math.abs(x * c.Z - z * c.X) < c.w + 2) plug.push(k);
+    }
+    for (const k of plug) this.solid[k] = 1;
+    const on = [c.a, c.b].every(e => {
+      const q = this.freeNear(e.x, e.z, 0.3);
+      return this.flow(q.x, q.z).reduce((n, v) => n + +(v >= 0), 0) > ONWARD;
+    });
+    for (const k of plug) this.solid[k] = 0;
+    return on;
   }
   listFloor() {
     const f = this.flow(this.spawn.x, this.spawn.z);
@@ -583,6 +666,7 @@ export class GameMap {
         this.solid[k] = 1;
         this.sdf[k] = Math.max(0.7, r - Math.hypot((k % N) + 0.5 - H - x, Math.floor(k / N) + 0.5 - H - z));
       }
+      cells.push(...this.fillGaps());
       const f = this.flow(start.x, start.z);
       let lost = 0,
         away = 0;

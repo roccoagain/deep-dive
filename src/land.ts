@@ -84,7 +84,8 @@ export function makeLand(map: GameMap): Land {
       let y = 1.75 * ss(-0.02, 0.62, e) + 0.95 * ss(1.5, 2.3, e + nn) + 0.9 * ss(3.3, 4.4, e + nn);
       if (y > 0.9 && isP(x - H, z - H)) y = 0.9;
       y = Math.min(y, 0.55 + (3.2 * (low - 0.3)) / 0.7 + (low >= 1 ? 9 : 0));
-      if (y > 0.12 && map.lm && map.lmDist(x - H, z - H) < 0.7) y = 0.12;
+      // the landmark's own model stands here, except where rock fills a gap in it
+      if (y > 0.12 && map.lm && !map.filled[map.idx(x - H, z - H)] && map.lmDist(x - H, z - H) < 0.7) y = 0.12;
       y += d < 0 ? (n2(x * 0.35, z * 0.35) - 0.5) * 0.16 : (n2(x * 1.1, z * 1.1) - 0.5) * 0.34 * Math.min(1, d);
       h[j * M + i] = y;
     }

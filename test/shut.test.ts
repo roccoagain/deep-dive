@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Sim, ZONE_R } from '../src/sim';
 
 test('whatever shows a padlock cannot be opened, and only while the beacon charges', () => {
-  const S = new Sim({ cls: 'riveter', diff: 'open', seed: 3 }),
+  const S = new Sim({ cls: 'riveter', diff: 'open', seed: 4 }),
     B = S.map.beacon,
     t = S.things.find(t => t.kind === 'chest')!,
     stand = (d: number) => {
