@@ -1213,7 +1213,7 @@ export class Sim {
       rew = e.value * e.reward;
     const gold =
       ((2 * this.C * rew * (1 + 0.12 * n('doubloon') + 0.8 * n('ledger')) * this.mod('gold') * 0.46) / this.players) *
-      (1 + 0.25 * this.mates);
+      (1 + 0.5 * this.mates);
     if ((e.elite || e.boss) && !(e.bounty > 1) && this.team.some(q => q.cls === 'mako'))
       this.spoils.push({ x: e.x, z: e.z, r: e.r, paid: gold, t: this.time + 2 });
     this.dropGold(e.x, e.z, gold * (e.bounty || 1));
