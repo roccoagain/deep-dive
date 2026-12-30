@@ -53,6 +53,7 @@ import {
   CLAM,
   LEFTOVER_XP,
   ODDS,
+  PRICE_GROWTH,
   PRICES,
   TROPHY,
   type Odds,
@@ -562,9 +563,9 @@ export class Sim {
       if (s.kind === 'market')
         for (let i = 0; i < 3; i++) put(s, (i * TAU) / 3 + 0.5, 2.7, 'swap', { item: R.pick(byTier(i ? 0 : 1)) });
       if (s.kind === 'garden')
-        for (let i = 0; i < 3; i++) put(s, (i * TAU) / 3 + 0.5, 2.6, 'clam', { cost: price(11), tries: 0 });
+        for (let i = 0; i < 3; i++) put(s, (i * TAU) / 3 + 0.5, 2.6, 'clam', { cost: price(PRICES.clam * 0.65), tries: 0 });
       if (s.kind === 'nest') {
-        put(s, 0, 0, 'big', { cost: price(25) });
+        put(s, 0, 0, 'big', { cost: price(PRICES.big / 2) });
         for (let i = 0; i < Math.round((4 + Math.min(4, this.stage)) * this.playerFactor); i++)
           this.spawnIn(s, i ? 'skitter' : 'spitter', i ? null : 'boiling');
       }
@@ -663,7 +664,7 @@ export class Sim {
       };
     T.push({ id: 1, kind: 'beacon', x: M.beacon.x, z: M.beacon.z, r: 1.3, used: false, seen: this.arena, rot: 0 });
     const loot = this.mod('loot'),
-      price = (b: number) => Math.max(1, Math.round(b * Math.pow(this.priceC, 1.42) * this.mod('price')));
+      price = (b: number) => Math.max(1, Math.round(b * Math.pow(this.priceC, PRICE_GROWTH) * this.mod('price')));
     let cr = this.arena ? 95 : Math.round((92 + 12 * Math.min(this.stage, 6)) * loot);
     if (!this.arena) this.fillSites(T, price, byTier);
     if (M.loneClam) add('clam', { cost: price(PRICES.clam), tries: 0 });
@@ -691,9 +692,9 @@ export class Sim {
       else if (k === 'barrel') add(k, { r: 0.5 });
       else if (k === 'vent') add(k, { cost: price(PRICES.vent) });
       else if (k === 'trio') {
-        const b = add(k, { r: 1.7, cost: price(PRICES.trio[R() < 0.8 ? 0 : 1]) });
+        const rel = R() >= 0.8,
+          b = add(k, { r: 1.7, cost: price(PRICES.trio[rel ? 1 : 0]) });
         if (b) {
-          const rel = b.cost! > price(30);
           b.items = [0, 1, 2].map(() => R.pick(byTier(rel ? 1 : 0)));
           b.items[1 + ((R() * 2) | 0)] = R.pick(byTier(rel ? 1 : R() < 0.2 ? 1 : 0));
         }
