@@ -90,13 +90,14 @@ export class Gas {
         if (q < 1) fn(k, 1 - q * q, dx, dz);
       }
   }
-  add(ch: Channel, x: number, z: number, r: number, amt: number) {
+  /** full: gas this thick takes no more, and thinner gas takes less the closer it is, so that adding to one spot does not go on growing the cloud. */
+  add(ch: Channel, x: number, z: number, r: number, amt: number, full = Infinity) {
     const d = this.d[ch],
       from = this.from[ch],
       to = this.to[ch];
     this.some[ch] = true;
     this._box(x, z, r, (k, w) => {
-      d[k] = Math.min(ch ? 2.2 : 1.6, d[k] + amt * w);
+      d[k] = Math.min(ch ? 2.2 : 1.6, d[k] + amt * w * Math.max(0, 1 - d[k] / full));
       const j = (k / G) | 0,
         i = k - j * G;
       if (i < from[j]) from[j] = i;

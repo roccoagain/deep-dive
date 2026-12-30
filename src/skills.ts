@@ -663,7 +663,7 @@ export const SKILLS: Record<ClassId, SkillSet> = {
           kind: 'flask',
           land(b) {
             S.blast(b.x, b.z, 2.1, s.dmg * 1.7, { by: 0, proc: 0.8, quiet: 1 });
-            S.gas.add(0, b.x, b.z, 1.85, 0.8);
+            S.gas.add(0, b.x, b.z, 1.85, 0.8, 1);
             S.emit('flask', { x: b.x, z: b.z });
           },
         });

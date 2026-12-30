@@ -66,3 +66,15 @@ test('enemy gas does not come along with whoever walks out of it, and your own s
   expect(yours.moved).toBeGreaterThan(theirs.moved + 0.3);
   expect(yours.time).toBeGreaterThan(theirs.time);
 });
+
+test('flasks thrown at one spot do not go on growing the cloud', () => {
+  const area = (full?: number) => {
+    const { gas, p } = new Sim({ cls: 'plume', seed: 5, diff: 'open', crew: [] } as never);
+    for (let i = 0; i < 12 * 60; i++) {
+      if (i % 35 === 0) gas.add(0, p.x + 3, p.z - 2.5, 1.85, 0.8, full);
+      gas.step(1 / 60);
+    }
+    return gas.d[0].filter(v => v > 0.06).length / 4;
+  };
+  expect(area(1)).toBeLessThan(area() * 0.7);
+});
