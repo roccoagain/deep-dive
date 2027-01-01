@@ -326,8 +326,6 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     const run = RUN[p.cls];
     if (rush && !T && want && run && can(0.03)) {
       I[run] = true;
-      I.ax = p.x + B.sx * 6;
-      I.az = p.z + B.sz * 6;
     }
   }
   for (const q of S.team)
@@ -370,11 +368,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
     I.mx = dx;
     I.mz = dz;
     if (can(0.035)) {
-      if (p.cls === 'mako' && p.ch[2] > 0) {
-        I.util = true;
-        I.ax = p.x + dx * 6;
-        I.az = p.z + dz * 6;
-      } else if (p.cls === 'riveter' || p.cls === 'anchor' || p.cls === 'plume' || p.cls === 'brood') I.util = true;
+      if ((p.cls === 'mako' && p.ch[2] > 0) || p.cls === 'riveter' || p.cls === 'anchor' || p.cls === 'plume' || p.cls === 'brood') I.util = true;
     }
   }
   // Mako: anything ready to be executed comes first, whoever they were fighting, including a kill from a moment ago.
@@ -418,6 +412,12 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
   const big = T.boss || T.elite,
     hurt = p.hp < p.maxHp * 0.45;
   I.fire = td < RANGED + (RANGED < 3 ? 3.5 : 7);
+  // dashes go the way a diver walks
+  const dashAt = (e: Enemy) => {
+    I.util = true;
+    I.mx = e.x - p.x;
+    I.mz = e.z - p.z;
+  };
   switch (p.cls) {
     case 'riveter':
       if ((near > 1 || big) && td < 13 && can(0.05)) I.alt = true;
@@ -448,7 +448,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
       break;
     case 'flare':
       if (big && td < 9 && can(0.04)) I.alt = true;
-      if (near > 2 && td < 5 && can(0.02)) I.util = true;
+      if (near > 2 && td < 5 && can(0.02)) dashAt(T);
       if (!(p.melt > 0) && near > 4 && td < 4.5 && p.hp > p.maxHp * 0.7 && can(0.03)) I.spec = true;
       break;
     case 'mako': {
@@ -467,19 +467,10 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
           I.altHold = true;
         } else if (td < 5 && can(0.04)) I.alt = true;
       }
-      if (p.ch[2] > 0 && !p.gaff && td < 7 && near > 1 && can(0.03)) {
-        I.util = true;
-        I.ax = T.x + (T.x - p.x) * 0.4;
-        I.az = T.z + (T.z - p.z) * 0.4;
-      }
+      if (p.ch[2] > 0 && !p.gaff && td < 7 && near > 1 && can(0.03)) dashAt(T);
       break;
     }
     case 'marlin': {
-      const through = (e: Enemy) => {
-        I.ax = e.x + (e.x - p.x) * 0.5;
-        I.az = e.z + (e.z - p.z) * 0.5;
-        I.util = true;
-      };
       if (p.ch[2] > 0 && !p.dash && td < 8) {
         if (
           (S.wounds(T) && can(0.12)) ||
@@ -487,7 +478,7 @@ export function think(S: Sim, p: Player, B: Brain, I: Input, dt: number) {
           (p.linkT > 0 && can(0.06)) ||
           (hurt && inc && can(0.05))
         )
-          through(T);
+          dashAt(T);
       }
       if (td < T.r + 3 && (near > 1 || big || inc) && can(0.06)) I.alt = true;
       if ((near > 3 || big) && td < 7 && can(0.02)) I.spec = true;

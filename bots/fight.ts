@@ -50,8 +50,15 @@ export class Fighter {
       if (rule.hold) this.grip = typeof rule.hold === 'number' ? rule.hold : rule.hold(v);
       if (rule.at) {
         const q = rule.at(v);
-        I.ax = q.x;
-        I.az = q.z;
+        if (k === 'util') {
+          // dashes go the way the feet go, so turn them there for the press, as nearly as four keys can
+          const w = v.keys(q);
+          I.mx = w.x;
+          I.mz = w.z;
+        } else {
+          I.ax = q.x;
+          I.az = q.z;
+        }
       }
       break; // one thing at a time
     }

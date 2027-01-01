@@ -3,6 +3,7 @@
 import type { Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
 import { callHome, crown, scuttle, stepBrood } from './brood';
+import { heading } from './kits';
 import { douse, ignite, light, stepMelt, throwFlare } from './fire';
 const angDiff = (a: number, b: number) => {
   let d = (a - b) % (Math.PI * 2);
@@ -315,10 +316,10 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
       },
       2(S, p, I) {
         if (p.gaff || p.hook || p.cull) return 'wait';
-        const d = Math.max(3, Math.min(7, hyp(I.ax - p.x, I.az - p.z)));
-        p.echo = { x: p.x, z: p.z, t: 0.7, a: p.aim, hits: new Set<Enemy>() };
+        const { x, z, d } = heading(p, I, 7, 3);
+        p.echo = { x: p.x, z: p.z, t: 0.7, a: Math.atan2(x, z), hits: new Set<Enemy>() };
         p.inv = Math.max(p.inv, d / 32 + 0.3);
-        p.dash = { t: d / 32, x: Math.sin(p.aim), z: Math.cos(p.aim), s: 32 };
+        p.dash = { t: d / 32, x, z, s: 32 };
         S.emit('dash', { x: p.x, z: p.z, kind: 'backwash' });
       },
       3(S, p, I) {
@@ -358,14 +359,14 @@ export const DIVERS: Record<'brood' | 'mako' | 'flare', SkillSet> = {
         S.emit('throw', { x: p.x, z: p.z });
       },
       2(S, p, I) {
-        const d = Math.max(3.5, Math.min(7.5, hyp(I.ax - p.x, I.az - p.z))),
+        const { x, z, d } = heading(p, I, 7.5, 3.5),
           met = new Set<Enemy>();
         let fire = false;
         p.inv = Math.max(p.inv, d / 30 + 0.15);
         p.dash = {
           t: d / 30,
-          x: Math.sin(p.aim),
-          z: Math.cos(p.aim),
+          x,
+          z,
           s: 30,
           tick() {
             for (const e of S.enemies)

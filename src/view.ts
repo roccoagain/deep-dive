@@ -2281,6 +2281,12 @@ export class View {
       o.pa = 0;
       o.mv = (o.mv || 0) * (1 - k);
     }
+    if (p.cls === 'mako' || p.cls === 'flare') {
+      // turned along the dash, then back to where they aim. duck is how far into that turn
+      if (p.dash) mv.rot = Math.atan2(p.dash.x, p.dash.z);
+      mv.duck = clamp(mv.duck + (p.dash ? dt / 0.04 : -dt / 0.13), 0, 1);
+      face = p.rot + angDiff(mv.rot, p.rot) * mv.duck;
+    }
     if (p.dash && p.cls !== 'marlin' && p.cls !== 'riveter') {
       this.part(p.x, 0.9, p.z, { c: C.soft, s: 9, s2: 3, sh: 1, life: 0.22, a: 0.5 });
     }

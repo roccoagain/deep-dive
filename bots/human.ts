@@ -63,7 +63,8 @@ export class Human {
           aimed = f;
         }
     }
-    const by = walking ? I : this.now;
+    // the keys held as a skill is pressed steer a dash
+    const by = aimed?.util ? aimed : walking ? I : this.now;
     out.mx = by.mx;
     out.mz = by.mz;
     out.fire = this.now.fire;

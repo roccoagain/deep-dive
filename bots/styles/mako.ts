@@ -21,7 +21,7 @@ export const mako: Styles = {
     rules: [
       { press: 'spec', when: v => v.ready(3) && free(v) && !!mark(v), at: v => mark(v)! },
       { press: 'spec', when: v => v.ready(3) && free(v) && !saving(v) && v.near(8) > 5 },
-      { press: 'util', when: v => v.ready(2) && free(v) && v.gap > 0.5 && v.gap < 4.5 && !soft(v.T), at: v => v.past(2.5) },
+      { press: 'util', when: v => v.ready(2) && free(v) && v.gap > 0.5 && v.gap < 4.5 && !soft(v.T) && v.lined, at: v => v.past(2.5) },
       { press: 'util', when: v => v.ready(2) && free(v) && v.danger < 0.5 && v.health < 0.5, at: v => v.out(7) },
       { press: 'alt', when: v => v.ready(1) && free(v) && v.gap > 5 && v.gap < 10, hold: v => 0.3 + v.gap * 0.07 },
       { press: 'alt', when: v => v.ready(1) && free(v) && v.gap < 4.5 && !(v.T.chill > 0) },
@@ -50,7 +50,7 @@ export const mako: Styles = {
     fire: v => v.gap < 2.8,
     rules: [
       { press: 'spec', when: v => v.ready(3) && free(v) && v.gap < 9 },
-      { press: 'util', when: v => v.ready(2) && free(v) && v.gap < 6 },
+      { press: 'util', when: v => v.ready(2) && free(v) && v.gap < 6, at: v => v.T },
       { press: 'alt', when: v => v.ready(1) && free(v) && v.gap < 5 },
     ],
     trim: { stand: 0, fear: 0.5 },

@@ -5,7 +5,7 @@ import { G as GRID } from './gas';
 import { H } from './map';
 import { angDiff, TAU } from './sim';
 import { DIVERS, type SkillSet } from './divers';
-import { segDist } from './kits';
+import { heading, segDist } from './kits';
 import { HEAVY_HIT, HEAVY_T, SLAM_HIT, SLAM_T } from './swing';
 const fwd = (p: Pt, a: number, d: number) => ({ x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d });
 const cone = (S: Sim, p: Player, r: number, arc: number, a = p.aim) =>
@@ -161,9 +161,7 @@ export const SKILLS: Record<ClassId, SkillSet> = {
         S.emit('shot', { kind: 'breach', x: p.x, z: p.z, a: p.aim });
       },
       2(S, p, I) {
-        const l = Math.hypot(I.mx, I.mz),
-          x = l > 0.1 ? I.mx / l : Math.sin(p.aim),
-          z = l > 0.1 ? I.mz / l : Math.cos(p.aim);
+        const { x, z } = heading(p, I);
         p.dash = { t: 0.22, x, z, s: 23 };
         p.inv = Math.max(p.inv, 0.3);
         p.hot = 8;
@@ -273,9 +271,7 @@ export const SKILLS: Record<ClassId, SkillSet> = {
         S.after(0.2, spin);
       },
       2(S, p, I) {
-        const X = Math.sin(p.aim),
-          Z = Math.cos(p.aim),
-          want = Math.max(4.5, Math.min(8.5, Math.hypot(I.ax - p.x, I.az - p.z))),
+        const { x: X, z: Z, d: want } = heading(p, I, 8.5, 4.5),
           ok = (d: number) => {
             const x = p.x + X * d,
               z = p.z + Z * d,

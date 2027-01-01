@@ -215,7 +215,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       ],
       [
         'Skewer',
-        'Dash to your cursor through enemies and solid rock for 240%, untouchable. Hit something and you can dash again, up to 3 in a row. Kills reset it.',
+        'Dash the way you are moving, through enemies and solid rock for 240%, untouchable. Hit something and you can dash again, up to 3 in a row. Kills reset it.',
         [['Skewer', 2.4]],
       ],
       [
@@ -322,7 +322,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       ],
       [
         'Backwash',
-        'Dash to your cursor, untouchable, leaving an echo behind. It rushes back to you, stunning for 180%. Each hit takes 1 s off Gaff.',
+        'Dash the way you are moving, untouchable, leaving an echo behind. It rushes back to you, stunning for 180%. Each hit takes 1 s off Gaff.',
         [['Echo', 1.8]],
       ],
       [
@@ -370,7 +370,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
       ],
       [
         'Carry',
-        'Dash to your cursor, untouchable. Pass through anything burning and everything you touch catches too.',
+        'Dash the way you are moving, untouchable. Pass through anything burning and everything you touch catches too.',
         [],
       ],
       [
