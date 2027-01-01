@@ -14,6 +14,12 @@ export const FIGHTS: Record<Exclude<EnemyId, BossId | 'coilseg'>, string> = {
   lurker: 'Tunnels under the floor where nothing can hit it, erupts beneath you, spits, and digs back in.',
   chorister: 'Never attacks. It heals up to three enemies near it and halves the damage they take. Kill it first.',
   boilworm: 'Comes up out of the floor near you and sweeps a jet of boiling water around itself. Stun it to cut the jet short, or hit it while it rests. Then it is gone again. Eruptions do not hurt it.',
+  snapper: 'Cocks its claw, then snaps it. The water shoves everything in front of it away, other enemies too. Step aside, or keep a wall off your back.',
+  dragon: 'Keeps its distance and lobs pods at you. Weed springs up where they land and slows you down. Chase it, or dash out.',
+  watcher: 'Turns to stone while you look at it, and takes half damage. Look away and it is on you. Keep it in front of you while you fight the rest.',
+  helmsman: "Throws its ship's wheel, which bounces off the walls. Until the wheel is back it can only keep away, so go for it then.",
+  geodeback: 'Drives its claws into the floor and sends a row of spikes at you. Step to the side. Killed, it cracks into two small ones.',
+  hagfish: 'Bites down and holds on, drinking your health to heal itself. Dash to shake it off and leave it stunned, or kill it where it hangs.',
   shellback: 'Slams the ground up close and sends the shock onwards. From farther off it tucks in and rolls. A wall leaves it dizzy.',
 };
 
@@ -97,6 +103,12 @@ export const LANDMARK: Record<BiomeId, string> = {
 
 /** What a place does to you by itself. */
 export const HAZARD: Partial<Record<BiomeId, string>> = {
+  shelf: 'Now and then a swell sweeps everyone the same way. Get behind a rock and it passes you by. Enemies it throws against rock are hurt and dazed.',
+  kelp: 'Weed on the floor slows whoever swims through it. A dash goes straight through. It holds your enemies too, apart from Leafy Dragons.',
+  ruins: 'Cracked columns stand along the walls and fall when you come close or hit them. They crush whoever is under them, enemies most of all.',
+  wreck: 'Old mines go off a second after you come close or hit them, and set off the mines around them. They do far more to enemies than to you.',
+  glass: 'Crystals ring, then burning beams join them to the far wall for a few seconds. They burn enemies far worse than you.',
+  whale: 'Chunks of rotting flesh fall near you. Get out from under, then fight for the spot: you heal beside it, and so do your enemies.',
   vents: 'The great smoker and the cracks in the floor erupt one at a time. The ground shakes first, then burns for a while, so you have to go round. Enemies caught in it burn far worse than you do.',
 };
 

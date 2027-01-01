@@ -398,6 +398,12 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   lurker: { name: 'Moray', hp: 190, dmg: 21, spd: 8.6, r: 0.7, cost: 38, minC: 2.2, w: 5 },
   chorister: { name: 'Chorister', hp: 165, dmg: 0, spd: 3.2, r: 0.55, cost: 40, minC: 2.4, w: 3, fly: 1 },
   boilworm: { name: 'Boilworm', hp: 150, dmg: 14, spd: 0, r: 0.65, cost: 32, minC: 1.1, w: 7, home: 'vents' },
+  snapper: { name: 'Snapping Shrimp', hp: 62, dmg: 9, spd: 3.6, r: 0.55, cost: 14, minC: 0, w: 6, home: 'shelf' },
+  dragon: { name: 'Leafy Dragon', hp: 74, dmg: 9, spd: 3.6, r: 0.55, cost: 16, minC: 0, w: 6, fly: 1, home: 'kelp' },
+  watcher: { name: 'Watcher', hp: 96, dmg: 17, spd: 7.2, r: 0.6, cost: 20, minC: 0, w: 6, home: 'ruins' },
+  helmsman: { name: 'Helmsman', hp: 130, dmg: 17, spd: 3.3, r: 0.6, cost: 28, minC: 1.1, w: 6, home: 'wreck' },
+  geodeback: { name: 'Geodeback', hp: 170, dmg: 15, spd: 2.9, r: 0.8, cost: 34, minC: 1.1, w: 6, home: 'glass' },
+  hagfish: { name: 'Hagfish', hp: 64, dmg: 8, spd: 6.4, r: 0.45, cost: 15, minC: 1.1, w: 8, home: 'whale' },
   shellback: { name: 'Shellback', hp: 580, dmg: 28, spd: 3.1, r: 1.25, cost: 95, minC: 1.8, w: 4, heavy: 1 },
   crab: {
     name: 'Old Ironclaw',
@@ -716,13 +722,13 @@ export const ITEM_IDS = keysOf(ITEMS);
 export const byTier = (t: number) => ITEM_IDS.filter(i => ITEMS[i].t === t);
 
 export const BIOMES: Record<BiomeId, BiomeDef> = {
-  shelf: { name: 'The Shelf', depth: 210, blurb: 'Kelp and coral at the edge of the light.' },
-  kelp: { name: 'The Tangle', depth: 160, blurb: 'A forest with no floor plan. Something keeps it lit.' },
-  ruins: { name: 'Drowned City', depth: 340, blurb: 'Straight streets, square halls, nobody home.' },
-  wreck: { name: 'Wreck Field', depth: 1240, blurb: 'A convoy went down here. All of it.' },
+  shelf: { name: 'The Shelf', depth: 210, blurb: 'Kelp and coral at the edge of the light.', danger: 'Swells sweep you away. Snapping Shrimp live here.' },
+  kelp: { name: 'The Tangle', depth: 160, blurb: 'A forest with no floor plan. Something keeps it lit.', danger: 'The weed holds on to you. Leafy Dragons live here.' },
+  ruins: { name: 'Drowned City', depth: 340, blurb: 'Straight streets, square halls, nobody home.', danger: 'Columns fall. Watchers live here.' },
+  wreck: { name: 'Wreck Field', depth: 1240, blurb: 'A convoy went down here. All of it.', danger: 'Old mines lie about. Helmsmen live here.' },
   vents: { name: 'Vent Gardens', depth: 2480, blurb: 'Boiling water, blooming things.', danger: 'The ground erupts. Boilworms live here.' },
-  glass: { name: 'Glass Caverns', depth: 3300, blurb: 'Crystal as tall as houses. It hums back at you.' },
-  whale: { name: 'Whalefall', depth: 4120, blurb: 'Bones the size of streets, and what feeds on them.' },
+  glass: { name: 'Glass Caverns', depth: 3300, blurb: 'Crystal as tall as houses. It hums back at you.', danger: 'Crystals ring and burn. Geodebacks live here.' },
+  whale: { name: 'Whalefall', depth: 4120, blurb: 'Bones the size of streets, and what feeds on them.', danger: 'Flesh falls from above. Hagfish live here.' },
   hadal: { name: 'The Hadal Floor', depth: 10910, blurb: 'There is nothing under this.' },
 };
 export const MODS: Record<ModId, ModDef> = {

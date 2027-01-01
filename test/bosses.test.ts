@@ -44,6 +44,12 @@ const MOVES: Partial<Record<EnemyId, string[]>> = {
   mortar: ['wind'],
   ray: ['wind', 'pass'],
   boilworm: ['under', 'rise', 'up', 'jet', 'rest'],
+  snapper: ['wind'],
+  dragon: ['wind'],
+  watcher: ['wind'],
+  helmsman: ['wind', 'bare'],
+  geodeback: ['wind'],
+  hagfish: ['wind', 'lunge', 'grip'],
 };
 for (const [type, moves] of Object.entries(MOVES) as [EnemyId, string[]][])
   test(`${type} uses everything it has, and can hurt you`, () => {
