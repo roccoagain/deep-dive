@@ -36,6 +36,7 @@ export type EnemyId =
   | 'diver'
   | 'lurker'
   | 'chorister'
+  | 'boilworm'
   | 'shellback'
   | 'coilseg';
 export type EliteId = 'boiling' | 'frigid' | 'voltaic' | 'abyssal';
@@ -176,6 +177,8 @@ export interface EnemyDef {
   heavy?: Flag;
   boss?: Flag;
   part?: Flag;
+  /** The only place it lives. Without one it turns up everywhere. */
+  home?: BiomeId;
   trophy?: ItemId;
   /** What is said when it drops to half health and turns nastier. */
   fury?: string;
@@ -204,7 +207,8 @@ export interface BiomeDef {
   name: string;
   depth: number;
   blurb: string;
-  gas: number;
+  /** What is out to get you there and nowhere else. */
+  danger?: string;
 }
 /** What a trench modifier can change. */
 export type ModStat =
@@ -742,6 +746,10 @@ export interface Zone extends Pt {
   orphan?: Flag;
   mute?: Flag;
   thin?: Flag;
+  /** Breathed out by src, and over as soon as src is stunned. */
+  breath?: Flag;
+  /** What gets the blame, when no enemy does. */
+  by?: string;
   onFire?(z: Zone): void;
 }
 export type ZoneSpec = Pick<Zone, 'shape' | 'x' | 'z'> & Partial<Zone>;
@@ -827,6 +835,11 @@ export interface EventMap {
   stage: { biome: BiomeId; mods: ModId[] };
   site: Pt & { kind: SiteKind };
   quake: Pt;
+  /** A vent is about to erupt, and then does. */
+  rumble: Pt & { r: number };
+  erupt: Pt & { r: number };
+  /** A Boilworm's jet, for as long as it lasts. */
+  steam: Pt & { a: number };
   scout: { who: Player };
   found: Pt & { kind: ThingKind };
   sonar: {};

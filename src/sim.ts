@@ -68,6 +68,7 @@ import { Gas } from './gas';
 import { AI, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
 import { bubble, fooled, ink, stepDecoys, type Decoy } from './decoys';
+import { newHeat, stepVents, type Heat } from './vents';
 import { useGear } from './gear';
 import { dazzle, newFire, sparks, stepFire, stepPanic, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, shelled } from './kits';
@@ -217,6 +218,12 @@ export class Sim {
   lastBoss?: BossId;
   nearThing: Thing | null = null;
   decoys: Decoy[] = [];
+  /** Eruptions, where there are any. */
+  heat: Heat | null = null;
+  /** How far from the beacon its ring reaches. */
+  get ring() {
+    return ZONE_R;
+  }
   private _cur?: Pt;
   // kept here by main.ts for the length of a run
   /** The Bathyarch has been beaten. */
@@ -504,6 +511,7 @@ export class Sim {
       if (p.brain) p.brain.T = null;
     });
 
+    this.heat = newHeat(this);
     this.placeThings();
     // Directors: one quick, one slow, plus a starting population.
     const k = (this.mod('spawn') * this.diff.spawn * (this.players + 1)) / 2;
@@ -530,6 +538,11 @@ export class Sim {
           budget -= c.cost;
         }
       }
+    }
+    // the ones who live here are here from the start
+    for (const v of this.map.vents.slice(0, 3)) {
+      const q = this.map.freeNear(v.x + this.R.range(-5, 5), v.z + this.R.range(4, 5.5), 0.6);
+      if (Math.hypot(q.x - p.x, q.z - p.z) > 16) this.spawn('boilworm', q.x, q.z, { reward: 0.34, quiet: 1 });
     }
     this.emit('stage', { biome, mods });
   }
@@ -621,6 +634,7 @@ export class Sim {
       for (const e of this.enemies)
         if (!e.dead && !e.hidden && !e.owner && !e.boss && !e.def.heavy && go(e, 2.6)) M.collide(e, e.r);
     }
+    stepVents(this, dt);
     for (const s of M.sites || []) {
       if (s.shut) continue;
       for (const p of this.team) {
@@ -643,6 +657,7 @@ export class Sim {
           if (
             Math.hypot(s.x - M.spawn.x, s.z - M.spawn.z) < 4 ||
             Math.hypot(s.x - M.beacon.x, s.z - M.beacon.z) < 5 ||
+            M.vents.some(v => under(v.x - s.x, v.z - s.z, 2.5)) ||
             T.some(t => Math.hypot(t.x - s.x, t.z - s.z) < 5.2)
           )
             continue;
@@ -1391,6 +1406,8 @@ export class Sim {
       orphan: undefined,
       mute: undefined,
       thin: undefined,
+      breath: undefined,
+      by: undefined,
       onFire: undefined,
       ...o,
     };
@@ -1555,7 +1572,7 @@ export class Sim {
     let tot = 0;
     for (const id of keysOf(ENEMIES)) {
       const d = ENEMIES[id];
-      if (!d.w || C < d.minC || d.cost > cr) continue;
+      if (!d.w || C < d.minC || d.cost > cr || (d.home && d.home !== this.biome)) continue;
       if (!cheapOk && d.cost * 30 < cr && d.cost < 90) continue;
       const w = d.w;
       L.push([id, w]);
@@ -2873,7 +2890,7 @@ export class Sim {
       if (z.follow) {
         z.x = z.follow.x;
         z.z = z.follow.z;
-        if (z.follow.dead) {
+        if (z.follow.dead || (z.breath && (z.follow.stun > 0 || z.follow.frozen > 0))) {
           Z.splice(i, 1);
           continue;
         }
@@ -2902,7 +2919,7 @@ export class Sim {
           for (const q of this.team)
             if (!q.dead && this.inZone(z, q.x, q.z, q.r)) {
               z.tk = z.every || 0.5;
-              this.as(q, () => this.hurt(z.dmg, z.src, z.every ? {} : { dot: 1 }));
+              this.as(q, () => this.hurt(z.dmg, z.src, { by: z.by, dot: z.every ? 0 : 1 }));
             }
         if (z.lt >= z.linger) Z.splice(i, 1);
       }

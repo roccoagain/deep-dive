@@ -1,5 +1,5 @@
 // Input, menus, HUD, records and the frame loop.
-import type { ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
+import type { BiomeId, ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
 import { MELT_OUT } from './fire';
 import { gearCd } from './gear';
@@ -26,6 +26,7 @@ import {
 import { ITEM_MODELS, SKILL_MODELS, SONAR_ICON, DIFF_MODELS, MODELS, type Part } from './models';
 import { N, H, GameMap } from './map';
 import { Gas } from './gas';
+import { WARN } from './vents';
 import { startLogo } from './logo';
 import { esc, mark } from './text';
 import { Diary } from './diary';
@@ -417,7 +418,19 @@ function start() {
     seed: (seed = (Math.random() * 1e9) | 0),
     crew: opt.crew.filter(c => c !== null),
   });
-  if (process.env.NODE_ENV !== 'production') diary = new Diary(S);
+  if (process.env.NODE_ENV !== 'production') {
+    // localhost:3000/?at=vents starts there, as if on stage 2, with a few items
+    const at = new URLSearchParams(location.search).get('at') as BiomeId;
+    if (BIOMES[at]) {
+      S.stage = 1;
+      S.time = S.pressTime = 300;
+      for (const i of ['bearings', 'coral', 'bulkhead', 'rust', 'harpoon', 'leech'] as const) S.addItem(i);
+      S.p.gold = 150;
+      S.loadStage(at, []);
+      S.events.length = 0;
+    }
+    diary = new Diary(S);
+  }
   mapObj = null;
   hudCache = {};
   $('toast').innerHTML = '';
@@ -520,7 +533,7 @@ function promptFor(t: Thing) {
     case 'gate':
       return t.dest === 'surface'
         ? `${K}Surface<p>End the run and win</p>`
-        : `${K}${t.dest === 'deeper' ? 'Dive deeper: ' : ''}${BIOMES[t.biome!].name}<p>${modLine(t.mods!)}</p>${S.p.gold >= 1 && !S.keeps(t) ? '<p>Salvage you have left turns into a little XP</p>' : ''}`;
+        : `${K}${t.dest === 'deeper' ? 'Dive deeper: ' : ''}${BIOMES[t.biome!].name}${BIOMES[t.biome!].danger ? `<p style="color:${INK.red}">${BIOMES[t.biome!].danger}</p>` : ''}<p>${modLine(t.mods!)}</p>${S.p.gold >= 1 && !S.keeps(t) ? '<p>Salvage you have left turns into a little XP</p>' : ''}`;
   }
   return '';
 }
@@ -848,6 +861,18 @@ function drawMap() {
     mc.fillRect(Math.round(x + H - s / 2), Math.round(z + H - s / 2), s, s);
   };
   for (const s of M.sites || []) if (S.reveal[M.idx(s.x, s.z)] && s.kind === 'spring') dot(s.x, s.z, INK.green, 6);
+  for (const v of M.vents) {
+    const on = S.heat?.at === v;
+    if (!on && !S.reveal[M.idx(v.x, v.z + (v.r > 9 ? 4 : 0))]) continue;
+    if (on) {
+      mc.fillStyle = INK.red;
+      mc.globalAlpha = S.heat!.t < WARN && Math.floor(S.time * 4) % 2 ? 0.25 : 0.6;
+      mc.beginPath();
+      mc.arc(v.x + H, v.z + H, v.r, 0, 7);
+      mc.fill();
+      mc.globalAlpha = 1;
+    } else dot(v.x, v.z, INK.dark, 4);
+  }
   for (const t of S.things)
     if (t.seen && !t.used) {
       if (t.kind === 'beacon' || t.kind === 'gate') {
@@ -870,8 +895,11 @@ function drawMap() {
 
 /** The run whose player has been told what sonar stirs up. */
 let told: Sim | null = null;
+/** The same for eruptions. */
+let shaken: Sim | null = null;
 function onEvent(e: GameEvent) {
-  sfx(e);
+  const far = (e.t === 'rumble' || e.t === 'erupt') && Math.hypot(e.x - S.me.x, e.z - S.me.z) > 32;
+  if (!far) sfx(e);
   if (e.t === 'down' && e.who !== S.me)
     return toast(`<span style="color:#ff8a96">${e.who.name} is down.</span><p>Stand close to revive.</p>`, 3200);
   if (e.t === 'gone') return toast(`<span>${e.who.name} is out until the next stage.</span>`, 3200);
@@ -946,6 +974,10 @@ function onEvent(e: GameEvent) {
         `<span style="color:${INK.green};font-size:26px">The rock splits open.</span><p>A sealed cave is on your map. The chest inside is free.</p>`,
         5600,
       );
+      break;
+    case 'rumble':
+      if (!far) toast(`<span style="color:${INK.red};font-size:26px">The ground is shaking.</span>${shaken === S ? '' : '<p>A vent is about to erupt. Stay off the red until it cools, and let your enemies stand in it.</p>'}`, shaken === S ? 2400 : 6000);
+      if (!far) shaken = S;
       break;
     case 'site':
       title(...SITE_INFO[e.kind], '', 2.6);

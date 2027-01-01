@@ -13,6 +13,7 @@ export const FIGHTS: Record<Exclude<EnemyId, BossId | 'coilseg'>, string> = {
   diver: 'Takes slow aim, then fires a very fast harpoon. It splinters off walls behind you.',
   lurker: 'Tunnels under the floor where nothing can hit it, erupts beneath you, spits, and digs back in.',
   chorister: 'Never attacks. It heals up to three enemies near it and halves the damage they take. Kill it first.',
+  boilworm: 'Comes up out of the floor near you and sweeps a jet of boiling water around itself. Stun it to cut the jet short, or hit it while it rests. Then it is gone again. Eruptions do not hurt it.',
   shellback: 'Slams the ground up close and sends the shock onwards. From farther off it tucks in and rolls. A wall leaves it dizzy.',
 };
 
@@ -92,6 +93,11 @@ export const LANDMARK: Record<BiomeId, string> = {
   glass: 'An open geode',
   whale: 'A whale skeleton',
   hadal: 'An eye that watches you',
+};
+
+/** What a place does to you by itself. */
+export const HAZARD: Partial<Record<BiomeId, string>> = {
+  vents: 'The great smoker and the cracks in the floor erupt one at a time. The ground shakes first, then burns for a while, so you have to go round. Enemies caught in it burn far worse than you do.',
 };
 
 export const THINGS: Record<ThingKind, string> = {

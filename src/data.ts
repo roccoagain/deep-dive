@@ -397,6 +397,7 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   diver: { name: 'Drowned Diver', hp: 115, dmg: 24, spd: 3.4, r: 0.55, cost: 30, minC: 1.9, w: 5 },
   lurker: { name: 'Moray', hp: 190, dmg: 21, spd: 8.6, r: 0.7, cost: 38, minC: 2.2, w: 5 },
   chorister: { name: 'Chorister', hp: 165, dmg: 0, spd: 3.2, r: 0.55, cost: 40, minC: 2.4, w: 3, fly: 1 },
+  boilworm: { name: 'Boilworm', hp: 150, dmg: 14, spd: 0, r: 0.65, cost: 32, minC: 1.1, w: 7, home: 'vents' },
   shellback: { name: 'Shellback', hp: 580, dmg: 28, spd: 3.1, r: 1.25, cost: 95, minC: 1.8, w: 4, heavy: 1 },
   crab: {
     name: 'Old Ironclaw',
@@ -715,14 +716,14 @@ export const ITEM_IDS = keysOf(ITEMS);
 export const byTier = (t: number) => ITEM_IDS.filter(i => ITEMS[i].t === t);
 
 export const BIOMES: Record<BiomeId, BiomeDef> = {
-  shelf: { name: 'The Shelf', depth: 210, blurb: 'Kelp and coral at the edge of the light.', gas: 0 },
-  kelp: { name: 'The Tangle', depth: 160, blurb: 'A forest with no floor plan. Something keeps it lit.', gas: 0 },
-  ruins: { name: 'Drowned City', depth: 340, blurb: 'Straight streets, square halls, nobody home.', gas: 0 },
-  wreck: { name: 'Wreck Field', depth: 1240, blurb: 'A convoy went down here. All of it.', gas: 0 },
-  vents: { name: 'Vent Gardens', depth: 2480, blurb: 'Boiling water, blooming things.', gas: 1 },
-  glass: { name: 'Glass Caverns', depth: 3300, blurb: 'Crystal as tall as houses. It hums back at you.', gas: 0 },
-  whale: { name: 'Whalefall', depth: 4120, blurb: 'Bones the size of streets, and what feeds on them.', gas: 0 },
-  hadal: { name: 'The Hadal Floor', depth: 10910, blurb: 'There is nothing under this.', gas: 0 },
+  shelf: { name: 'The Shelf', depth: 210, blurb: 'Kelp and coral at the edge of the light.' },
+  kelp: { name: 'The Tangle', depth: 160, blurb: 'A forest with no floor plan. Something keeps it lit.' },
+  ruins: { name: 'Drowned City', depth: 340, blurb: 'Straight streets, square halls, nobody home.' },
+  wreck: { name: 'Wreck Field', depth: 1240, blurb: 'A convoy went down here. All of it.' },
+  vents: { name: 'Vent Gardens', depth: 2480, blurb: 'Boiling water, blooming things.', danger: 'The ground erupts. Boilworms live here.' },
+  glass: { name: 'Glass Caverns', depth: 3300, blurb: 'Crystal as tall as houses. It hums back at you.' },
+  whale: { name: 'Whalefall', depth: 4120, blurb: 'Bones the size of streets, and what feeds on them.' },
+  hadal: { name: 'The Hadal Floor', depth: 10910, blurb: 'There is nothing under this.' },
 };
 export const MODS: Record<ModId, ModDef> = {
   rich: { name: 'Rich seams', d: '50% more salvage to find. 35% more enemies.', loot: 1.5, spawn: 1.35 },
