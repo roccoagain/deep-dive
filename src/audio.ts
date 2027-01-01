@@ -174,6 +174,16 @@ const S: Sounds & { ui(): void } = {
     boom(1.3);
     hiss(120, 900, 1.6, 0.3, 0.7);
   },
+  rumble: () => {
+    hiss(60, 190, 3.4, 0.5, 0.8, 'lowpass');
+    tone(38, 62, 3.4, 0.3, 'sine');
+    for (let i = 0; i < 5; i++) hiss(r(300, 700), 120, 0.12, 0.1 + i * 0.03, 1, 'bandpass', { at: 0.5 + i * 0.6 });
+  },
+  erupt: () => {
+    boom(1.5);
+    hiss(2600, 90, 2.6, 0.4, 0.6, 'lowpass', { echo: 1 });
+  },
+  steam: () => gate('st', 0.1) && hiss(r(3200, 4200), 1900, 0.34, 0.13, 0.9),
   site: () => {
     tone(520, 780, 0.3, 0.12, 'triangle', { echo: 1 });
   },

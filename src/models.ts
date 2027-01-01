@@ -2103,6 +2103,27 @@ export const MODELS: Record<ModelId, Model> = {
       { at: [0, 1.6, -0.1] },
     ),
   ],
+  // A giant tube worm: a banded chimney of a tube, and a plume of red feathers round a mouth.
+  boilworm: () => [
+    P(cyl(0.42, 0.62, 0.9, 9), 'iron', { at: [0, 0.35, 0], flat: 1 }),
+    ...[0.2, 0.52, 0.8].map(y => P(tor(0.6 - y * 0.2, 0.07, 10), 'bone', { at: [0, y, 0], rot: TUBE })),
+    P(cyl(0.3, 0.36, 1.1, 9), 'accent', { at: [0, 1.25, 0], piv: [0, 0.8, 0], ax: X, idle: [0.08, 0], pose: [0.35, 0] }),
+    P(cyl(0.34, 0.24, 0.3, 9), 'bone', { at: [0, 1.85, 0], flat: 1, piv: [0, 0.8, 0], ax: X, idle: [0.08, 0], pose: [0.35, 0] }),
+    P(sph(0.2, 8, 6), 'white', { at: [0, 1.94, 0.14], em: 1, piv: [0, 0.8, 0], ax: X, idle: [0.08, 0], pose: [0.35, 0] }),
+    ...Array.from({ length: 9 }, (_, i) => {
+      const a = (i / 9) * 6.283;
+      return P(cone(0.13, 0.85, 4), 'red', {
+        at: [Math.sin(a) * 0.42, 2.2, Math.cos(a) * 0.42],
+        rot: [Math.cos(a) * 0.65, 0, -Math.sin(a) * 0.65],
+        scl: [1, 1, 0.5],
+        em: 0.3,
+        piv: [0, 0.8, 0],
+        ax: X,
+        idle: [0.08, 0],
+        pose: [0.35, 0],
+      });
+    }),
+  ],
   mound: () => [
     P(ico(0.7, 1), 'g1b', { at: [0, 0, 0], scl: [1, 0.42, 1], flat: 1 }),
     P(ico(0.4, 0), 'accent', { at: [0, 0.16, 0], scl: [1.2, 0.4, 1.2], flat: 1 }),
@@ -2833,6 +2854,30 @@ export const MODELS: Record<ModelId, Model> = {
 
 // ---------- set dressing by biome ----------
 export const PROPS: Record<string, Model> = {
+  // a crack in the floor of the Vent Gardens: a low broken rim around something bright
+  fissure: () => [
+    P(cyl(0.95, 1.0, 0.06, 9), 'black', { at: [0, 0.06, 0] }),
+    P(cyl(0.42, 0.5, 0.06, 7), 'white', { at: [0, 0.1, 0], em: 1 }),
+    ...Array.from({ length: 9 }, (_, i) => {
+      const a = (i / 9) * 6.283,
+        r = 1.15 + (i % 3) * 0.1;
+      return P(ico(0.34 + (i % 2) * 0.12, 0), i % 2 ? 'r3a' : 'r3b', { at: [Math.sin(a) * r, 0.1, Math.cos(a) * r], scl: [1.2, 0.8, 1], rot: [0, i * 1.7, 0.3], flat: 1 });
+    }),
+    ...[0.4, 1.7, 2.9, 4.1, 5.3].map((a, i) =>
+      P(
+        tube(
+          [0, 1, 2, 3].map((k): Knot => {
+            const b = a + Math.sin(k * 2.4 + i) * 0.22,
+              r = 1.3 + k * (0.65 + (i % 2) * 0.2);
+            return [Math.sin(b) * r, 0.05, Math.cos(b) * r, 0.1 - k * 0.028];
+          }),
+          4,
+        ),
+        'white',
+        { em: 0.7 },
+      ),
+    ),
+  ],
   kelp: () =>
     Array.from({ length: 3 }, (_, k) => {
       const a = k * 2.1,
@@ -4314,6 +4359,7 @@ export const EN_RAMP: Record<EnemyId | 'mound', RampId> = {
   jelly: 'blue',
   diver: 'olive',
   lurker: 'green',
+  boilworm: 'cream',
   chorister: 'white',
   shellback: 'silt',
   crab: 'rust',

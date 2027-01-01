@@ -1,4 +1,5 @@
 // Stage generation: a signed-distance cave made of rooms and tunnels, plus path fields. No rendering code here.
+import type { Vent } from './vents';
 import type { BiomeId, Current, Door, Flow, Landmark, LandmarkDef, Link, Pt, Rng, Room, Site, SiteKind } from './types';
 export const N = 120,
   H = N / 2;
@@ -385,6 +386,8 @@ export class GameMap {
   /** Where the great eye fights from, on the dives where it does. */
   lair?: Pt;
   currents: Current[];
+  /** Where the floor can erupt, in the Vent Gardens. */
+  vents: Vent[] = [];
   sites: Site[] = [];
   /** A single clam lies out on the map in place of a clam garden. */
   loneClam = false;
@@ -499,6 +502,17 @@ export class GameMap {
       this.beacon = opts[R.int(0, Math.min(2, opts.length - 2))].c;
     }
     this.listFloor();
+    if (biome === 'vents' && !arena && this.lm) {
+      // the great smoker, and a crack in the floor of up to three other rooms
+      this.vents.push({ x: this.lm.x, z: this.lm.z, r: 9.5 });
+      for (const r of rooms.filter(r => !r.lm && !r.site).sort((a, b) => b.r - a.r)) {
+        const q = this.freeNear(r.x, r.z, 1.5);
+        if (this.vents.length > 3) break;
+        if (Math.hypot(q.x - this.spawn.x, q.z - this.spawn.z) < 13 || Math.hypot(q.x - this.beacon.x, q.z - this.beacon.z) < 13) continue;
+        if (this.vents.some(v => Math.hypot(v.x - q.x, v.z - q.z) < v.r + 8)) continue;
+        this.vents.push({ ...q, r: 6.5 });
+      }
+    }
     // Long tunnels with a current running through them. It turns round now and then.
     this.currents = arena
       ? []

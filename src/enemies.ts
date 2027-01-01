@@ -470,6 +470,92 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
       }
     }
   },
+  // Lives in the vents and never walks: it comes up near you, sweeps a jet of boiling water across the floor, rests, and is gone.
+  boilworm(S, e, dt, rdt) {
+    e.st += dt;
+    const p = S.p;
+    if (e.state === 'idle') {
+      S.emit('burst', { x: e.x, z: e.z });
+      set(e, 'under');
+    }
+    if (e.state === 'under') {
+      e.hidden = 1;
+      e.pose[2] = 1;
+      e.poseHold = 1;
+      if (e.st < 1.3) return;
+      const near = S.map.vents.filter(v => v.r < 9 && dist(v, p) > 4 && dist(v, p) < 9 && S.map.los(v.x, v.z, p.x, p.z)),
+        s = near.length && S.R() < 0.6 ? near[0] : S.spawnPoint(p, 5.5, 8.5);
+      // one at a time to a spot, and not on top of each other's water
+      if (!s || S.enemies.some(o => o !== e && o.type === 'boilworm' && !o.dead && o.state !== 'under' && dist(o, p) < 14 && (dist(o, s) < 3 || o.state === 'rise'))) {
+        set(e, 'under', 0.7);
+        return;
+      }
+      e.x = e.fx = s.x;
+      e.z = e.fz = s.z;
+      set(e, 'rise');
+      S.zone({
+        shape: 'circle',
+        x: e.x,
+        z: e.z,
+        r: 1.5,
+        dur: 0.7,
+        dmg: e.dmg * 0.8,
+        src: e,
+        onFire() {
+          e.hidden = 0;
+          e.poseHold = 0;
+          e.rot = S.dirTo(e, p);
+          set(e, 'up');
+          S.emit('burst', { x: e.x, z: e.z });
+        },
+      });
+    } else if (e.state === 'up') {
+      e.pose[2] = 0;
+      face(e, S.dirTo(e, p), 7, dt);
+      if (e.st < 0.45) return;
+      // two jets at once can be read, three cannot
+      if (S.enemies.filter(o => o.type === 'boilworm' && !o.dead && o.state === 'jet').length > 1) return;
+      const side = S.R() < 0.5 ? 1 : -1;
+      set(e, 'jet');
+      e.la = S.dirTo(e, p) - side * 1.05;
+      e.n = side;
+      e.zone = S.zone({
+        shape: 'line',
+        x: e.x,
+        z: e.z,
+        rot: e.la,
+        len: 8.5,
+        w: 1.5,
+        dur: 0.8,
+        linger: 1.9,
+        every: 0.4,
+        spin: side * 1.15,
+        dmg: e.dmg,
+        col: 'steam',
+        src: e,
+        follow: e,
+        breath: 1,
+      });
+    } else if (e.state === 'jet') {
+      const z = e.zone;
+      if (!z || !S.zones.includes(z)) {
+        set(e, 'rest');
+        return;
+      }
+      face(e, z.rot, 16, rdt);
+      e.pose[0] = z.fired ? 1 : Math.min(1, e.st / 0.8) * 0.5;
+      if (z.fired && (e.tr -= rdt) <= 0) {
+        e.tr = 0.25;
+        S.emit('steam', { x: e.x, z: e.z, a: z.rot });
+      }
+    } else if (e.state === 'rest') {
+      face(e, S.dirTo(e, p), 3, dt);
+      if (e.st > 1.7) {
+        S.emit('burst', { x: e.x, z: e.z });
+        set(e, 'under');
+      }
+    }
+  },
   chorister(S, e, dt) {
     e.st += dt;
     e.cd -= dt;

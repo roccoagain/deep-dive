@@ -249,6 +249,8 @@ export function scatter(map: GameMap, land: Land, avoid: Pt[]) {
     for (const [x, y, z, r, i] of LM_LIGHT[L.k])
       lights.push({ x: L.x + x * L.s, y: y * L.s, z: L.z + z * L.s, r: r * L.s, c: WHITE, i });
   }
+  // the landmark is the first of them
+  for (const v of map.vents.slice(1)) out.push({ k: 'fissure', x: v.x, y: 0, z: v.z, s: 1, rot: 0, seed: 0 });
   let c = 0,
     g = 0;
   while (c < D.n && g++ < 6000) {

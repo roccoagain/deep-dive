@@ -17,6 +17,7 @@ import type {
   Vec3,
 } from './types';
 import { H } from './map';
+import { BURN, WARN } from './vents';
 import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
 import { FULL, KING_FORM, KING_T } from './brood';
 import { aboard, guards } from './kits';
@@ -355,6 +356,7 @@ export class View {
       S.map.beacon,
       ...S.things.flatMap(t => (t.kind === 'trio' ? [t, ...TRIO.map(([x, z]) => ({ x: t.x + x, z: t.z + z }))] : [t])),
       ...(S.map.door ? [S.map.door] : []),
+      ...S.map.vents,
     ]);
     if (dress) {
       sc.props = [...sc.props.filter(p => p.k !== 'steeple'), ...dress];
@@ -819,6 +821,14 @@ export class View {
           this.g(11, e.x, e.z, 8, C.dark, 3);
           this.debris(e.x, 0.8, e.z, 26, this.rockRamp(S), 1.2, 9);
           this.burst(e.x, 0.6, e.z, 40, { v: 8, u: 5, life: 1, cs: [C.smoke, C.white], s: 7, s2: 14, k: 0.6 });
+          break;
+        case 'erupt':
+          this.shake(9);
+          this.quake(e.x, e.z, 8);
+          this.g(3, e.x, e.z, e.r * 2.2, C.white, 0.4);
+          this.flash(e.x, 3, e.z, e.r * 2.4, C.hot, 1.6, 0.35);
+          this.debris(e.x, e.r > 9 ? 5 : 0.5, e.z, 30, this.rockRamp(S), 1.1, 10);
+          this.burst(e.x, 0.6, e.z, 40, { v: 9, u: 7, life: 1.1, cs: [C.smoke, C.red, C.hot], s: 7, s2: 13, k: 0.6 });
           break;
         case 'heave':
           this.g(3, e.x, e.z, 3.6, C.soft, 0.25);
@@ -1668,7 +1678,7 @@ export class View {
     }
     if (L.k === 'lm_vent') {
       const t = this.t % 11,
-        on = t < 3.2 ? Math.sin((t / 3.2) * Math.PI) : 0;
+        on = t < 3.2 && !S.heat?.at ? Math.sin((t / 3.2) * Math.PI) : 0;
       if (near < 26) {
         for (let i = dt * (14 + on * 120); i > 0; i--)
           if (R() < i) {
@@ -1689,7 +1699,7 @@ export class View {
             });
           }
       }
-      if (on) r.light(L.x, 6, L.z + 2, 13, C.soft, 1.5 * on);
+      if (on && !S.heat?.at) r.light(L.x, 6, L.z + 2, 13, C.soft, 1.5 * on);
     }
     for (const q of this.props)
       if (q.big) {
@@ -1759,6 +1769,7 @@ export class View {
       else if (s.kind === 'nest') r.light(s.x, 1.8, s.z, 8, C.red, 0.8);
       else if (s.kind === 'vault') r.light(s.x, 2, s.z, 8, C.gold, 0.8);
     }
+    this.vents(S);
     if (M.door && S.quakeT < 12 && S.quakeT > 0 && R() < 0.35)
       this.part(M.door.x + rr(-3, 3), 2.2, M.door.z + rr(-3, 3), {
         vy: rr(0, 2),
@@ -1769,6 +1780,62 @@ export class View {
         life: 1,
         a: 0.7,
       });
+  }
+  /** The vents of the Vent Gardens: a wisp of smoke at rest, a shudder before, and then a pillar of smoke and sparks. */
+  vents(S: Sim) {
+    const r = this.r,
+      h = S.heat;
+    for (const v of S.map.vents) {
+      const big = v.r > 9,
+        on = h?.at === v,
+        hot = on && h!.t > WARN,
+        top = big ? 6.2 : 0.3;
+      if (Math.abs(v.x - r.cam.x) > 22 + v.r || Math.abs(v.z - r.cam.z) > 18 + v.r) continue;
+      if (!on) {
+        if (!big && R() < 0.12)
+          this.part(v.x + rr(-0.3, 0.3), 0.3, v.z + rr(-0.3, 0.3), { vy: rr(0.8, 1.6), g: -0.5, d: 0.4, c: C.smoke, s: 3, s2: 9, sh: 2, k: 0.5, life: rr(1, 2), a: 0.5 });
+        continue;
+      }
+      if (!hot) {
+        // pebbles jump, harder and harder
+        const k = h!.t / WARN;
+        this.shake(0.6 + 2.2 * k);
+        for (let i = 0; i < 3; i++) {
+          const a = R() * TAU,
+            d = Math.sqrt(R()) * v.r;
+          this.part(v.x + Math.sin(a) * d, 0.1, v.z + Math.cos(a) * d, { vy: rr(1, 2 + 3 * k), g: 9, d: 0.2, c: R() < 0.3 ? C.soft : C.dust, s: 3, s2: 2, sh: 1, life: 0.5 });
+        }
+        r.light(v.x, top + 0.8, v.z, 6 + 6 * k, C.red, 0.5 + k);
+        continue;
+      }
+      const left = Math.min(1, (WARN + BURN - h!.t) / 2);
+      r.light(v.x, top + 1, v.z, v.r * 1.6, C.red, 1.6 * left);
+      for (let i = 0; i < 5 * left; i++) {
+        const spark = R() < 0.5,
+          a = R() * TAU;
+        this.part(v.x + rr(-0.5, 0.5), top, v.z + rr(-0.5, 0.5), {
+          vy: spark ? rr(6, 11) : rr(3, 6),
+          vx: Math.sin(a) * rr(0.3, spark ? 4 : 1),
+          vz: Math.cos(a) * rr(0.3, spark ? 4 : 1),
+          g: spark ? 9 : -0.4,
+          d: 0.5,
+          c: spark ? (R() < 0.5 ? C.red : C.hot) : C.smoke,
+          add: spark ? 1 : 0,
+          s: spark ? 4 : 7,
+          s2: spark ? 1 : 15,
+          sh: spark ? 0 : 2,
+          k: 0.55,
+          life: spark ? rr(0.7, 1.4) : rr(0.8, 1.6),
+          a: spark ? 1 : 0.6,
+        });
+      }
+      // flames lick up all over the hot ground, so its edge is easy to see
+      for (let i = 0; i < 4 * left; i++) {
+        const a = R() * TAU,
+          d = (R() < 0.4 ? 0.97 : Math.sqrt(R())) * v.r;
+        this.part(v.x + Math.sin(a) * d, 0.1, v.z + Math.cos(a) * d, { vy: rr(1, 2.6), g: -0.5, d: 0.3, c: R() < 0.7 ? C.red : C.hot, add: 1, s: 4, s2: 1, life: rr(0.3, 0.7) });
+      }
+    }
   }
   gasBits(S: Sim, dt: number) {
     const g = S.gas;
@@ -2936,10 +3003,31 @@ export class View {
         } else if (z.dur > 0.05) r.field(z.x, z.z, z.r, c, k, pr, 3 + pr);
       } else if (z.shape === 'line') {
         if (z.fired && z.linger) {
-          g.put(z.x, 1, z.z, z.rot, z.w, z.len, 1, 107, c[0], c[1], c[2], 1);
+          if (z.col !== 'steam') g.put(z.x, 1, z.z, z.rot, z.w, z.len, 1, 107, c[0], c[1], c[2], 1);
+          else
+            for (let i = 0; i < 9; i++) {
+              // boiling water: dense where it leaves the mouth, billowing where it ends
+              const u = R(),
+                d = 0.6 + u * (z.len - 0.6),
+                off = rr(-0.5, 0.5) * z.w * (0.25 + 0.75 * u),
+                X = Math.sin(z.rot),
+                Z = Math.cos(z.rot);
+              this.part(z.x + X * d + Z * off, 1.2 - 0.6 * u, z.z + Z * d - X * off, {
+                vx: X * 9,
+                vz: Z * 9,
+                vy: rr(0, 1.4),
+                d: 2,
+                c: i % 3 ? C.white : C.soft,
+                s: 4 + 4 * u,
+                s2: 6 + 9 * u,
+                k: 0.25 + 0.4 * u,
+                life: rr(0.12, 0.3),
+                a: 0.95,
+              });
+            }
           r.field(z.x, z.z, z.w * 0.9, c, 0.6, 1, 3, z.rot, z.len);
           for (let i = 1; i < 4; i++)
-            r.light(z.x + Math.sin(z.rot) * i * 5, 1, z.z + Math.cos(z.rot) * i * 5, 4.5, c, 0.7);
+            if (i * 5 < z.len + 3) r.light(z.x + Math.sin(z.rot) * i * 5, 1, z.z + Math.cos(z.rot) * i * 5, 4.5, c, 0.7);
         } else {
           const at = z.track && !z.track.dead ? z.track : z,
             rot = z.track?.la ?? z.rot;

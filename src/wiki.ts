@@ -23,7 +23,7 @@ import {
   keysOf,
   type Odds,
 } from './data';
-import { BOSS_FIGHTS, FIGHTS, LANDMARK, THINGS } from './guide';
+import { BOSS_FIGHTS, FIGHTS, HAZARD, LANDMARK, THINGS } from './guide';
 import { SHAPES } from './map';
 import { EN_RAMP, ITEM_MODELS, MODELS, PROPS, RI, SKILL_MODELS, DIFF_MODELS, type Part } from './models';
 import { Renderer } from './render';
@@ -151,7 +151,7 @@ const enemyCard = (k: (typeof FOES)[number]) => {
     'enemy-' + k,
     'foe',
     `${head('enemy-' + k, 96, e.name, [e.fly ? 'Swims' : 'Walks', e.heavy ? 'heavy' : ''].filter(Boolean).join(', '))}
-    <p>${esc(FIGHTS[k])}</p><dl>${stat('Health', num(e.hp))}${stat('Damage', e.dmg || 'None')}${stat('Speed', e.spd)}${stat('Pressure', e.minC ? `${e.minC}+` : 'Any')}</dl>`,
+    <p>${esc(FIGHTS[k])}</p><dl>${stat('Health', num(e.hp))}${stat('Damage', e.dmg || 'None')}${stat('Speed', e.spd)}${stat('Pressure', e.minC ? `${e.minC}+` : 'Any')}${e.home ? stat('Only in', BIOMES[e.home].name) : ''}</dl>`,
   );
 };
 const bossCard = (k: BossId) => {
@@ -185,7 +185,7 @@ const mapCard = (k: BiomeId) => {
     'map-' + k,
     'map',
     `<canvas width="480" height="260" role="img" aria-label="${b.name}"></canvas><h3>${b.name}<small>−${num(b.depth)} m</small></h3>
-    <p>${esc(b.blurb)}</p><dl>${stat('Found', when)}${stat('Landmark', LANDMARK[k])}${stat('Built as', (SHAPES[k] ?? []).map(s => PLAN[s] ?? s).join(', ') || 'one arena')}</dl>`,
+    <p>${esc(b.blurb)}</p>${HAZARD[k] ? `<p>${esc(HAZARD[k])}</p>` : ''}<dl>${stat('Found', when)}${stat('Landmark', LANDMARK[k])}${stat('Built as', (SHAPES[k] ?? []).map(s => PLAN[s] ?? s).join(', ') || 'one arena')}</dl>`,
   );
 };
 const thingCard = (k: ThingKind) => {
