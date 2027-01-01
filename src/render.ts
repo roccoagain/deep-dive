@@ -433,7 +433,7 @@ precision highp float;
 precision highp int;
 uniform sampler2D tA, tB, tS, tRamp, tNoise, tGas, tWall, tSh;
 uniform vec3 uCam, uR, uU, uF, uShCam, uShR, uShU, uShF, uLdir, uFog, uSonar;
-uniform vec2 uRes;
+uniform vec2 uRes, uSeen;
 uniform ivec2 uPx;
 uniform float uPPU, uShH, uCaus, uT, uGasF, uGasOn, uIcon, uDark, uPress, uAmb, uKey;
 uniform vec4 uLP[${MAXL}], uLC[${MAXL}];
@@ -742,7 +742,7 @@ void main() {
     }
   }
   if (uPress > 0. && uIcon < .5) {
-    vec2 q = v / (uRes / uPPU * .5);
+    vec2 q = v / (uSeen / uPPU * .5);
     float e = dot(q * q, q * q);
     float vg = (e - .55) * uPress * .62;
     if (vg > by) col *= .68;
@@ -1048,6 +1048,13 @@ vec3 T(vec2 u) {
 }
 void main() {
   vec2 p = gl_FragCoord.xy / uP + uOff + 1.;
+  if (fract(uP) > 0.) {
+    // part way through a zoom, art pixels are not whole screen pixels: blend the seams, or they would crawl
+    vec2 f = fract(p);
+    f = clamp(f * uP, 0., .5) + clamp((f - 1.) * uP + .5, 0., .5);
+    o = vec4(T((floor(p) + f) / uRes) * uFade, 1.);
+    return;
+  }
   ivec2 c = clamp(ivec2(floor(p)), ivec2(0), ivec2(uRes) - 1);
   vec3 k = texelFetch(tC, c, 0).rgb;
   o = vec4(k * uFade, 1.);
@@ -1317,6 +1324,8 @@ const lightUniforms = (r: Pick<Renderer, 'gRT' | 'sRT' | 'vRT' | 'rampT' | 'nois
   uFog: v3(),
   uSonar: { value: hex(INK.cyan) },
   uRes: { value: [0, 0] },
+  /** The part of it on screen: less than all of it during a zoom. */
+  uSeen: { value: [0, 0] },
   uPx: { value: [0, 0] },
   uShH: { value: 19 },
   uCaus: { value: 0 },
@@ -1390,8 +1399,13 @@ export class Renderer {
   land: Mesh | null;
   tiles: Tile[] = [];
   look!: Look;
-  /** Screen pixels to an art pixel. */
+  /** Screen pixels to an art pixel. Whole, except part way through a zoom. */
   P: number;
+  /** The same with no zoom, and how many steps in (or out, below 0) the player has zoomed. */
+  P0 = 2;
+  steps = 0;
+  /** How many times farther the picture reaches than with no zoom, at least 1. */
+  wide = 1;
   /** Canvas size in screen pixels, then in art pixels. */
   W = 0;
   Hh = 0;
@@ -1497,13 +1511,34 @@ export class Renderer {
   resize(w: number, h: number, dpr: number) {
     const W = Math.max(2, Math.round(w * dpr)),
       Hh = Math.max(2, Math.round(h * dpr));
-    this.P = Math.max(1, Math.round(Math.min(Hh / 280, W / 380)));
+    this.P0 = Math.max(1, Math.round(Math.min(Hh / 280, W / 380)));
     (gl.canvas as HTMLCanvasElement).width = W;
     (gl.canvas as HTMLCanvasElement).height = Hh;
     this.W = W;
     this.Hh = Hh;
-    this.art(Math.ceil(W / this.P) + 3, Math.ceil(Hh / this.P) + 3);
     this.dpr = dpr;
+    this.zoomBy(0);
+    this.P = this.P0 + this.steps;
+    this.fit(this.P);
+  }
+  /** Zoom in by so many steps, from half again as far out to twice as close. */
+  zoomBy(n: number) {
+    this.steps = Math.max(-Math.floor(this.P0 / 3), Math.min(this.P0, this.steps + n));
+  }
+  /** Glide to the zoom asked for, or jump to none at all on the menus. */
+  glide(dt: number, menu: boolean) {
+    const to = this.P0 + (menu ? 0 : this.steps);
+    if (this.P === to) return;
+    const P = to + (this.P - to) * Math.exp(-14 * dt);
+    this.P = menu || Math.abs(P - to) < 0.03 ? to : P;
+    // make room for the widest view of the glide at once, and give it back at the end, not a little every frame
+    const least = Math.min(this.P, to);
+    if (this.P === to || Math.ceil(this.W / least) + 3 > this.aw) this.fit(least);
+  }
+  /** Size the picture to cover the screen at P. */
+  fit(P: number) {
+    this.wide = Math.max(1, this.P0 / P);
+    this.art(Math.ceil(this.W / P) + 3, Math.ceil(this.Hh / P) + 3);
   }
   art(w: number, h: number) {
     this.aw = w;
@@ -1676,9 +1711,10 @@ export class Renderer {
     ];
     L.uPx.value = [qx & 1023, qy & 1023];
     L.uRes.value = [this.aw, this.ah];
+    L.uSeen.value = [Math.ceil(this.W / this.P) + 3, Math.ceil(this.Hh / this.P) + 3];
     L.uT.value = U.uAnim.value = Math.floor(time * 12) / 12;
     // shadows, locked to whole shadow texels
-    const HH = 19,
+    const HH = 19 * this.wide,
       px = (2 * HH) / 1024,
       f: Vec3 = [this.cam.x, 0, this.cam.z],
       a = Math.round(dot(f, Lr) / px) * px,
@@ -1689,6 +1725,7 @@ export class Renderer {
     U.uU.value = Lu;
     U.uF.value = Lf;
     U.uHalf.value = [HH, HH];
+    L.uShH.value = HH;
     U.uSnap.value = 0;
     this.solids(this.shRT, this.shade, 6e4);
     U.uCam.value = cam;
