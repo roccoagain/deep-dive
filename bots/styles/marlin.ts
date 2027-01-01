@@ -12,8 +12,8 @@ export const marlin: Styles = {
     fire: v => v.gap < 3.4,
     rules: [
       { press: 'spec', when: v => v.ready(3) && free(v) && v.gap < 6 && (v.near(7) > 3 || v.big) },
-      { press: 'util', when: v => v.ready(2) && free(v) && v.gap < 7.5 && (open(v) || v.p.linkT > 0 || v.T.hp < v.p.s.dmg * 2.4), at: v => v.past(1.5) },
-      { press: 'util', when: v => v.ready(2) && free(v) && v.gap > 3.5 && v.gap < 7.5, at: v => v.past(1.5) },
+      { press: 'util', when: v => v.ready(2) && free(v) && v.gap < 7.5 && v.lined && (open(v) || v.p.linkT > 0 || v.T.hp < v.p.s.dmg * 2.4), at: v => v.past(1.5) },
+      { press: 'util', when: v => v.ready(2) && free(v) && v.gap > 3.5 && v.gap < 7.5 && v.lined, at: v => v.past(1.5) },
       { press: 'alt', when: v => v.ready(1) && !v.p.evis && v.gap < 3 && (v.near(3.4) > 1 || open(v) || v.danger < 0.5) },
     ],
     trim: { stand: 0, fear: 2 },
@@ -26,7 +26,7 @@ export const marlin: Styles = {
     fire: v => v.gap < 2,
     rules: [
       { press: 'spec', when: v => v.ready(3) && free(v) && v.gap < 6 && (v.near(7) > 3 || v.big) },
-      { press: 'util', when: v => v.ready(2) && free(v) && v.gap < 7.5, at: v => v.past(3) },
+      { press: 'util', when: v => v.ready(2) && free(v) && v.gap < 7.5 && v.lined, at: v => v.past(3) },
       { press: 'alt', when: v => v.ready(1) && !v.p.evis && (v.near(3) > 0 || v.danger < 0.4) },
     ],
     trim: { stand: 0, fear: 1 },

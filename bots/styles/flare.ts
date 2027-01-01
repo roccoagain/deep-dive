@@ -17,7 +17,7 @@ export const flare: Styles = {
       { press: 'spec', when: v => on(v) && (v.health < 0.42 || !v.near(4.5)) },
       { press: 'spec', when: v => !on(v) && v.ready(3) && v.health > 0.65 && (v.near(3.6) > 2 || (v.T.boss && v.gap < 3)) },
       { press: 'util', when: v => v.ready(2) && (v.danger < 0.5 || v.near(1.5) > 1) && v.health < 0.7, at: v => v.out(7) },
-      { press: 'util', when: v => v.ready(2) && burning(v.T) && v.gap < 5 && v.near(6, e => !burning(e)) > 1, at: v => v.past(3) },
+      { press: 'util', when: v => v.ready(2) && burning(v.T) && v.gap < 5 && v.near(6, e => !burning(e)) > 1 && v.lined, at: v => v.past(3) },
       { press: 'alt', when: v => v.ready(1) && v.gap < 9 && (v.big || v.near(8) > 3) && !stuck(v) },
     ],
     trim: { stand: 0, fear: 1 },

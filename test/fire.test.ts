@@ -199,7 +199,7 @@ test('Carry takes the fire along, and does nothing without one', () => {
   for (const alight of [true, false]) {
     const { S, p, L, I, run } = pit([[-3, 0], [1.5, 0]]);
     if (alight) ignite(S, L[0]!, p);
-    I.ax = p.x + 7.5;
+    I.mx = 1;
     I.util = true;
     run(0.3);
     expect(L[1]!.burn > 0).toBe(alight);

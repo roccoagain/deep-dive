@@ -3,7 +3,7 @@
 // No import from sim.js: it imports this file.
 import type { Crab, Enemy, Input, Player, Pt } from './types';
 import type { Sim } from './sim';
-import { aboard, guards } from './kits';
+import { aboard, guards, heading } from './kits';
 
 export const BROOD_MAX = 8;
 /** How many she sets out with. Each stage boss that dies hatches one more. */
@@ -319,9 +319,7 @@ export function callHome(S: Sim, p: Player) {
 /** The ones on her carry her off the way she is walking. The more there are, the farther. */
 export function scuttle(S: Sim, p: Player, I: Input) {
   const n = aboard(p),
-    l = hyp(I.mx, I.mz),
-    x = l > 0.1 ? I.mx / l : Math.sin(p.aim),
-    z = l > 0.1 ? I.mz / l : Math.cos(p.aim),
+    { x, z } = heading(p, I),
     t = 0.2 + 0.04 * Math.min(6, n),
     met = new Set<Enemy>();
   p.inv = Math.max(p.inv, t + 0.08);

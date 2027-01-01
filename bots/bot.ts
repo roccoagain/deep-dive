@@ -196,10 +196,8 @@ export class Bot {
       tight = L.filter(e => hypot(e.x - p.x, e.z - p.z) - e.r < 1.8).length;
     if ((leap || tight > 1) && S.R() < 0.12) {
       I.util = true;
-      if (p.cls === 'flare') {
-        I.ax = p.x + bx * 6;
-        I.az = p.z + bz * 6;
-      }
+      I.mx = bx;
+      I.mz = bz;
     }
   }
   /** Loot first, then the beacon, then the way down, looking around for them until they turn up. */

@@ -50,6 +50,20 @@ export class View {
       return f > 0 && f < long + e.r && Math.abs((e.x - p.x) * Z - (e.z - p.z) * X) < wide + e.r;
     }).length;
   }
+  /** The nearest of the eight ways a keyboard can walk. Nowhere, if already there. */
+  keys(q: Pt): Pt {
+    const x = q.x - this.p.x,
+      z = q.z - this.p.z;
+    if (Math.hypot(x, z) < 0.1) return { x: 0, z: 0 };
+    const a = (Math.round(Math.atan2(x, z) / (Math.PI / 4)) * Math.PI) / 4;
+    return { x: Math.sin(a), z: Math.cos(a) };
+  }
+  /** Would a dash, steered with the keys, touch the target? */
+  get lined() {
+    const { p, T } = this,
+      w = this.keys(T);
+    return Math.abs((T.x - p.x) * w.z - (T.z - p.z) * w.x) < T.r + 1;
+  }
   /** A spot this far past the target. */
   past(more: number): Pt {
     return this.toward(this.T, Math.hypot(this.T.x - this.p.x, this.T.z - this.p.z) + more);
@@ -69,7 +83,7 @@ export class View {
 export interface Rule {
   press: SkillInput;
   when(v: View): boolean;
-  /** Where to point. The target, if left out. */
+  /** Where to point, or for util which way to dash. Left out, the target, and the way the feet are going. */
   at?(v: View): Pt;
   /** Seconds to keep the key down, for skills that charge. */
   hold?: number | ((v: View) => number);
