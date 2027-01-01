@@ -341,6 +341,14 @@ const anchorParts = (o: PartOpts = {}, k = 1) => {
     P(cone(0.16 * k, 0.34 * k, 5), 'red', { ...at(0, 0, 2.12), rot: [PI / 2, 0, 0] }),
   ];
 };
+/** A ship's wheel that faces you, R to the rim. */
+const shipwheel = (R: number): Part[] => [
+  P(tor(R * 0.72, 0.065, 16), 'wood'),
+  P(tor(R * 0.72, 0.03, 16), 'brass', { at: [0, 0, 0.06], em: 0.3 }),
+  P(cyl(0.15, 0.15, 0.16, 9), 'brass', { rot: TUBE, em: 0.3 }),
+  ...[0, 1, 2, 3].map(i => P(cyl(0.035, 0.035, R * 2.1, 5), 'wood', { rot: [0, 0, (i * PI) / 4] })),
+  ...Array.from({ length: 8 }, (_, i) => P(sph(0.075, 6, 4), 'red', { at: [Math.sin((i * PI) / 4) * R * 1.05, Math.cos((i * PI) / 4) * R * 1.05, 0], em: 0.5 })),
+];
 /** Everything the view can draw by name, besides items and props. */
 export type ModelId =
   | ClassId
@@ -353,6 +361,13 @@ export type ModelId =
   | 'king'
   | 'weapon'
   | 'mound'
+  | 'wheel'
+  | 'spike'
+  | 'weedbed'
+  | 'toppler'
+  | 'seamine'
+  | 'chime'
+  | 'carrion'
   | 'tent'
   | 'lock'
   | 'crystal'
@@ -2123,6 +2138,234 @@ export const MODELS: Record<ModelId, Model> = {
         pose: [0.35, 0],
       });
     }),
+  ],
+  // One claw far too big for it, cocked back over its shoulder.
+  snapper: () => [
+    ...[0, 1, 2, 3].map(i =>
+      P(sph(0.34 - i * 0.05, 9, 6), i % 2 ? 'bone' : 'accent', { at: [0, 0.5 - i * 0.05, 0.2 - i * 0.3], scl: [1, 0.85, 1], flat: 1 }),
+    ),
+    P(cone(0.3, 0.34, 5), 'bone', { at: [0, 0.3, -0.95], rot: [-1.9, 0, 0], scl: [1.3, 1, 0.3], flat: 1 }),
+    P(cone(0.1, 0.5, 4), 'accent', { at: [0, 0.66, 0.6], rot: [1.3, 0, 0], flat: 1 }),
+    ...mir(s => [
+      P(sph(0.09, 6, 5), 'yellow', { at: [0.17 * s, 0.74, 0.4], em: 1 }),
+      P(cyl(0.02, 0.02, 1.1, 4), 'bone', { at: [0.25 * s, 0.9, 0.75], rot: [1, 0, -0.35 * s], idle: [0.12, s] }),
+      ...[-0.25, 0, 0.25].map((z, i) =>
+        P(cone(0.05, 0.6, 4), 'bone', { at: [0.42 * s, 0.22, z], rot: [0, 0, -2.3 * s], piv: [0.2 * s, 0.35, z], ax: Y, walk: [0.5, i * 2.1 + (s > 0 ? 0 : PI)] }),
+      ),
+    ]),
+    P(cap(0.1, 0.24, 6), 'accent', { at: [-0.34, 0.42, 0.4], rot: [1.2, 0, 0.2] }),
+    P(cone(0.1, 0.34, 4), 'bone', { at: [-0.36, 0.4, 0.68], rot: TUBE }),
+    ...[
+      P(cap(0.13, 0.3, 7), 'accent', { at: [0.46, 0.55, 0.3], rot: [1.3, 0, 0] }),
+      P(sph(0.38, 10, 7), 'red', { at: [0.5, 0.7, 0.85], scl: [0.75, 0.85, 1.3], flat: 1 }),
+      P(cone(0.2, 0.7, 5), 'bone', { at: [0.5, 0.55, 1.5], rot: [1.65, 0, 0], flat: 1 }),
+    ].map(p => ({ ...p, o: { ...p.o, piv: [0.4, 0.5, 0.1] as Vec3, ax: X, pose: [-0.55, 0.35] as Pair } })),
+    // the thumb of it, open until it snaps
+    P(cone(0.19, 0.72, 5), 'white', { at: [0.5, 1.02, 1.4], rot: [1.15, 0, 0], flat: 1, piv: [0.5, 0.85, 0.9], ax: X, pose: [-0.95, 0.4] }),
+  ],
+  // A sea dragon that could be a piece of weed, but for its eyes.
+  dragon: () => [
+    P(
+      tube([
+        [0, 1.95, 0.25, 0.16],
+        [0, 1.8, -0.02, 0.2],
+        [0, 1.35, 0.02, 0.28],
+        [0, 0.95, -0.05, 0.24],
+        [0, 0.6, -0.3, 0.14],
+        [0, 0.45, -0.7, 0.09],
+        [0, 0.62, -1.0, 0.05],
+        [0, 0.84, -0.9, 0.03],
+      ]),
+      'accent',
+      { flat: 1, idle: [0.06, 0], ax: X, piv: [0, 1.2, 0] },
+    ),
+    ...[1.6, 1.3, 1.02].map(y => P(tor(0.25, 0.045, 9), 'bone', { at: [0, y, 0], rot: TUBE })),
+    P(ico(0.22, 1), 'accent', { at: [0, 2.0, 0.3], scl: [0.9, 0.9, 1.2], flat: 1 }),
+    P(cyl(0.05, 0.1, 0.62, 7), 'bone', { at: [0, 1.9, 0.72], rot: [1.75, 0, 0], piv: [0, 1.95, 0.3], ax: X, pose: [-0.35, 0.3] }),
+    P(cyl(0.12, 0.05, 0.12, 7), 'red', { at: [0, 1.85, 1.04], rot: [1.75, 0, 0], em: 0.5, piv: [0, 1.95, 0.3], ax: X, pose: [-0.35, 0.3] }),
+    ...mir(s => [
+      P(sph(0.08, 6, 5), 'yellow', { at: [0.19 * s, 2.06, 0.38], em: 1 }),
+      // leaves for fins
+      ...[
+        [0.1, 2.35, 0.1, 0.5],
+        [0.34, 1.62, -0.1, 0.62],
+        [0.32, 1.1, -0.15, 0.55],
+        [0.2, 0.62, -0.5, 0.42],
+      ].flatMap(([x, y, z, l], i) => {
+        const o: PartOpts = { piv: [x! * s * 0.5, y!, z!], ax: Z, idle: [0.16, i * 1.3] };
+        return [
+          P(cyl(0.02, 0.035, l!, 4), 'bone', { at: [(x! + l! * 0.3) * s, y! + 0.06, z!], rot: [0, 0, -1.1 * s], ...o }),
+          P(ico(0.2, 0), i % 2 ? 'moss' : 'weed', { at: [(x! + l! * 0.72) * s, y! + 0.2, z!], scl: [1.2, 0.95, 0.22], rot: [0, 0.3 * s, 0.5 * s], flat: 1, ...o }),
+        ];
+      }),
+    ]),
+  ],
+  // A robed statue, hooded, with its hands over its eyes until it strikes.
+  watcher: () => [
+    P(cyl(0.34, 0.52, 1.25, 8), 'accent', { at: [0, 0.62, 0], flat: 1 }),
+    ...[0, 1, 2, 3, 4, 5].map(i => P(cyl(0.03, 0.06, 1.15, 4), 'bone', { at: [Math.sin(i * 1.05 - 0.52) * 0.45, 0.58, Math.cos(i * 1.05 - 0.52) * 0.45], rot: [-Math.cos(i * 1.05 - 0.52) * 0.14, 0, Math.sin(i * 1.05 - 0.52) * 0.14] })),
+    P(ico(0.42, 0), 'accent', { at: [0, 1.32, -0.02], scl: [1.15, 0.6, 0.85], flat: 1 }),
+    P(sph(0.3, 9, 7), 'bone', { at: [0, 1.72, 0.04], scl: [0.9, 1.1, 0.95], flat: 1 }),
+    P(dome(0.38, 10, 5, 0.62), 'accent', { at: [0, 1.74, -0.06], flat: 1 }),
+    ...mir(s => [
+      P(sph(0.075, 6, 4), 'red', { at: [0.12 * s, 1.74, 0.3], em: 1 }),
+      // broken wings
+      F(
+        [
+          [-0.2, 0.3],
+          [-0.55, 1.15],
+          [-0.95, 0.9],
+          [-0.75, 0.35],
+          [-1.0, 0.1],
+          [-0.5, -0.45],
+        ],
+        0.1,
+        s > 0 ? 'accent' : 'bone',
+        { at: [0.2 * s, 1.25, 0], rot: [0, -0.75 * s, 0], scl: s > 0 ? 1 : [1, 0.7, 0.8] },
+      ),
+      ...[
+        P(cap(0.11, 0.42, 7), 'accent', { at: [0.42 * s, 1.35, 0.22], rot: [1.0, 0, 0.15 * s], flat: 1 }),
+        P(cap(0.09, 0.36, 7), 'bone', { at: [0.3 * s, 1.55, 0.44], rot: [-0.4, 0, 0.6 * s], flat: 1 }),
+        P(cone(0.12, 0.34, 4), 'white', { at: [0.17 * s, 1.78, 0.46], rot: [0, 0, 0.35 * s], scl: [1, 1, 0.5], flat: 1 }),
+      ].map(p => ({ ...p, o: { ...p.o, piv: [0.4 * s, 1.35, 0] as Vec3, ax: X, pose: [-1.1, 1.2] as Pair } })),
+    ]),
+  ],
+  // What is left of a helmsman, still holding on to the wheel.
+  helmsman: () => [
+    ...limb('iron', 'black', 'rust', 'black', 0.19, 1),
+    P(cyl(0.4, 0.28, 0.66, 9), 'accent', { at: [0, 1.0, 0], scl: [1, 1, 0.8], flat: 1 }),
+    P(cyl(0.3, 0.52, 0.5, 9), 'accent', { at: [0, 0.68, -0.04], scl: [1, 1, 0.85], flat: 1 }),
+    ...[0.84, 1.02, 1.2].map(y => P(sph(0.04, 5, 4), 'brass', { at: [0.1, y, 0.32], em: 0.4 })),
+    P(sph(0.26, 9, 7), 'bone', { at: [0, 1.56, 0.02], flat: 1 }),
+    P(box(0.28, 0.1, 0.2), 'bone', { at: [0, 1.36, 0.1], flat: 1 }),
+    P(cyl(0.34, 0.27, 0.2, 9), 'accent', { at: [0, 1.82, -0.02], flat: 1 }),
+    P(cyl(0.2, 0.24, 0.05, 8), 'black', { at: [0, 1.72, 0.22], rot: [0.35, 0, 0] }),
+    P(sph(0.07, 6, 5), 'brass', { at: [0, 1.83, 0.3], em: 0.6 }),
+    ...mir(s => [
+      P(sph(0.075, 6, 4), 'red', { at: [0.1 * s, 1.56, 0.25], em: 1 }),
+      P(ico(0.17, 0), 'brass', { at: [0.42 * s, 1.28, 0], scl: [1.2, 0.5, 1], flat: 1 }),
+      P(cap(0.1, 0.46, 7), 'accent', { at: [0.42 * s, 1.1, 0.3], rot: [1.25, 0, -0.1 * s], piv: [0.4 * s, 1.25, 0], ax: X, pose: [-1.0, 1.1] }),
+      P(sph(0.1, 6, 5), 'bone', { at: [0.44 * s, 1.0, 0.64], piv: [0.4 * s, 1.25, 0], ax: X, pose: [-1.0, 1.1] }),
+    ]),
+    // hide 1: gone while it is flying
+    ...shipwheel(0.58).map(p => {
+      const [x, y, z] = p.o.at ?? [0, 0, 0];
+      return { ...p, o: { ...p.o, at: [x, y + 1.05, z + 0.72] as Vec3, piv: [0, 1.25, 0] as Vec3, ax: X, pose: [-0.8, 0] as Pair, hide: 1 } };
+    }),
+  ],
+  wheel: () => shipwheel(0.72).map(p => ({ ...p, o: { ...p.o, rot: [(p.o.rot?.[0] ?? 0) + PI / 2, 0, p.o.rot?.[2] ?? 0] as Vec3, at: [p.o.at?.[0] ?? 0, 0, p.o.at?.[1] ?? 0] as Vec3 } })),
+  // A squat crab that carries a geode, open at the front.
+  geodeback: () => [
+    P(ico(0.7, 1), 'iron', { at: [0, 0.5, 0], scl: [1.15, 0.5, 1], flat: 1 }),
+    P(dome(0.86, 9, 5, 0.55), 'accent', { at: [0, 0.62, -0.2], flat: 1 }),
+    ...[
+      [0, 1.35, -0.1, 0.34, 1.35, 0, -0.1],
+      [0.42, 1.2, -0.25, 0.25, 1.0, 0.55, -0.1],
+      [-0.44, 1.2, -0.15, 0.27, 1.1, -0.5, 0],
+      [0.16, 1.15, -0.62, 0.24, 0.95, 0.2, -0.65],
+      [-0.25, 1.08, 0.35, 0.2, 0.75, -0.25, 0.5],
+      [0.3, 1.05, 0.3, 0.18, 0.7, 0.35, 0.5],
+    ].map(([x, y, z, r, h, a, b], i) => P(oct(1), i % 3 === 1 ? 'white' : 'sky', { at: [x!, y!, z!], scl: [r!, h! * 0.62, r!], rot: [b!, 0, -a!], em: 0.55, flat: 1 })),
+    ...mir(s => [
+      P(sph(0.08, 6, 5), 'red', { at: [0.2 * s, 0.72, 0.72], em: 1 }),
+      ...[-0.4, 0, 0.4].map((z, i) =>
+        P(cone(0.11, 0.8, 4), 'bone', { at: [0.86 * s, 0.3, z * 1.2], rot: [0, -z * s, -2.1 * s], piv: [0.5 * s, 0.4, z], ax: Y, walk: [0.45, i * 2.1 + (s > 0 ? 0 : PI)] }),
+      ),
+      ...[
+        P(cap(0.14, 0.34, 6), 'accent', { at: [0.6 * s, 0.52, 0.62], rot: [1.2, 0, -0.3 * s] }),
+        P(oct(0.3), 'sky', { at: [0.62 * s, 0.5, 1.08], scl: [0.8, 0.8, 1.6], em: 0.4, flat: 1 }),
+      ].map(p => ({ ...p, o: { ...p.o, piv: [0.5 * s, 0.5, 0.3] as Vec3, ax: X, pose: [0.5, 0] as Pair } })),
+    ]),
+  ],
+  // An eel with no jaw: a round mouth full of hooks on a body of slime.
+  hagfish: () => [
+    ...[0, 1, 2, 3, 4, 5].map(i =>
+      P(sph(0.27 - i * 0.03, 8, 6), i % 2 ? 'rot' : 'accent', { at: [0, 0.62 - i * 0.05, 0.3 - i * 0.28], scl: [1, 0.95, 1.25], flat: 1, piv: [0, 0.6, 0.3 - i * 0.14], ax: Y, walk: [0.16 + i * 0.07, -i * 0.9], idle: [0.1 + 0.04 * i, -i * 0.8] }),
+    ),
+    F(
+      [
+        [0.3, 0],
+        [0, 0.3],
+        [-0.45, 0.12],
+        [-0.4, -0.16],
+      ],
+      0.05,
+      'rot',
+      { at: [0, 0.42, -1.3], piv: [0, 0.6, -0.4], ax: Y, walk: [0.55, -5], idle: [0.34, -4.4] },
+    ),
+    P(tor(0.22, 0.09, 10), 'pink', { at: [0, 0.64, 0.56], pose: [0, 0] }),
+    P(cyl(0.2, 0.16, 0.1, 9), 'crimson', { at: [0, 0.64, 0.52], rot: TUBE, em: 0.5 }),
+    ...Array.from({ length: 7 }, (_, i) => {
+      const a = (i / 7) * 6.283;
+      return P(cone(0.05, 0.24, 4), 'white', { at: [Math.sin(a) * 0.2, 0.64 + Math.cos(a) * 0.2, 0.68], rot: [PI / 2 + Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4] });
+    }),
+    ...mir(s => [
+      P(sph(0.045, 5, 4), 'white', { at: [0.19 * s, 0.8, 0.4], em: 1 }),
+      P(cone(0.03, 0.34, 4), 'pink', { at: [0.24 * s, 0.6, 0.8], rot: [1.3, 0, -0.6 * s], idle: [0.2, s] }),
+    ]),
+  ],
+  spike: () => [P(oct(1), 'sky', { at: [0, 0.55, 0], scl: [0.34, 1.2, 0.34], em: 0.6, flat: 1 }), P(oct(1), 'white', { at: [0.3, 0.25, 0.1], scl: [0.18, 0.6, 0.18], rot: [0, 0, -0.5], em: 0.6, flat: 1 })],
+  // ---------- what the places do: see perils.ts ----------
+  weedbed: () =>
+    Array.from({ length: 11 }, (_, i) => {
+      const a = i * 2.4,
+        r = 0.9 * Math.sqrt(i / 11),
+        x = Math.sin(a) * r,
+        z = Math.cos(a) * r,
+        h = 0.34 + ((i * 7) % 5) * 0.07;
+      // one unit across: the view stretches it to fit
+      return [-1, 0, 1].map(s =>
+        P(cone(0.05, h * 1.5, 3), (i + s) % 3 ? 'olive' : 'lime', { at: [x + s * 0.07, h * 0.5, z + (i % 2) * 0.05], rot: [0.35 * Math.cos(a), a, s * 0.55], scl: [1, 1, 0.45], sway: 0.5, flat: 1 }),
+      );
+    }).flat(),
+  // Stands, leans and falls over forwards (pose x is how far). Its foot stays where it is.
+  toppler: () => {
+    const fall: PartOpts = { piv: [0, 0.34, 0.3], ax: X, pose: [1.52, 0], flat: 1 };
+    return [
+      P(box(1.25, 0.24, 1.25), 'r7b', { at: [0, 0.12, 0], flat: 1 }),
+      P(box(0.5, 0.06, 0.1), 'black', { at: [0.1, 0.36, 0.5], rot: [0, 0.3, 0] }),
+      ...[0, 1, 2, 3, 4].map(i => P(cyl(0.42, 0.44, 1.02, 10), i % 2 ? 'r7a' : 'r7b', { at: [0, 0.86 + i * 1.04, 0], rot: [0, i * 0.5, 0], ...fall })),
+      ...[1.38, 3.46].map(y => P(tor(0.45, 0.05, 10), 'moss', { at: [0, y, 0], rot: TUBE, ...fall })),
+      P(box(0.14, 0.9, 0.05), 'black', { at: [0.12, 1.2, 0.43], rot: [0, 0, 0.5], ...fall }),
+      P(box(0.1, 0.7, 0.05), 'black', { at: [-0.1, 1.8, 0.43], rot: [0, 0, -0.4], ...fall }),
+      P(cyl(0.72, 0.42, 0.34, 10), 'r7b', { at: [0, 5.95, 0], ...fall }),
+      P(box(1.3, 0.22, 1.3), 'r7b', { at: [0, 6.2, 0], ...fall }),
+    ];
+  },
+  // A horned mine on the sand, with a length of chain.
+  seamine: () => [
+    P(sph(0.62, 11, 8), 'iron', { at: [0, 0.62, 0], flat: 1 }),
+    P(tor(0.63, 0.06, 14), 'rust', { at: [0, 0.62, 0], rot: TUBE }),
+    ...Array.from({ length: 9 }, (_, i) => {
+      const a = i * 2.4,
+        y = 1 - (i / 8) * 1.25,
+        r = Math.sqrt(Math.max(0, 1 - y * y)),
+        d: Vec3 = [Math.sin(a) * r, y, Math.cos(a) * r];
+      return [
+        P(cyl(0.07, 0.1, 0.24, 6), 'steel', { at: [d[0] * 0.68, 0.62 + y * 0.68, d[2] * 0.68], rot: [Math.acos(y) * Math.cos(a), 0, -Math.acos(y) * Math.sin(a)] }),
+        P(sph(0.07, 6, 4), 'red', { at: [d[0] * 0.82, 0.62 + y * 0.82, d[2] * 0.82], em: 0.9 }),
+      ];
+    }).flat(),
+    ...[0, 1, 2, 3].map(i => P(tor(0.13, 0.04, 8), 'rust', { at: [0.62 + i * 0.2, 0.07, 0.3 + i * 0.08], rot: [PI / 2, 0, 0], scl: [1.2, 0.8, 1] })),
+  ],
+  // A cluster of crystal round one tall one, which lights up.
+  chime: () => [
+    P(oct(1), 'sky', { at: [0, 1.5, 0], scl: [0.42, 1.55, 0.42], rot: [0.08, 0, 0], em: 0.5, flat: 1 }),
+    ...[0, 1, 2, 3, 4].map(i => {
+      const a = i * 1.257;
+      return P(oct(1), i % 2 ? 'r8b' : 'white', { at: [Math.sin(a) * 0.5, 0.45, Math.cos(a) * 0.5], scl: [0.2, 0.62 + (i % 3) * 0.16, 0.2], rot: [Math.cos(a) * 0.5, 0, -Math.sin(a) * 0.5], em: 0.25, flat: 1 });
+    }),
+    P(tor(0.52, 0.05, 12), 'brass', { at: [0, 1.5, 0], rot: TUBE }),
+  ],
+  // A slab of whale: fat, meat and two ribs.
+  carrion: () => [
+    P(ico(0.9, 1), 'pink', { at: [0, 0.38, 0], scl: [1.35, 0.55, 1], flat: 1 }),
+    P(ico(0.8, 1), 'cream', { at: [0.15, 0.62, -0.05], scl: [1.25, 0.42, 0.9], flat: 1 }),
+    P(ico(0.7, 1), 'steel', { at: [-0.25, 0.74, -0.25], scl: [1.3, 0.4, 0.8], flat: 1 }),
+    ...[-0.35, 0.2, 0.7].map((x, i) =>
+      P(tube([[x, 0.4, 0.5, 0.1], [x + 0.05, 1.05, 0.55, 0.1], [x + 0.1, 1.5, 0.15, 0.08], [x + 0.1, 1.55 - i * 0.1, -0.3, 0.04]], 6), 'bone', { flat: 1 }),
+    ),
+    ...[0.2, 1.9, 3.1, 4.6].map(a => P(sph(0.2, 6, 5), 'crimson', { at: [Math.sin(a) * 1.15, 0.14, Math.cos(a) * 0.9], scl: [1, 0.6, 1], flat: 1 })),
   ],
   mound: () => [
     P(ico(0.7, 1), 'g1b', { at: [0, 0, 0], scl: [1, 0.42, 1], flat: 1 }),
@@ -4360,6 +4603,12 @@ export const EN_RAMP: Record<EnemyId | 'mound', RampId> = {
   diver: 'olive',
   lurker: 'green',
   boilworm: 'cream',
+  snapper: 'orange',
+  dragon: 'olive',
+  watcher: 'r7b',
+  helmsman: 'navy',
+  geodeback: 'indigo',
+  hagfish: 'mauve',
   chorister: 'white',
   shellback: 'silt',
   crab: 'rust',

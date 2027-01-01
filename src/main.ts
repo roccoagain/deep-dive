@@ -1,5 +1,5 @@
 // Input, menus, HUD, records and the frame loop.
-import type { BiomeId, ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, Pt, SkillInput, Thing } from './types';
+import type { BiomeId, ClassDef, ClassId, EliteId, Enemy, EnemyId, GameEvent, Input, ItemId, ModId, PerilCue, Pt, SkillInput, Thing } from './types';
 import { NAMES } from './kits';
 import { MELT_OUT } from './fire';
 import { gearCd } from './gear';
@@ -897,8 +897,17 @@ function drawMap() {
 let told: Sim | null = null;
 /** The same for eruptions. */
 let shaken: Sim | null = null;
+/** What is said the first time in a run that a place does something. */
+const PERIL: Partial<Record<PerilCue, [string, string]>> = {
+  swell: ['A swell is coming.', 'Get behind a rock, or it sweeps you along. Enemies thrown against rock are dazed.'],
+  crack: ['The column is falling.', 'Get out from under, and let your enemies stand there.'],
+  tick: ['An old mine.', 'It goes off when you come close or hit it. So do the ones around it.'],
+  hum: ['The crystals are ringing.', 'In a moment they burn along the red line, for a few seconds.'],
+  shadow: ['Something falls from above.', 'Get out from under it. Then stay by it: it heals you, and your enemies too.'],
+};
+let warned: { S: Sim | null; k: Set<PerilCue> } = { S: null, k: new Set() };
 function onEvent(e: GameEvent) {
-  const far = (e.t === 'rumble' || e.t === 'erupt') && Math.hypot(e.x - S.me.x, e.z - S.me.z) > 32;
+  const far = (e.t === 'rumble' || e.t === 'erupt' || e.t === 'peril') && Math.hypot(e.x - S.me.x, e.z - S.me.z) > (e.t === 'peril' ? 24 : 32);
   if (!far) sfx(e);
   if (e.t === 'down' && e.who !== S.me)
     return toast(`<span style="color:#ff8a96">${e.who.name} is down.</span><p>Stand close to revive.</p>`, 3200);
@@ -979,6 +988,16 @@ function onEvent(e: GameEvent) {
       if (!far) toast(`<span style="color:${INK.red};font-size:26px">The ground is shaking.</span>${shaken === S ? '' : '<p>A vent is about to erupt. Stay off the red until it cools, and let your enemies stand in it.</p>'}`, shaken === S ? 2400 : 6000);
       if (!far) shaken = S;
       break;
+    case 'peril': {
+      const q = PERIL[e.k];
+      if (far || !q) break;
+      const met = warned.S === S && warned.k.has(e.k);
+      if (warned.S !== S) warned = { S, k: new Set() };
+      warned.k.add(e.k);
+      // the swell reaches everyone, every time; the rest is plain to see once you know it
+      if (!met || e.k === 'swell') toast(`<span><span style="color:${INK.red};font-size:26px">${q[0]}</span>${met ? '' : `<p>${q[1]}</p>`}</span>`, met ? 2200 : 6000);
+      break;
+    }
     case 'site':
       title(...SITE_INFO[e.kind], '', 2.6);
       break;

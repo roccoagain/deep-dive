@@ -184,6 +184,46 @@ const S: Sounds & { ui(): void } = {
     hiss(2600, 90, 2.6, 0.4, 0.6, 'lowpass', { echo: 1 });
   },
   steam: () => gate('st', 0.1) && hiss(r(3200, 4200), 1900, 0.34, 0.13, 0.9),
+  peril: e => {
+    switch (e.k) {
+      case 'swell':
+        hiss(140, 900, 2.6, 0.3, 0.7, 'lowpass');
+        hiss(900, 160, 3.4, 0.4, 0.7, 'lowpass', { at: 2.4 });
+        return tone(70, 110, 2.4, 0.2, 'sine');
+      case 'bump':
+        return gate('bu', 0.08) && (hiss(700, 150, 0.14, 0.3, 1), tone(160, 60, 0.12, 0.25, 'triangle'));
+      case 'crack':
+        hiss(1400, 300, 0.25, 0.3, 1.2);
+        return tone(90, 50, 1, 0.22, 'sawtooth');
+      case 'crash':
+      case 'thud':
+        boom(e.k === 'thud' ? 1.1 : 0.8);
+        return hiss(700, 120, 0.7, 0.4, 0.8, 'lowpass');
+      case 'tick':
+        for (let i = 0; i < 6; i++) tone(1500, 1500, 0.04, 0.14, 'square', { at: [0, 0.3, 0.55, 0.72, 0.84, 0.92][i]! });
+        return;
+      case 'boom':
+        return boom(1.2);
+      case 'hum':
+        tone(660, 990, 2.2, 0.1, 'sine', { echo: 1 });
+        return tone(663, 1320, 2.2, 0.06, 'triangle');
+      case 'sing':
+        hiss(5200, 2400, 0.5, 0.2, 1);
+        return tone(1320, 1310, 1.6, 0.12, 'sine', { echo: 1 });
+      case 'shadow':
+        return tone(420, 90, 2.3, 0.14, 'sine');
+    }
+  },
+  snap: () => {
+    hiss(6000, 700, 0.1, 0.45, 1.4);
+    tone(1100, 90, 0.12, 0.3, 'square');
+  },
+  spike: () => gate('sp', 0.05) && (tone(r(1500, 1900), 700, 0.08, 0.12, 'triangle'), hiss(4200, 1800, 0.07, 0.12, 2)),
+  split: () => {
+    hiss(5200, 1200, 0.3, 0.3, 1.4);
+    tone(1900, 500, 0.25, 0.14, 'triangle', { echo: 1 });
+  },
+  grip: e => (e.off ? hiss(1200, 300, 0.16, 0.25, 1) : (hiss(500, 1100, 0.14, 0.3, 2), tone(200, 120, 0.15, 0.2, 'sawtooth'))),
   site: () => {
     tone(520, 780, 0.3, 0.12, 'triangle', { echo: 1 });
   },

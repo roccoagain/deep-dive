@@ -65,10 +65,11 @@ import {
 } from './data';
 import { GameMap, rng, under, N, H } from './map';
 import { Gas } from './gas';
-import { AI, spawnExtras } from './enemies';
+import { AI, shakeOff, spawnExtras } from './enemies';
 import { SKILLS } from './skills';
 import { bubble, fooled, ink, stepDecoys, type Decoy } from './decoys';
 import { newHeat, stepVents, type Heat } from './vents';
+import { disturb, newPeril, stepPeril, type Peril } from './perils';
 import { useGear } from './gear';
 import { dazzle, newFire, sparks, stepFire, stepPanic, type Fire } from './fire';
 import { NAMES, stepKit, clearKit, shelled } from './kits';
@@ -220,6 +221,7 @@ export class Sim {
   decoys: Decoy[] = [];
   /** Eruptions, where there are any. */
   heat: Heat | null = null;
+  peril: Peril | null = null;
   /** How far from the beacon its ring reaches. */
   get ring() {
     return ZONE_R;
@@ -513,6 +515,7 @@ export class Sim {
 
     this.heat = newHeat(this);
     this.placeThings();
+    this.peril = newPeril(this);
     // Directors: one quick, one slow, plus a starting population.
     const k = (this.mod('spawn') * this.diff.spawn * (this.players + 1)) / 2;
     this.horde = null;
@@ -544,6 +547,14 @@ export class Sim {
       const q = this.map.freeNear(v.x + this.R.range(-5, 5), v.z + this.R.range(4, 5.5), 0.6);
       if (Math.hypot(q.x - p.x, q.z - p.z) > 16) this.spawn('boilworm', q.x, q.z, { reward: 0.34, quiet: 1 });
     }
+    const here = keysOf(ENEMIES).find(k => ENEMIES[k].home === biome);
+    if (here && !arena && biome !== 'vents')
+      for (let i = 0, n = 0; i < 40 && n < 3; i++) {
+        const q = this.map.randFloor(this.R, 1.5);
+        if (Math.hypot(q.x - p.x, q.z - p.z) < 20) continue;
+        n++;
+        this.spawn(here, q.x, q.z, { reward: 0.34, quiet: 1 });
+      }
     this.emit('stage', { biome, mods });
   }
   // ---------- side areas, currents and the sealed cave ----------
@@ -635,6 +646,7 @@ export class Sim {
         if (!e.dead && !e.hidden && !e.owner && !e.boss && !e.def.heavy && go(e, 2.6)) M.collide(e, e.r);
     }
     stepVents(this, dt);
+    stepPeril(this, dt);
     for (const s of M.sites || []) {
       if (s.shut) continue;
       for (const p of this.team) {
@@ -1205,6 +1217,7 @@ export class Sim {
     }
     if (!o.quiet) this.emit('blast', { x, z, r, col: o.col });
     this.gas.burst(x, z, r * 1.4, 7);
+    disturb(this, x, z, r);
     return c;
   }
   dirTo(e: Pt, t: Pt) {
@@ -1302,6 +1315,18 @@ export class Sim {
       this.graves = this.graves.filter(g => g.t > this.time);
       this.graves.push({ x: e.x, z: e.z, r: e.r, t: this.time + 0.75 });
     } // a Skewer through the spot in time still counts
+    // cracks in two, once
+    if (e.type === 'geodeback' && !e.sub)
+      for (const u of [-1, 1]) {
+        const q = this.map.freeNear(e.x + u * 0.9, e.z, 0.3),
+          s = this.spawn('geodeback', q.x, q.z, { kin: true, spawnT: 0.35, reward: 0 });
+        s.sub = 1;
+        s.scale = 0.62;
+        s.r = 0.55;
+        s.hp = s.maxHp *= 0.7;
+        s.kx = u * 7;
+      }
+    if (e.type === 'geodeback') this.emit('split', { x: e.x, z: e.z });
     if (p.over > 0 && p.ch[2] < p.maxCh[2] && ++p.ch[2] === p.maxCh[2]) p.cd[2] = 0;
     if (e.elite === 'frigid')
       this.zone({ shape: 'circle', x: e.x, z: e.z, r: 3.6, dur: 0.8, dmg: e.dmg * 1.1, col: 'ice', src: e });
@@ -1365,6 +1390,7 @@ export class Sim {
       accel: undefined,
       min: undefined,
       curve: undefined,
+      bounce: undefined,
       ghost: undefined,
       yank: undefined,
       wound: undefined,
@@ -1510,6 +1536,8 @@ export class Sim {
         burnTk: 0,
         burnV: 0,
         heat: 0,
+        snag: 0,
+        swept: 0,
         ash: 0,
         gv: 0,
         gn: 0,
@@ -1538,6 +1566,7 @@ export class Sim {
         sub: undefined,
         zone: undefined,
         burnBy: undefined,
+        grip: undefined,
         panic: undefined,
         lick: undefined,
         limpet: undefined,
@@ -2487,6 +2516,7 @@ export class Sim {
   }
   onUtil() {
     bubble(this, this.p);
+    shakeOff(this, this.p);
     const k = this.n('net'),
       p = this.p;
     if (k) {
@@ -2616,6 +2646,7 @@ export class Sim {
         continue;
       }
       if (e.chill > 0) e.chill -= dt;
+      if (e.snag > 0) e.snag -= dt;
       if (e.root > 0) e.root -= dt;
       if (!e.awake) {
         if (under(e.x - p.x, e.z - p.z, 13) && M.los(e.x, e.z, p.x, p.z)) e.awake = true;
@@ -2627,7 +2658,7 @@ export class Sim {
         e.los = M.los(e.x, e.z, p.x, p.z);
       }
       const slow = (e.chill > 0 ? 0.6 : 1) * (g > 0.06 ? 1 - Math.min(0.5, 0.22 + e.toxin * 0.016) : 1);
-      e.mul = slow * sw * (e.root > 0 ? 0 : 1) * (e.mark > 0 && !e.boss ? 1.3 : 1);
+      e.mul = slow * sw * (e.snag > 0 ? 0.5 : 1) * (e.root > 0 ? 0 : 1) * (e.mark > 0 && !e.boss ? 1.3 : 1);
       e.hold = slow;
       if (e.def.fury && !e.phase && e.hp < e.maxHp * 0.5) {
         e.phase = 1;
@@ -2838,7 +2869,19 @@ export class Sim {
         }
         s.x += s.vx * dt;
         s.z += s.vz * dt;
-        if (!s.ghost && M.blocked(s.x, s.z)) {
+        if (s.bounce && M.blocked(s.x, s.z)) {
+          s.bounce--;
+          const X = s.x - s.vx * dt,
+            Z = s.z - s.vz * dt,
+            bx = M.blocked(s.x, Z),
+            bz = M.blocked(X, s.z);
+          if (bx || !bz) s.vx = -s.vx;
+          if (bz || !bx) s.vz = -s.vz;
+          s.x = X;
+          s.z = Z;
+          s.a = Math.atan2(s.vx, s.vz);
+          this.emit('clank', { x: X, z: Z });
+        } else if (!s.ghost && M.blocked(s.x, s.z)) {
           gone = true;
           this.emit('poof', { x: s.x, z: s.z, kind: s.kind, wall: 1 });
           if (s.onWall) s.onWall(s);
@@ -2877,6 +2920,7 @@ export class Sim {
             }
           }
       }
+      if (s.team === 'p' && !s.lob && this.peril) disturb(this, s.x, s.z, s.r);
       if (gone) S.splice(i, 1);
     }
     this.p = me;
@@ -2905,7 +2949,7 @@ export class Sim {
         if (z.onFire) z.onFire(z);
         if (z.dmg && !z.linger)
           for (const q of this.team)
-            if (!q.dead && this.inZone(z, q.x, q.z, q.r)) this.as(q, () => this.hurt(z.dmg, z.src));
+            if (!q.dead && this.inZone(z, q.x, q.z, q.r)) this.as(q, () => this.hurt(z.dmg, z.src, { by: z.by }));
         if (!z.linger) {
           Z.splice(i, 1);
           continue;

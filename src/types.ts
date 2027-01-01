@@ -37,6 +37,12 @@ export type EnemyId =
   | 'lurker'
   | 'chorister'
   | 'boilworm'
+  | 'snapper'
+  | 'dragon'
+  | 'watcher'
+  | 'helmsman'
+  | 'geodeback'
+  | 'hagfish'
   | 'shellback'
   | 'coilseg';
 export type EliteId = 'boiling' | 'frigid' | 'voltaic' | 'abyssal';
@@ -125,7 +131,9 @@ export type ShotKind =
   | 'bubble'
   | 'bolt'
   | 'ember'
-  | 'frost';
+  | 'frost'
+  | 'pod'
+  | 'wheel';
 export type HitKind = ShotKind | 'cut' | 'back' | 'gas' | 'rust' | 'arc' | 'burn';
 /** The skills as inputs: 1 is the main one, 2 the dash or guard, 3 the ultimate. */
 export type SkillInput = 'alt' | 'util' | 'spec';
@@ -606,6 +614,12 @@ export interface Enemy extends Attacker {
   /** How close to catching, 0 to 1, and seconds until it can again after burning out. */
   heat: number;
   ash: number;
+  /** Seconds left of being held up by weed. */
+  snag: number;
+  /** The swell has thrown it against rock already. */
+  swept: Flag;
+  /** The diver it has its teeth in. */
+  grip?: Player;
   /** Seconds left of running from its own fire. */
   panic?: number;
   /** The fire that is reaching for it. */
@@ -703,6 +717,8 @@ export interface Shot extends Pt {
   accel?: number;
   min?: number;
   curve?: number;
+  /** Walls it still bounces off. */
+  bounce?: number;
   ghost?: Flag;
   yank?: Flag;
   wound?: Flag;
@@ -829,6 +845,7 @@ export interface Beacon {
 }
 
 // ---------- events ----------
+export type PerilCue = 'swell' | 'bump' | 'crack' | 'crash' | 'tick' | 'boom' | 'hum' | 'sing' | 'shadow' | 'thud';
 type Who = Pt & { who: Player };
 /** Everything the simulation announces, and what comes with it. */
 export interface EventMap {
@@ -838,6 +855,13 @@ export interface EventMap {
   /** A vent is about to erupt, and then does. */
   rumble: Pt & { r: number };
   erupt: Pt & { r: number };
+  /** The place does something: see perils.ts. a: which way, r: how far. */
+  peril: Pt & { k: PerilCue; a?: number; r?: number };
+  /** A Snapping Shrimp's claw shuts. */
+  snap: Pt & { a: number; r: number };
+  spike: Pt & { r: number };
+  split: Pt;
+  grip: Pt & { off?: Flag };
   /** A Boilworm's jet, for as long as it lasts. */
   steam: Pt & { a: number };
   scout: { who: Player };

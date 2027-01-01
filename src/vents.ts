@@ -1,8 +1,9 @@
 // What is dangerous about the Vent Gardens: every so often one of the vents erupts and closes off the ground around it for a while.
 // It warns you first, and it burns enemies far worse than it burns you.
-import type { Enemy, Pt } from './types';
+import type { Pt } from './types';
 import type { Sim } from './sim';
 import { under } from './map';
+import { hardness, harm } from './perils';
 
 export interface Vent extends Pt {
   /** How far the ground around it burns. */
@@ -29,18 +30,8 @@ const BURST = 15,
 export const newHeat = (S: Sim): Heat | null =>
   S.map.vents.length ? { wait: S.R.range(...FIRST), at: null, t: 0, last: null, tick: 0 } : null;
 
-/** Share of an enemy's full health that the heat takes. */
-const share = (e: Enemy, burst: boolean) => (e.boss ? 0.15 : e.elite ? 0.5 : 1) * (burst ? 0.4 : 0.08);
 function cook(S: Sim, v: Vent, burst: boolean) {
-  for (const e of [...S.enemies]) {
-    if (e.dead || e.owner || e.hidden || e.shut || e.spawnT > 0 || e.def.home === 'vents' || !under(e.x - v.x, e.z - v.z, v.r + e.r * 0.5)) continue;
-    const d = e.maxHp * share(e, burst);
-    e.hp -= d;
-    e.awake = true;
-    e.flash = 0.09;
-    S.emit('hit', { x: e.x, z: e.z, v: d, crit: false, dot: 1, y: (e.def.fly ? 1.5 : 1) * e.scale, kind: 'burn' });
-    if (e.hp <= 0) S.as(S.me, () => S.kill(e));
-  }
+  harm(S, e => e.def.home !== 'vents' && under(e.x - v.x, e.z - v.z, v.r + e.r * 0.5), burst ? 0.4 : 0.08);
 }
 function next(S: Sim, h: Heat) {
   const B = S.map.beacon,
@@ -62,7 +53,7 @@ export function stepVents(S: Sim, dt: number) {
     }
     h.at = h.last = v;
     h.t = h.tick = 0;
-    const hard = S.diff.tough[Math.min(S.stage, S.diff.tough.length - 1)]! * (1 + 0.2 * (S.enemyLevel - 1)),
+    const hard = hardness(S),
       by = 'An eruption';
     S.emit('rumble', { x: v.x, z: v.z, r: v.r });
     S.zone({
