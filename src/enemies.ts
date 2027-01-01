@@ -1,7 +1,8 @@
 // Enemy and boss behavior. Each AI gets the sim, the enemy, a slowed dt for its decisions, and the real dt.
-import type { Enemy, EnemyId, Pt, TentacleArm } from './types';
+import type { Enemy, EnemyId, Player, Pt, TentacleArm } from './types';
 import type { Sim } from './sim';
 import { TAU, angDiff, clamp } from './sim';
+import { sow } from './perils';
 const D: Pt = { x: 0, z: 0 };
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 const face = (e: Enemy, a: number, k: number, dt: number) => {
@@ -104,6 +105,24 @@ function shutEye(S: Sim, e: Enemy, brood: EnemyId[]) {
     const s = S.spawnPoint(S.p, 6, 12);
     if (s) e.links.push(S.spawn(t, s.x, s.z, { reward: 0.05 }));
   }
+}
+
+/** Is any diver looking this way, with nothing in between? */
+const watched = (S: Sim, e: Enemy) =>
+  S.team.some(p => !p.dead && dist(p, e) < 17 && Math.abs(angDiff(S.dirTo(p, e), p.aim)) < 0.6 && S.map.los(p.x, p.z, e.x, e.z));
+/** A dash, a dive or a raised guard throws off whatever has its teeth in you. */
+export function shakeOff(S: Sim, p: Player) {
+  for (const e of S.enemies)
+    if (e.grip === p && !e.dead) {
+      e.grip = undefined;
+      set(e, 'idle');
+      e.cd = 1.8;
+      e.stun = Math.max(e.stun, 0.9);
+      const a = S.dirTo(p, e);
+      e.kx = Math.sin(a) * 11;
+      e.kz = Math.cos(a) * 11;
+      S.emit('grip', { x: e.x, z: e.z, off: 1 });
+    }
 }
 
 type Behavior = (S: Sim, e: Enemy, dt: number, rdt: number) => void;
@@ -554,6 +573,239 @@ export const AI: Partial<Record<EnemyId, Behavior>> = {
         S.emit('burst', { x: e.x, z: e.z });
         set(e, 'under');
       }
+    }
+  },
+  // Cocks its claw, then snaps it: the water shoves everything in front of it away, its own side included.
+  snapper(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    if (e.state === 'wind') {
+      e.pose[0] = Math.min(1, e.st / 0.6);
+      if (e.st > 0.8) {
+        set(e, 'idle');
+        e.cd = S.R.range(1.8, 2.6);
+      }
+      return;
+    }
+    hover(S, e, 3, 4.6, dt);
+    if (e.cd > 0 || !e.los || dist(e, S.p) > 5.6) return;
+    set(e, 'wind');
+    e.la = e.rot = S.lead(e, 14, 0.6);
+    const len = 6.4;
+    S.zone({
+      shape: 'line',
+      x: e.x,
+      z: e.z,
+      rot: e.la,
+      len,
+      w: 2.4,
+      dur: 0.75,
+      dmg: e.dmg,
+      src: e,
+      follow: e,
+      breath: 1,
+      onFire(z) {
+        const X = Math.sin(z.rot),
+          Z = Math.cos(z.rot);
+        e.pose[1] = 1;
+        S.emit('snap', { x: e.x, z: e.z, a: z.rot, r: len });
+        for (const p of S.team)
+          if (!p.dead && !p.dash && p.inv <= 0 && S.inZone(z, p.x, p.z, p.r)) {
+            p.vx += X * 26;
+            p.vz += Z * 26;
+          }
+        for (const o of S.enemies)
+          if (o !== e && !o.dead && !o.boss && !o.def.heavy && !o.owner && !o.hidden && S.inZone(z, o.x, o.z, o.r)) {
+            o.kx += X * 14;
+            o.kz += Z * 14;
+          }
+      },
+    });
+  },
+  // Keeps its distance and lobs pods. Weed springs up where they land.
+  dragon(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    const p = S.p;
+    if (e.state === 'wind') {
+      face(e, S.dirTo(e, p), 8, dt);
+      e.pose[0] = Math.min(1, e.st / 0.4);
+      if (e.st < 0.5) return;
+      const q = S.map.freeNear(p.x + p.vx * 0.6, p.z + p.vz * 0.6, 0.4),
+        T = 1.05;
+      S.zone({ shape: 'circle', x: q.x, z: q.z, r: 2.1, dur: T, dmg: e.dmg, src: e, orphan: 1, onFire: () => sow(S, q.x, q.z, 2.3, 7) });
+      S.shoot({ x: e.x, z: e.z, x0: e.x, z0: e.z, x1: q.x, z1: q.z, a: S.dirTo(e, q), spd: 0, lob: 4, life: T, kind: 'pod', team: 'e', src: e });
+      S.emit('sfx', { k: 'spit', x: e.x, z: e.z });
+      e.pose[1] = 1;
+      set(e, 'idle');
+      e.cd = S.R.range(2.6, 3.6);
+    } else {
+      hover(S, e, 6, 9.5, dt);
+      if (e.cd <= 0 && e.los && dist(e, p) < 11.5) set(e, 'wind');
+    }
+  },
+  // A statue while anyone looks at it, and half as easy to hurt. It comes when you look away.
+  watcher(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    const p = S.p;
+    if (e.state === 'wind') {
+      e.pose[0] = Math.min(1, e.st / 0.5);
+      if (e.st > 0.7) {
+        set(e, 'idle');
+        e.cd = 1.1;
+      }
+      return;
+    }
+    if (watched(S, e)) {
+      e.n = 1;
+      e.shielded = 0.12;
+      return;
+    }
+    e.n = 0;
+    go(S, e, e.def.spd, dt);
+    if (dist(e, p) < 2 && e.cd <= 0) {
+      set(e, 'wind');
+      e.rot = S.dirTo(e, p);
+      S.zone({
+        shape: 'circle',
+        x: e.x + Math.sin(e.rot) * 1.3,
+        z: e.z + Math.cos(e.rot) * 1.3,
+        r: 1.9,
+        dur: 0.55,
+        dmg: e.dmg,
+        src: e,
+        breath: 1,
+      });
+    }
+  },
+  // Throws its ship's wheel, which bounces off the walls. Until the wheel is back it can only keep away from you.
+  helmsman(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    const p = S.p;
+    if (e.state === 'wind') {
+      e.pose[0] = Math.min(1, e.st / 0.5);
+      if (e.st < 0.45) {
+        e.la = S.lead(e, 11, 0.6);
+        face(e, e.la, 12, dt);
+      }
+      if (e.st < 0.65) return;
+      e.rot = e.la!;
+      S.enemyShot(e, e.la!, 11, 1, 'wheel', { r: 0.6, life: 3.6, bounce: 5 });
+      S.emit('sfx', { k: 'dart' });
+      e.pose[1] = 1;
+      e.n = 1;
+      set(e, 'bare');
+    } else if (e.state === 'bare') {
+      hover(S, e, 8, 12, dt);
+      if (e.st > 3.9) {
+        e.n = 0;
+        set(e, 'idle');
+        e.cd = S.R.range(0.5, 1.1);
+      }
+    } else {
+      hover(S, e, 5, 8, dt);
+      if (e.cd > 0 || !e.los || dist(e, p) > 11) return;
+      set(e, 'wind');
+      e.la = S.dirTo(e, p);
+      S.zone({ shape: 'line', x: e.x, z: e.z, rot: e.la, len: 12, w: 0.9, dur: 0.65, dmg: 0, src: e, thin: 1, track: e, mute: 1 });
+    }
+  },
+  // Drives its claws into the floor: spikes come up one after another, all the way to you. Killed, it cracks into two small ones.
+  geodeback(S, e, dt) {
+    e.st += dt;
+    e.cd -= dt;
+    if (e.state === 'wind') {
+      e.pose[0] = Math.min(1, e.st / 0.35);
+      if (e.st > (e.sub ? 0.9 : 1.3)) {
+        set(e, 'idle');
+        e.cd = S.R.range(1.5, 2.4);
+      }
+      return;
+    }
+    go(S, e, dist(e, S.p) > 4 || !e.los ? e.def.spd * (e.sub ? 1.5 : 1) : 0, dt);
+    if (e.cd > 0 || !e.los || dist(e, S.p) > 9) return;
+    set(e, 'wind');
+    const a = (e.rot = S.lead(e, 9, 0.7)),
+      R = e.sub ? 0.85 : 1.2;
+    for (let i = 0; i < (e.sub ? 4 : 7); i++) {
+      const d = e.r + 0.7 + i * R * 1.35,
+        x = e.x + Math.sin(a) * d,
+        z = e.z + Math.cos(a) * d;
+      if (S.map.blocked(x, z)) break;
+      S.zone({ shape: 'circle', x, z, r: R, dur: 0.5 + i * 0.13, dmg: e.dmg, src: e, mute: 1, onFire: () => S.emit('spike', { x, z, r: R }) });
+    }
+  },
+  // Wriggles in and bites down. It holds on and drinks until you dash, or it is killed.
+  hagfish(S, e, dt, rdt) {
+    e.st += dt;
+    e.cd -= dt;
+    const p = S.p;
+    if (e.state === 'grip') {
+      const q = e.grip;
+      if (!q || q.dead || q.mist > 0) {
+        e.grip = undefined;
+        set(e, 'idle');
+        e.cd = 1;
+        return;
+      }
+      if (q.dash) return shakeOff(S, q);
+      e.la! += angDiff(q.rot + (e.seed > 0.5 ? 2.2 : -2.2), e.la!) * (1 - Math.exp(-6 * rdt));
+      e.x = q.x + Math.sin(e.la!) * 0.75;
+      e.z = q.z + Math.cos(e.la!) * 0.75;
+      e.rot = e.la! + Math.PI;
+      e.pose[0] = 1;
+      if ((e.tr -= rdt) <= 0) {
+        e.tr = 0.5;
+        S.as(q, () => S.hurt(e.dmg * 0.5, e, { dot: 1 }));
+        e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.06);
+      }
+      if (e.st > 3.5) shakeOff(S, q);
+      return;
+    }
+    if (e.state === 'wind') {
+      if (e.st < 0.3) e.la = S.lead(e, 14, 0.7);
+      face(e, e.la!, 14, dt);
+      e.pose[0] = Math.min(1, e.st / 0.3);
+      if (e.st > 0.42) set(e, 'lunge');
+    } else if (e.state === 'lunge') {
+      const v = 14 * Math.max(0.4, e.mul) * dt;
+      e.x += Math.sin(e.la!) * v;
+      e.z += Math.cos(e.la!) * v;
+      e.rot = e.la!;
+      e.pose[0] = 1;
+      for (const q of S.team)
+        if (!q.dead && !q.dash && q.inv <= 0 && dist(q, e) < e.r + q.r + 0.2) {
+          // no more than two to a diver
+          const full = S.enemies.filter(o => o.grip === q && !o.dead).length > 1;
+          S.as(q, () => S.hurt(e.dmg, e));
+          if (full) {
+            set(e, 'idle');
+            e.cd = 1.4;
+          } else {
+            e.grip = q;
+            e.la = S.dirTo(q, e);
+            e.tr = 0.5;
+            set(e, 'grip');
+            S.emit('grip', { x: e.x, z: e.z });
+          }
+          return;
+        }
+      if (e.st > 0.36) {
+        set(e, 'idle');
+        e.cd = S.R.range(1, 1.7);
+      }
+    } else {
+      // weaves from side to side on its way
+      const x = e.x,
+        z = e.z;
+      go(S, e, e.def.spd * (e.cd > 0 && dist(e, p) < 5 ? 0.35 : 1), dt);
+      const a = Math.atan2(e.x - x, e.z - z) + Math.PI / 2,
+        k = Math.sin(S.time * 5 + e.seed * 9) * 2.6 * e.mul * dt;
+      e.x += Math.sin(a) * k;
+      e.z += Math.cos(a) * k;
+      if (e.cd <= 0 && e.los && dist(e, p) < 4.6) set(e, 'wind');
     }
   },
   chorister(S, e, dt) {

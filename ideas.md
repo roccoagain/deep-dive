@@ -4,7 +4,6 @@ Things to do, roughly in order. Move a finished one to Done.
 
 ## Next
 - Unlocks: feats that add new items, or a second version of a diver's skill.
-- Dangers of their own for the other places, like the Vent Gardens have: one hazard and one enemy each.
 - Stage events: a blackout, a current, a wandering miniboss guarding a chest.
 
 ## Done
@@ -23,3 +22,5 @@ Things to do, roughly in order. Move a finished one to Done.
 - Barter crabs let you choose what to give. Relics are stronger, and four new items work with the dash, the right-click skill,
   low health and overcharging.
 - The Vent Gardens fight back: vents erupt and close off the ground around them, and Boilworms live there and nowhere else.
+- So does everywhere else but the Hadal Floor: swells, weed, falling columns, mines, ringing crystals and falling flesh, and an
+  enemy each that lives only there.

@@ -18,6 +18,7 @@ import type {
 } from './types';
 import { H } from './map';
 import { BURN, WARN } from './vents';
+import { DROP, FALL, FEAST, HUM, SWELL_WARN, pull, sheltered } from './perils';
 import { MODELS, ITEM_MODELS, EN_RAMP, PROP_LIGHT, RI, build, type ModelId, type RampId } from './models';
 import { FULL, KING_FORM, KING_T } from './brood';
 import { aboard, guards } from './kits';
@@ -66,6 +67,7 @@ const SHOT: Partial<Record<ShotKind, [RampId, number]>> = {
   ember: ['orange', 0.34],
   frost: ['ice', 0.32],
   spine: ['cyan', 0.2],
+  pod: ['lime', 0.5],
 };
 const TC = TIERS.map(t => rgb(t.color));
 const R = Math.random,
@@ -281,6 +283,8 @@ export class View {
   fish = new WeakMap<Player, Pt & { a: number; to?: Pt & { t: number } }>();
   /** Depth charges in the air, or lying there about to blow. */
   lobs: { a: Pt; b: Pt; r: number; t: number }[] = [];
+  /** A Geodeback's, for the moment they stand. */
+  spikes: (Pt & { r: number; t: number; a: number })[] = [];
   /** How each diver last held a weapon, so a swing settles instead of snapping back. stab: seconds since Mako's stab. */
   held = new WeakMap<Player, { pa: number; pb: number; pitch: number; stab: number }>();
   /** Marlin's headfirst swim: which way, where the stroke is, how flat he lies, and seconds since the dash ended. */
@@ -357,6 +361,7 @@ export class View {
       ...S.things.flatMap(t => (t.kind === 'trio' ? [t, ...TRIO.map(([x, z]) => ({ x: t.x + x, z: t.z + z }))] : [t])),
       ...(S.map.door ? [S.map.door] : []),
       ...S.map.vents,
+      ...(S.peril?.spots ?? []),
     ]);
     if (dress) {
       sc.props = [...sc.props.filter(p => p.k !== 'steeple'), ...dress];
@@ -829,6 +834,44 @@ export class View {
           this.flash(e.x, 3, e.z, e.r * 2.4, C.hot, 1.6, 0.35);
           this.debris(e.x, e.r > 9 ? 5 : 0.5, e.z, 30, this.rockRamp(S), 1.1, 10);
           this.burst(e.x, 0.6, e.z, 40, { v: 9, u: 7, life: 1.1, cs: [C.smoke, C.red, C.hot], s: 7, s2: 13, k: 0.6 });
+          break;
+        case 'peril':
+          this.peril(S, e);
+          break;
+        case 'snap':
+          this.shake(3);
+          this.flash(e.x + Math.sin(e.a), 1, e.z + Math.cos(e.a), 5, C.white, 1.4, 0.12);
+          for (let i = 0; i < 34; i++) {
+            const d = rr(0.6, 2),
+              o = rr(-1, 1) * 1.1,
+              v = rr(9, 20);
+            this.part(e.x + Math.sin(e.a) * d + Math.cos(e.a) * o, rr(0.4, 1.3), e.z + Math.cos(e.a) * d - Math.sin(e.a) * o, {
+              vx: Math.sin(e.a) * v,
+              vz: Math.cos(e.a) * v,
+              vy: rr(0, 1.5),
+              d: 3,
+              c: i % 3 ? C.white : C.soft,
+              s: 4,
+              s2: 9,
+              sh: 2,
+              k: 0.35,
+              life: rr(0.25, 0.5),
+            });
+          }
+          break;
+        case 'spike':
+          // up at once, and gone as fast
+          this.spikes.push({ x: e.x, z: e.z, r: e.r, t: 0, a: R() * TAU });
+          this.debris(e.x, 0.2, e.z, 3, 'r8b', 0.5, 4);
+          this.burst(e.x, 0.3, e.z, 5, { v: 3, u: 5, life: 0.35, cs: [C.white, C.ice], add: 1, s: 3, g: 9 });
+          break;
+        case 'split':
+          this.shake(3);
+          this.debris(e.x, 0.8, e.z, 16, 'sky', 0.8, 7);
+          this.burst(e.x, 0.8, e.z, 14, { v: 6, u: 5, life: 0.5, cs: [C.white, C.ice], add: 1, s: 4, g: 8 });
+          break;
+        case 'grip':
+          this.burst(e.x, 0.8, e.z, e.off ? 12 : 8, { v: e.off ? 5 : 3, u: 3, life: 0.4, cs: e.off ? [C.white, C.soft] : [C.red, C.soft], s: 4, g: 8 });
           break;
         case 'heave':
           this.g(3, e.x, e.z, 3.6, C.soft, 0.25);
@@ -1617,7 +1660,7 @@ export class View {
       hw = r.aw / PPU / 2 + 3.5,
       hh = r.ah / PPU / (2 * Math.max(0.3, -r.L.uF.value[1])) + 4;
     this.landmark(S, dt);
-    this.areas(S);
+    this.areas(S, dt);
     for (const p of this.props)
       if (!p.big && Math.abs(p.x - cx) < hw && p.z > cz - hh && p.z < cz + hh + 3) {
         this.pb[p.k].add(p.x, p.y, p.z, p.rot, { s: p.s, seed: p.seed, id: ROLE.prop });
@@ -1720,7 +1763,7 @@ export class View {
       }
   }
   // Currents you can see, and the pool in a warm spring.
-  areas(S: Sim) {
+  areas(S: Sim, dt: number) {
     const r = this.r,
       M = S.map,
       cx = r.cam.x,
@@ -1775,6 +1818,7 @@ export class View {
       else if (s.kind === 'vault') r.light(s.x, 2, s.z, 8, C.gold, 0.8);
     }
     this.vents(S);
+    this.perils(S, dt);
     if (M.door && S.quakeT < 12 && S.quakeT > 0 && R() < 0.35)
       this.part(M.door.x + rr(-3, 3), 2.2, M.door.z + rr(-3, 3), {
         vy: rr(0, 2),
@@ -1840,6 +1884,151 @@ export class View {
           d = (R() < 0.4 ? 0.97 : Math.sqrt(R())) * v.r;
         this.part(v.x + Math.sin(a) * d, 0.1, v.z + Math.cos(a) * d, { vy: rr(1, 2.6), g: -0.5, d: 0.3, c: R() < 0.7 ? C.red : C.hot, add: 1, s: 4, s2: 1, life: rr(0.3, 0.7) });
       }
+    }
+  }
+  /** What the place itself does: see perils.ts. */
+  perils(S: Sim, dt: number) {
+    const P = S.peril,
+      r = this.r;
+    if (!P) return;
+    if (S.biome === 'shelf' && P.t >= 0) {
+      // the whole sea leans one way: specks first, then long streaks along the floor
+      const k = pull(P),
+        w = P.t < SWELL_WARN ? 0.25 + (0.35 * P.t) / SWELL_WARN : 0.4 + k,
+        X = Math.sin(P.a),
+        Z = Math.cos(P.a);
+      if (k > 0) this.shake(1.2 * k);
+      for (let i = 0; i < 9 * w; i++) {
+        const x = r.cam.x + rr(-17, 17) * r.wide,
+          z = r.cam.z + rr(-13, 13) * r.wide;
+        if (S.map.blocked(x, z) || sheltered(S, { x, z }, P.a)) continue;
+        const v = rr(7, 10) * (0.5 + 1.3 * k);
+        this.part(x, rr(0.1, 1.4), z, { vx: X * v, vz: Z * v, vy: rr(-0.2, 0.4), d: 0.3, c: i % 3 ? C.dust : C.soft, s: 3, s2: 2 + 5 * k, sh: 2, k: 0.5, life: rr(0.3, 0.7), a: 0.8 });
+      }
+      if (k > 0.05)
+        for (let i = 0; i < 70 * r.wide; i++) {
+          // fixed to the sea, not to the camera, and broken by whatever stands in the way
+          const W = 42 * r.wide,
+            wrap = (q: number) => (((q % W) + W) % W) - W / 2,
+            n = (i * 0.618) % 1,
+            u = wrap(i * 17.3 + this.t * (13 + 9 * n) - r.cam.x * X - r.cam.z * Z),
+            v = wrap(i * 7.77 - r.cam.x * Z + r.cam.z * X),
+            x = r.cam.x + X * u + Z * v,
+            z = r.cam.z + Z * u - X * v,
+            l = (1.2 + 2.4 * n) * k;
+          if (S.map.blocked(x, z) || sheltered(S, { x, z }, P.a)) continue;
+          r.beams.put(x, 0.15 + n, z, i % 5 ? 1 : 2, x + X * l, 0.15 + n, z + Z * l, 0, ...(i % 5 ? C.soft : C.white), 0.35 + 0.5 * k);
+        }
+    }
+    for (const s of P.spots) {
+      if (Math.abs(s.x - r.cam.x) > 24 * r.wide || Math.abs(s.z - r.cam.z) > 20 * r.wide) continue;
+      switch (S.biome) {
+        case 'kelp': {
+          const u = Math.min(1, s.t * 4, s.left ? s.left * 1.5 : 1),
+            at = this.B('weedbed', 90);
+          r.field(s.x, s.z, s.r, s.left ? C.red : C.soft, 0.3 * u, 0, 1);
+          for (let i = 0; i < 4; i++) {
+            const a = s.a + i * 1.571;
+            at.add(s.x + Math.sin(a) * s.r * 0.45, 0, s.z + Math.cos(a) * s.r * 0.45, a, { s: s.r * 0.62 * u, id: s.left ? ROLE.foe : ROLE.prop, seed: s.a + i });
+          }
+          break;
+        }
+        case 'ruins': {
+          // leans, hangs there for a moment, and comes down at once
+          const u = s.on === 1 ? Math.min(1, s.t / FALL) : s.on === 3 ? 1 : 0,
+            settle = s.on === 3 && s.t < 0.5 ? 0.03 * Math.exp(-s.t * 9) * Math.abs(Math.sin(s.t * 22)) : 0;
+          this.B('toppler', 12).add(s.x, 0, s.z, s.a, { pa: 0.05 * Math.min(1, u * 3) + 0.95 * u ** 5 - settle, id: ROLE.prop });
+          if (s.on === 1 ? R() < 0.7 : !s.on && R() < 0.04)
+            this.part(s.x + rr(-0.5, 0.5), rr(0.4, 5) * (1 - u ** 5), s.z + 0.5, { vy: 0, vx: rr(-0.5, 0.5), g: 9, c: C.dust, s: 3, s2: 2, sh: 1, life: 0.7 });
+          break;
+        }
+        case 'wreck': {
+          if (s.on === 3) break;
+          const lit = s.on === 1 && Math.floor(s.t * (6 + 14 * s.t)) % 2;
+          this.B('seamine', 16).add(s.x, 0, s.z, s.a, { s: 1 + (s.on ? 0.12 * s.t : 0), id: s.on ? ROLE.foe : ROLE.prop, flash: lit ? 1 : 0 });
+          r.light(s.x, 1.4, s.z + 0.4, s.on ? 6 : 2.6, C.red, s.on ? (lit ? 1.6 : 0.5) : 0.35 + 0.2 * Math.sin(this.t * 2.5 + s.a * 9));
+          break;
+        }
+        case 'glass': {
+          const on = s.on === 1 || s.on === 2,
+            k = s.on === 2 ? 1 : s.on === 1 ? s.t / HUM : 0,
+            X = s.x + Math.sin(s.a) * s.len,
+            Z = s.z + Math.cos(s.a) * s.len;
+          this.B('chime', 12).add(s.x, 0, s.z, s.a, { id: on ? ROLE.foe : ROLE.prop, lx: on ? 0.02 * Math.sin(this.t * 70) : 0, flash: s.on === 1 && s.t < 0.12 ? 1 : 0 });
+          r.light(s.x, 2, s.z + 0.3, 4 + 5 * k, on ? C.red : C.ice, 0.5 + 0.9 * k);
+          if (on && R() < 0.3 + k * 0.5) {
+            const u = R();
+            this.part(s.x + (X - s.x) * u, 1, s.z + (Z - s.z) * u, { vx: rr(-1, 1), vz: rr(-1, 1), vy: rr(0.5, 2), c: R() < 0.5 ? C.red : C.hot, add: 1, s: 3, s2: 1, life: 0.4 });
+          }
+          if (s.on === 2) {
+            // knots of light run along it
+            for (let i = 0; i < 2; i++) {
+              const u = (this.t * 1.4 + i * 0.5) % 1;
+              this.part(s.x + (X - s.x) * u, 1, s.z + (Z - s.z) * u, { c: C.white, add: 1, s: 7, s2: 2, life: 0.1 });
+            }
+            r.light(X, 1, Z, 5, C.red, 1.2);
+          }
+          break;
+        }
+        case 'whale': {
+          if (s.on === 1) {
+            const h = Math.max(0, DROP - s.t) * 15;
+            if (h < 11) this.B('carrion', 6).add(s.x, h, s.z, s.x + h * 0.06, { s: 1.35, id: ROLE.foe });
+            r.ground.put(s.x, 0.08, s.z, 0, 5.4, 5.4, Math.min(1, s.t / DROP), 12, ...C.dark, 1);
+          } else {
+            const left = s.on === 3 ? 0 : Math.min(1, FEAST - s.t);
+            this.B('carrion', 6).add(s.x, 0, s.z, s.x, { s: 1.35 * (0.6 + 0.4 * left), squash: 0.5 * Math.exp(-s.t * 7), id: ROLE.prop });
+            if (left > 0) {
+              r.field(s.x, s.z, s.r, C.green, 0.3 * left, 0, 1);
+              r.light(s.x, 1, s.z + 0.5, 5, C.green, 0.5 * left);
+              if (R() < dt * 16) {
+                const a = R() * TAU,
+                  d = Math.sqrt(R()) * s.r;
+                this.part(s.x + Math.sin(a) * d, 0.2, s.z + Math.cos(a) * d, { vy: rr(0.8, 1.8), c: C.green, s: 3, sh: 2, k: 0.4, life: 1 });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  private peril(S: Sim, e: Extract<GameEvent, { t: 'peril' }>) {
+    const { x, z, a = 0, r: n = 0 } = e;
+    switch (e.k) {
+      case 'bump':
+        this.g(3, x, z, 3, C.white, 0.2);
+        this.burst(x, 0.8, z, 10, { v: 4, u: 3, life: 0.4, cs: [C.white, C.dust], s: 4, g: 9 });
+        break;
+      case 'crack':
+        this.shake(2);
+        this.debris(x, 1.5, z, 6, this.rockRamp(S), 0.5, 3);
+        break;
+      case 'crash':
+        this.shake(8);
+        for (let d = 0.5; d < n; d += 0.8) {
+          const X = x + Math.sin(a) * d,
+            Z = z + Math.cos(a) * d;
+          this.debris(X, 0.4, Z, 2, this.rockRamp(S), 0.8, 5);
+          this.burst(X, 0.2, Z, 4, { v0: 1, v: 5, u: 2, life: 0.8, cs: [C.dust, C.smoke], s: 6, s2: 12, k: 0.55 });
+        }
+        break;
+      case 'boom':
+        this.shake(9);
+        this.g(3, x, z, n * 2.3, C.white, 0.35);
+        this.g(12, x, z, n * 2.1, C.red, 0.25);
+        this.flash(x, 1.5, z, n * 2.6, C.hot, 1.8, 0.25);
+        this.debris(x, 0.6, z, 14, 'iron', 0.8, 9);
+        this.burst(x, 0.6, z, 34, { v: 9, u: 6, life: 0.9, cs: [C.smoke, C.red, C.hot], s: 7, s2: 13, k: 0.6 });
+        break;
+      case 'sing':
+        this.shake(2.5);
+        this.flash(x, 1.5, z, 7, C.white, 1.2, 0.2);
+        break;
+      case 'thud':
+        this.shake(8);
+        this.quake(x, z, 5);
+        this.g(3, x, z, n * 2.4, C.white, 0.35);
+        this.burst(x, 0.3, z, 34, { v0: 2, v: 9, u: 4, life: 0.9, cs: [C.dust, C.soft, C.smoke], s: 6, s2: 12, k: 0.55 });
     }
   }
   gasBits(S: Sim, dt: number) {
@@ -2717,14 +2906,14 @@ export class View {
         id: el ? el[1] : e.boss || e.part ? ROLE.boss : ROLE.foe,
         acc: RI[el ? el[0] : EN_RAMP[e.type]],
         // frozen solid, or charred until it can catch again
-        ramp: fz ? RI.ice : own.ash > 0 ? RI.char : -1,
+        ramp: fz ? RI.ice : own.ash > 0 ? RI.char : e.type === 'watcher' && e.n ? RI.r7a : -1,
         walk: e.walk,
         mv: clamp(e.speed / 3, 0, 1),
         seed: e.seed,
         pa: e.pose[0],
         pb: e.pose[1],
         // a boss past half health splits open and shows what is inside
-        hide: own.boss && own.hp < own.maxHp * 0.5 ? 1 : 0,
+        hide: (own.boss && own.hp < own.maxHp * 0.5) || (e.type === 'helmsman' && e.n) ? 1 : 0,
         flash:
           own.flash > 0 && (e === own || e.flash > 0)
             ? e.boss || e.part
@@ -2967,6 +3156,11 @@ export class View {
           this.B('bolt', 40).add(s.x, 1, s.z, s.a, { acc: RI.red, id: ROLE.shot });
           r.light(s.x, 1, s.z, 4, C.red, 0.8);
           break;
+        case 'wheel':
+          this.B('wheel', 24).add(s.x, 0.95, s.z, s.age * 15, { id: ROLE.shot });
+          r.light(s.x, 1, s.z, 4, C.red, 0.7);
+          if (R() < 0.5) this.part(s.x, 0.9, s.z, { c: C.soft, s: 4, s2: 2, sh: 1, life: 0.3, a: 0.6 });
+          break;
         case 'piranha':
           this.B('fish', 60).add(s.x, 0.9, s.z, s.a, { acc: RI.sky, id: ROLE.crew, seed: s.age });
           break;
@@ -3071,6 +3265,12 @@ export class View {
         this.B('it_decoy', 24).add(d.p.x, 1.1 + Math.sin(this.t * 4) * 0.1, d.p.z, Math.sin(this.t * 2) * 0.4, { s: 2.6 - 0.6 * u, id: ROLE.crew });
         r.light(d.p.x, 1.2, d.p.z, 5, C.cyan, 0.8);
       }
+    this.spikes = this.spikes.filter(q => (q.t += dt) < 0.5);
+    for (const q of this.spikes) {
+      const u = Math.min(1, q.t / 0.06) * Math.min(1, (0.5 - q.t) / 0.25);
+      for (let i = 0; i < 3; i++)
+        this.B('spike', 90).add(q.x + Math.sin(q.a + i * 2.1) * q.r * 0.45, -1.2 * (1 - u), q.z + Math.cos(q.a + i * 2.1) * q.r * 0.45, q.a + i, { s: q.r * (1.1 - 0.15 * i), id: ROLE.shot });
+    }
     this.lobs = this.lobs.filter(q => (q.t += dt) < 0.8);
     for (const q of this.lobs) {
       const u = Math.min(1, q.t / 0.4),
