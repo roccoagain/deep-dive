@@ -524,7 +524,7 @@ export class View {
 
   events(S: Sim) {
     const p = S.p,
-      near = (e: Pt) => Math.hypot(e.x - this.r.cam.x, e.z - this.r.cam.z) < 22;
+      near = (e: Pt) => Math.hypot(e.x - this.r.cam.x, e.z - this.r.cam.z) < 22 * this.r.wide;
     const stop0 = this.stop;
     for (const e of S.events) {
       this.al = !!e.al;
@@ -1613,8 +1613,9 @@ export class View {
         this.pb[p.k].add(p.x, p.y, p.z, p.rot, { s: p.s, seed: p.seed, id: ROLE.prop });
       }
     for (const l of this.plights) r.light(l.x, l.y, l.z, l.r, l.c, l.i * (0.9 + 0.1 * Math.sin(this.t * 3 + l.x)));
-    const W = r.aw / PPU + 4,
-      Hh = r.ah / PPU / 0.82 + 6,
+    // the snow fills a box the size of the view with no zoom, and repeats past it
+    const W = (Math.ceil(r.W / r.P0) + 3) / PPU + 4,
+      Hh = (Math.ceil(r.Hh / r.P0) + 3) / PPU / 0.82 + 6,
       n = Math.round(30 + 90 * r.look.snow);
     for (let i = 0; i < n; i++) {
       const a = (i * 0.754877) % 1,
@@ -1622,7 +1623,11 @@ export class View {
         y = 5 - ((this.t * (0.25 + a * 0.4) + b * 7) % 5.2);
       const x = ((((a * W * 7 + this.t * 0.3 + Math.sin(this.t * 0.7 + i) * 0.3 - cx) % W) + W) % W) - W / 2 + cx,
         z = ((((b * Hh * 5 - cz) % Hh) + Hh) % Hh) - Hh / 2 + cz;
-      r.parts.put(x, y, z, i % 7 === 0 ? 2 : 1, 0, 0, 0, 0, 0.6, 0.62, 0.65, 0.2 + a * 0.35);
+      const more = r.wide > 1 ? 1 : 0;
+      for (let j = -more; j <= more; j++)
+        for (let k = -more; k <= more; k++)
+          if (Math.abs(x + j * W - cx) < (W / 2) * r.wide && Math.abs(z + k * Hh - cz) < (Hh / 2) * r.wide)
+            r.parts.put(x + j * W, y, z + k * Hh, i % 7 === 0 ? 2 : 1, 0, 0, 0, 0, 0.6, 0.62, 0.65, 0.2 + a * 0.35);
     }
     if (['vents', 'shelf', 'kelp', 'ruins'].includes(S.biome))
       if (R() < dt * 9) {
@@ -1725,7 +1730,7 @@ export class View {
           u = (((i * 1.93 + dir * t * sp) % c.l) + c.l) % c.l,
           x = c.a.x + c.X * u + c.Z * side,
           z = c.a.z + c.Z * u - c.X * side;
-        if (Math.abs(x - cx) > 22 || Math.abs(z - cz) > 17) continue;
+        if (Math.abs(x - cx) > 22 * r.wide || Math.abs(z - cz) > 17 * r.wide) continue;
         const k = M.currentAt(x, z, t, D);
         if (k < 0.1 || M.blocked(x, z)) continue;
         const y = 0.15 + (i % 4) * 0.35,
@@ -1734,7 +1739,7 @@ export class View {
       }
     }
     for (const s of M.sites || []) {
-      if (Math.abs(s.x - cx) > 22 || Math.abs(s.z - cz) > 18) continue;
+      if (Math.abs(s.x - cx) > 22 * r.wide || Math.abs(s.z - cz) > 18 * r.wide) continue;
       if (s.kind === 'spring') {
         r.field(s.x, s.z, 3 + Math.sin(this.t * 2) * 0.08, C.green, 0.55, 1, 1);
         r.light(s.x, 1.2, s.z, 9, C.green, 1.1);
@@ -1778,7 +1783,7 @@ export class View {
         z = g.b[2] + R() * (g.b[3] - g.b[2]),
         wx = x / 2 - H,
         wz = z / 2 - H;
-      if (Math.abs(wx - this.r.cam.x) > 17) continue;
+      if (Math.abs(wx - this.r.cam.x) > 17 * this.r.wide) continue;
       const a = g.at(0, wx, wz),
         b = g.at(1, wx, wz);
       if (a + b > 0.22 && R() < 0.26)
@@ -1840,7 +1845,7 @@ export class View {
         if (!(p.mist > 0) && !p.cull) r.ground.put(p.x, 0.07, p.z, 0, 1.7, 1.7, 0, 10, 1, 1, 1, 0.8);
         continue;
       }
-      if (Math.abs(p.x - r.cam.x) > 20 || Math.abs(p.z - r.cam.z) > 16) continue;
+      if (Math.abs(p.x - r.cam.x) > 20 * r.wide || Math.abs(p.z - r.cam.z) > 16 * r.wide) continue;
       r.ground.put(p.x, 0.07, p.z, 0, 1.9, 1.9, 0, 10, c[0], c[1], c[2], 0.85);
       r.light(p.x, 1.6, p.z, 5.5, [0.8, 0.9, 0.85], 0.45);
       const h = p.cls === 'anchor' ? 2.8 : 2.55,
@@ -2283,7 +2288,7 @@ export class View {
       w[0] += (x - w[0]) * f;
       w[1] += (y - w[1]) * f;
       w[2] += (z - w[2]) * f;
-      if (Math.abs(w[0] - r.cam.x) > 19 || Math.abs(w[2] - r.cam.z) > 16) return;
+      if (Math.abs(w[0] - r.cam.x) > 19 * r.wide || Math.abs(w[2] - r.cam.z) > 16 * r.wide) return;
       const blink = full && Math.floor(this.t * 7 + n * 0.3) % 2;
       this.B('crabling', 80).add(w[0], w[1], w[2], q16(rot), {
         s,
@@ -2870,7 +2875,7 @@ export class View {
     const r = this.r;
     let li = 0;
     for (const s of S.shots) {
-      if (Math.abs(s.x - r.cam.x) > 19 || Math.abs(s.z - r.cam.z) > 16) continue;
+      if (Math.abs(s.x - r.cam.x) > 19 * r.wide || Math.abs(s.z - r.cam.z) > 16 * r.wide) continue;
       switch (s.kind) {
         case 'rivet':
         case 'breach': {
@@ -2987,7 +2992,7 @@ export class View {
       r.field(q.b.x, q.b.z, q.r, C.white, 0.3, q.t / 0.8, 2);
     }
     for (const t of S.things) {
-      if (Math.abs(t.x - r.cam.x) > 20 || Math.abs(t.z - r.cam.z) > 18) continue;
+      if (Math.abs(t.x - r.cam.x) > 20 * r.wide || Math.abs(t.z - r.cam.z) > 18 * r.wide) continue;
       if (t.used && t.kind === 'barrel') continue;
       const near = S.nearThing === t && !t.used,
         shut = !t.used && S.shut(t);
@@ -3060,7 +3065,7 @@ export class View {
       }
     }
     for (const q of S.picks) {
-      if (Math.abs(q.x - r.cam.x) > 19 || Math.abs(q.z - r.cam.z) > 16) continue;
+      if (Math.abs(q.x - r.cam.x) > 19 * r.wide || Math.abs(q.z - r.cam.z) > 16 * r.wide) continue;
       if (q.kind === 'gold') this.B('coin', 260).add(q.x, q.y, q.z, this.t * 6 + q.x, { id: ROLE.gold });
       else {
         const t = ITEMS[q.id].t,
@@ -3102,11 +3107,13 @@ export class View {
     if (!p.dead || p.down) {
       this.cox = this.cox + (ox - this.cox) * k;
       this.coz = this.coz + (oz - this.coz) * k;
-      r.cam.x = p.x + this.cox;
+      // zoomed in there is less room to look ahead before the diver leaves the picture
+      const room = Math.min(1, r.P0 / r.P);
+      r.cam.x = p.x + this.cox * room;
       const lair = S.beacon.state === 'charging' && S.map.lair,
         pull = lair ? 5 * clamp((24 - Math.hypot(p.x - lair.x, p.z - lair.z)) / 6, 0, 1) : 0;
       this.lean += (pull - this.lean) * (1 - Math.exp(-2.5 * dt));
-      r.cam.z = p.z + this.coz - 0.3 - this.lean;
+      r.cam.z = p.z - 0.3 + (this.coz - this.lean) * room;
     }
     this.events(S);
     r.push(p.x, p.z, 1);

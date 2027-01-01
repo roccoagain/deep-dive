@@ -1002,6 +1002,7 @@ const f1 = (v: number) => String(Math.round(v * 10) / 10),
       ['F', 'Use'],
       ['E', 'Gear'],
       ['R', 'Sonar'],
+      ['Scroll', 'Zoom'],
       ['Esc', 'Close'],
     ]
       .map(k => `<span><kbd>${k[0]}</kbd> ${k[1]}</span>`)
@@ -1255,6 +1256,28 @@ window.addEventListener('mouseup', e => {
 window.addEventListener('contextmenu', e => {
   if (state === 'play') e.preventDefault();
 });
+/** How far the wheel has turned since the last step of zoom, and when it last moved. */
+let turned = 0,
+  wheelAt = 0;
+window.addEventListener(
+  'wheel',
+  e => {
+    if (state !== 'play' || e.ctrlKey || e.metaKey) return; // those zoom the page
+    e.preventDefault();
+    // holding Shift, as some do to dash, turns the wheel sideways
+    const d = (e.deltaY || (e.shiftKey ? e.deltaX : 0)) * [1, 33, 400][e.deltaMode];
+    if (!d) return;
+    // A click of a wheel is a step at once, however small the browser says it was. A trackpad sends a stream of little
+    // moves, which starts small and adds up to a step now and then.
+    const fresh = e.timeStamp - wheelAt > 150;
+    wheelAt = e.timeStamp;
+    turned = fresh || turned * d < 0 ? d : turned + d;
+    if (Math.abs(turned) < (fresh ? 4 : 60)) return;
+    R.zoomBy(-Math.sign(d));
+    turned = 0;
+  },
+  { passive: false },
+);
 const size = () => R.resize(innerWidth, innerHeight, Math.min(3, devicePixelRatio || 1));
 window.addEventListener('resize', () => R && size());
 
@@ -1268,6 +1291,7 @@ function frame(now: number) {
 }
 function tick(dt: number) {
   R.upU.uFade.value = Math.min(1, (fade += dt * 1.6));
+  R.glide(dt, state === 'title' || state === 'select');
   if (state === 'title' || state === 'select') {
     since += dt;
     const slim = innerWidth <= 980,
